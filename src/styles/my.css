@@ -1,0 +1,99 @@
+/* Personal space: a factual record of learning in the app's warm amber theme. */
+.myPage { position: relative; isolation: isolate; width: min(100%, 1080px); display: flex; flex-direction: column; gap: var(--space-5); }
+.myPage::before { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: radial-gradient(56rem 36rem at 88% 10%, var(--ambient-a), transparent 63%), radial-gradient(42rem 30rem at 12% 92%, var(--ambient-b), transparent 68%); }
+.profileHero, .mySection, .settingsCard { border: 1px solid var(--glass-level-b-border); background: var(--glass-level-b-bg); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: blur(var(--glass-blur-level-b)) saturate(var(--glass-saturate)); backdrop-filter: blur(var(--glass-blur-level-b)) saturate(var(--glass-saturate)); }
+.profileHero { position: relative; overflow: hidden; padding: clamp(24px, 3vw, 34px); border-radius: var(--glass-radius-xl); }
+.profileHero::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(132deg, var(--glass-highlight), transparent 30%, rgba(255, 255, 255, .08) 72%); opacity: .42; }
+.profileIdentity { position: relative; z-index: 1; display: flex; align-items: center; gap: 15px; }
+.profileAvatar { width: 52px; height: 52px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid var(--glass-level-c-border); border-radius: var(--glass-radius-md); color: var(--ink); background: var(--glass-level-c-bg); box-shadow: 0 12px 28px color-mix(in srgb, var(--page-accent) 10%, transparent); font-size: 19px; font-weight: 760; }
+.profileIdentity h1 { margin: 0 0 2px; color: var(--ink); font-size: clamp(28px, 3vw, 33px); font-weight: 700; letter-spacing: -.035em; line-height: 1.14; }
+.profileIdentity p, .settingsCard p { margin: 0; color: var(--ink-muted); font-size: 13px; }
+.profileStats { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 29px; padding-top: 20px; border-top: 1px solid var(--glass-level-b-border); }
+.profileStats > div { min-width: 0; display: grid; grid-template-columns: 20px auto minmax(0, 1fr); align-items: center; gap: 7px; padding: 4px clamp(10px, 1.7vw, 20px); border-left: 1px solid var(--glass-level-b-border); }
+.profileStats > div:first-child { padding-left: 0; border-left: 0; }
+.profileStats svg { color: var(--ink-faint); }
+.profileStats > div:first-child svg, .profileStats > div:first-child strong { color: var(--page-accent); }
+.profileStats strong { color: var(--ink); font-size: 21px; letter-spacing: -.035em; }
+.profileStats span { min-width: 0; overflow: hidden; color: var(--ink-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.mySection { padding: clamp(20px, 2.2vw, 26px); border-radius: var(--glass-radius-lg); }
+.sectionHeading { display: flex; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.sectionHeading h2 { margin: 0; color: var(--ink); font-size: 19px; font-weight: 700; letter-spacing: -.022em; }
+.sectionHeading > span { color: var(--ink-muted); }
+.weekStrip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.weekStrip button { min-height: 70px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent; border-radius: 14px; color: var(--ink-muted); background: transparent; cursor: pointer; touch-action: manipulation; transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-control) var(--ease-standard), border-color var(--motion-control) var(--ease-standard), color var(--motion-control) var(--ease-standard); }
+.weekStrip button:hover { color: var(--ink); background: var(--glass-level-a-bg); }
+.weekStrip button:active { transform: scale(.98); }
+.weekStrip button.selected { color: var(--page-accent); border-color: color-mix(in srgb, var(--page-accent) 28%, var(--glass-level-c-border)); background: color-mix(in srgb, var(--page-accent-soft) 74%, var(--glass-level-c-bg)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .72), 0 8px 20px color-mix(in srgb, var(--page-accent) 10%, transparent); }
+.weekStrip span { font-size: 12px; font-weight: 650; }
+.weekStrip i { width: 12px; height: 12px; border: 2px solid var(--surface); border-radius: 50%; background: var(--surface-strong); box-shadow: 0 0 0 1px var(--line); }
+.weekStrip button.active i { background: var(--page-accent); box-shadow: 0 0 0 1px var(--page-accent); }
+.weekStrip small { color: var(--ink-faint); font-size: 10px; }
+.dayDetail { display: flex; justify-content: space-between; gap: 18px; margin-top: 15px; padding: 12px 14px; border: 1px solid var(--glass-level-a-border); border-radius: var(--glass-radius-md); background: var(--glass-level-a-bg); }
+.dayDetail strong { color: var(--ink); font-size: 13px; }
+.dayDetail span { color: var(--ink-muted); font-size: 12px; text-align: right; }
+.myTwoColumn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); }
+.learningPlanCard, .vocabularyGrowth { min-height: 258px; }
+.planNumber { display: flex; align-items: baseline; gap: 8px; margin: 12px 0 7px; }
+.planNumber strong { color: var(--page-accent); font-size: 45px; font-weight: 720; letter-spacing: -.04em; line-height: 1; }
+.planNumber span, .learningPlanCard > p { color: var(--ink-muted); }
+.learningPlanCard > p { min-height: 42px; margin: 0; font-size: 13px; line-height: 1.65; }
+.learningPlanCard .primaryButton { margin-top: 18px; border: 1px solid color-mix(in srgb, white 46%, var(--page-action)); background: linear-gradient(145deg, color-mix(in srgb, var(--page-action) 76%, white), var(--page-action)); color: var(--page-action-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), 0 10px 22px color-mix(in srgb, var(--page-action) 24%, transparent); }
+.learningPlanCard .primaryButton:hover { background: linear-gradient(145deg, color-mix(in srgb, var(--page-action-hover) 84%, white), var(--page-action-hover)); }
+.planProfile { display: grid; gap: 4px; margin: 16px 0 0; padding: 11px 12px; border: 1px solid var(--glass-level-a-border); border-radius: var(--glass-radius-md); background: var(--glass-level-a-bg); }
+.planProfile strong { color: var(--ink); font-size: 13px; }
+.planProfile span { color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
+.planActions, .goalAdjust { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.planActions { margin-top: 15px; }
+.goalAdjust { color: var(--ink-muted); font-size: 12px; }
+.goalAdjust button { min-height: 32px; padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink-muted); background: var(--surface); cursor: pointer; }
+.goalAdjust button:hover { color: var(--page-accent); border-color: color-mix(in srgb, var(--page-accent) 24%, var(--line)); background: color-mix(in srgb, var(--page-accent-faint) 78%, var(--surface)); }
+.goalAdjust button.active { color: var(--page-accent); border-color: color-mix(in srgb, var(--page-accent) 34%, var(--line)); background: color-mix(in srgb, var(--page-accent-soft) 76%, var(--surface)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .72), 0 3px 10px color-mix(in srgb, var(--page-accent) 8%, transparent); }
+.growthRow { margin-top: 14px; }
+.growthRow > div:first-child { display: flex; justify-content: space-between; margin-bottom: 7px; color: var(--ink-muted); font-size: 12px; }
+.growthRow strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+.growthRow > div:last-child { height: 7px; overflow: hidden; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--page-accent) 10%, var(--surface-strong)); }
+.growthRow > div:last-child span { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--page-accent); }
+.vocabularyGrowth .textButton { margin-top: 18px; gap: 6px; }
+.mySection .skillInsights { border-color: var(--line); border-radius: var(--radius-control); background: color-mix(in srgb, var(--surface) 78%, transparent); }
+.mySection .skillInsight { border-color: var(--line); }
+.milestoneList { display: flex; flex-direction: column; }
+.milestoneRow { min-height: 62px; display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); }
+.milestoneRow:first-child { border-top: 0; }
+.milestoneIcon { width: 34px; height: 34px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 12px; color: var(--page-accent); background: var(--page-accent-soft); }
+.milestoneRow strong, .milestoneRow span { display: block; }
+.milestoneRow strong { color: var(--ink); font-size: 13px; }
+.milestoneRow span { margin-top: 3px; color: var(--ink-muted); font-size: 11px; }
+.settingsSection { --primary: var(--ink-muted); --primary-soft: var(--surface-muted); padding-bottom: 18px; }
+.settingsList, .privacyDetails { overflow: hidden; border: 1px solid var(--line); border-radius: var(--glass-radius-md); background: color-mix(in srgb, var(--surface) 86%, transparent); }
+.settingsRow { min-height: 66px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 13px 15px; border-top: 1px solid var(--line); }
+.settingsRow:first-child { border-top: 0; }
+.settingsRow strong, .settingsRow span { display: block; }
+.settingsRow strong { color: var(--ink); font-size: 13px; }
+.settingsRow > div:first-child > span { max-width: 550px; margin-top: 3px; color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
+.settingsValue { display: inline-flex !important; align-items: center; gap: 3px; color: var(--ink-muted); font-size: 12px; text-align: right; white-space: nowrap; }
+.compactCount { display: grid; grid-template-columns: 42px 58px 42px; gap: 6px; }
+.compactCount button, .compactCount input { min-height: 42px; border: 1px solid var(--line); border-radius: 13px; color: var(--ink); background: var(--surface); text-align: center; }
+.compactCount button { color: var(--ink); cursor: pointer; font-size: 18px; }
+.compactCount button:hover { border-color: var(--line-strong); background: var(--surface-muted); }
+.compactCount input { width: 58px; font-variant-numeric: tabular-nums; }
+.syncSettingRow { align-items: flex-start; }
+.syncControls { min-width: min(100%, 360px); display: grid; gap: 9px; }
+.syncControls label { display: grid; gap: 5px; color: var(--ink-muted); font-size: 11px; }
+.syncControls input { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); background: var(--surface); }
+.syncActions { display: flex; flex-wrap: wrap; gap: 8px; }
+.syncActions .secondaryButton { min-height: 40px; color: var(--ink); }
+.syncStatus { min-height: 18px; color: var(--ink-muted); font-size: 12px; }
+.privacyDetails { margin-top: 14px; }
+.privacyDetails summary { min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 15px; color: var(--ink); cursor: pointer; list-style: none; }
+.privacyDetails summary::-webkit-details-marker { display: none; }
+.privacyDetails summary > span { display: inline-flex; align-items: center; gap: 8px; }
+.privacyDetails summary > svg { transition: transform var(--motion-control) var(--ease-standard); }
+.privacyDetails[open] summary > svg { transform: rotate(90deg); }
+.privacyBody { padding: 15px; border-top: 1px solid var(--line); }
+.privacyBody > p { max-width: 680px; margin: 0 0 15px; color: var(--ink-muted); font-size: 12px; line-height: 1.65; }
+.privacyDetails .dangerPanel { border: 1px solid color-mix(in srgb, var(--danger) 24%, var(--line)); border-radius: var(--radius-control); background: var(--danger-soft); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .profileHero, .mySection, .settingsCard { background: color-mix(in srgb, var(--surface) 95%, var(--ambient-b)); } }
+@media (prefers-reduced-transparency: reduce) { .profileHero, .mySection, .settingsCard { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (max-width: 900px) { .profileStats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 0; } .profileStats > div:nth-child(3) { padding-left: 0; border-left: 0; } }
+@media (max-width: 620px) { .myPage { gap: 16px; } .profileHero { padding: 21px 18px; border-radius: 23px; } .profileStats { margin-top: 21px; padding-top: 15px; } .profileStats > div { padding: 7px 8px; } .profileStats > div:nth-child(3), .profileStats > div:nth-child(4) { border-top: 1px solid var(--glass-border); } .profileStats > div:nth-child(3) { padding-left: 0; } .mySection { padding: 18px 16px; border-radius: 18px; } .weekStrip { gap: 2px; } .weekStrip button { min-height: 68px; border-radius: 11px; } .dayDetail, .settingsRow { align-items: flex-start; flex-direction: column; } .dayDetail span { text-align: left; } .myTwoColumn { grid-template-columns: 1fr; gap: 16px; } .learningPlanCard, .vocabularyGrowth { min-height: 0; } .planActions { align-items: flex-start; flex-direction: column; } .goalAdjust { width: 100%; } .compactCount, .syncControls { width: 100%; } .compactCount { grid-template-columns: 44px minmax(0, 1fr) 44px; } .compactCount input { width: 100%; } .syncSettingRow { gap: 14px; } .syncActions .secondaryButton { flex: 1; } }
+@media (prefers-reduced-motion: reduce) { .weekStrip button, .privacyDetails summary > svg { transition: none; } }

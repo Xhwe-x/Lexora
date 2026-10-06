@@ -2,6 +2,28 @@ import type { ReaderCue } from './state'
 
 export type AudioCue = ReaderCue
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function whitespaceTolerantPattern(value: string) {
+  return value.trim().split(/\s+/).filter(Boolean).map(escapeRegExp).join('\\s+')
+}
+
+export function positionCuesInText(text: string, cues: AudioCue[]): AudioCue[] {
+  let searchStart = 0
+  return cues.map(cue => {
+    const pattern = whitespaceTolerantPattern(cue.text)
+    if (!pattern) return { ...cue }
+    const match = new RegExp(pattern, 'g').exec(text.slice(searchStart))
+    if (!match || match.index === undefined) return { ...cue }
+    const textStart = searchStart + match.index
+    const textEnd = textStart + match[0].length
+    searchStart = textEnd
+    return { ...cue, textStart, textEnd }
+  })
+}
+
 function orderedCues(cues: AudioCue[]) {
   return [...cues].filter(cue => cue.endMs > cue.startMs).sort((a, b) => a.startMs - b.startMs || a.endMs - b.endMs)
 }

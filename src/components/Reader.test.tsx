@@ -1,0 +1,107 @@
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi, beforeEach } from 'vitest'
+import { Reader } from './Reader'
+import type { Word } from '../features/words/types'
+import { makeReaderDocument } from '../features/reader/state'
+import { STORAGE_KEYS } from '../lib/storageKeys'
+import { defaultReaderContent } from '../features/reader/catalog'
+import { createArticleReviewPack } from '../features/reader/reviewPack'
+
+beforeEach(() => {
+  localStorage.clear()
+  Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
+})
+
+test('Reader closes the inspector with Escape and restores the clicked occurrence focus', async () => {
+  const readerDocument = makeReaderDocument('First ability sentence. Second ability sentence.', 'Focus test')
+  localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
+  const onInteraction = vi.fn()
+  render(<Reader allWords={[{ id: 'ability', en: 'ability', zh: '能力', example: 'Ability matters.', exampleZh: '能力很重要。', level: 'A2', category: '学习' }]} progress={{}} interactions={[]} onInteraction={onInteraction} onSaveWord={() => undefined}/>)
+  await waitFor(() => expect(screen.getByRole('button', { name: /继续阅读/ })).not.toBeNull())
+  await fireEvent.click(screen.getByRole('button', { name: /继续阅读/ }))
+  const words = screen.getAllByRole('button', { name: 'ability' })
+  await fireEvent.click(words[1])
+  expect(onInteraction).toHaveBeenCalledWith(expect.objectContaining({ occurrenceStart: readerDocument.text.lastIndexOf('ability') }))
+  fireEvent.keyDown(window, { key: 'Escape' })
+  await waitFor(() => expect(globalThis.document.activeElement).toBe(words[1]))
+})
+
+test('valid article review handoff calls unified review and clears the persisted pack', async () => {
+  const onGoReview = vi.fn()
+  const word: Word = { id: 'ability', en: 'ability', zh: '能力', example: 'Ability matters.', exampleZh: '能力很重要。', level: 'A2', category: '学习' }
+  const pack = createArticleReviewPack({
+    contentId: defaultReaderContent.id,
+    title: defaultReaderContent.title,
+    savedWordIds: [word.id],
+    prompts: [{ id: 'cloze', type: 'cloze', prompt: '_____ matters.', answer: 'Ability', wordId: word.id, contextSentence: 'Ability matters.', skill: 'context' }]
+  })
+  localStorage.setItem(STORAGE_KEYS.readerReviewPack, JSON.stringify(pack))
+  const props = { allWords: [word], progress: {}, interactions: [], onInteraction: vi.fn(), onSaveWord: vi.fn(), onGoReview }
+  const view = render(<Reader {...props} />)
+
+  const user = userEvent.setup()
+  await user.type(screen.getByLabelText('你的答案'), 'ability')
+  await user.click(screen.getByRole('button', { name: '检查答案' }))
+  await user.click(screen.getByRole('button', { name: '继续' }))
+  const handoff = screen.getByRole('button', { name: /完成并进入复习/ })
+  expect((handoff as HTMLButtonElement).disabled).toBe(false)
+  await user.click(handoff)
+
+  expect(onGoReview).toHaveBeenCalledWith([word.id], {
+    ability: { sentence: 'Ability matters.', answer: 'ability', type: 'cloze' }
+  })
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).toBeNull()
+  expect(document.querySelector('.articleReviewPack')).toBeNull()
+
+  view.unmount()
+  render(<Reader {...props} />)
+  expect(document.querySelector('.articleReviewPack')).toBeNull()
+  expect(onGoReview).toHaveBeenCalledTimes(1)
+})
+
+test('article review with unknown saved words does not handoff or clear the persisted pack', async () => {
+  const onGoReview = vi.fn()
+  const pack = createArticleReviewPack({
+    contentId: defaultReaderContent.id,
+    title: defaultReaderContent.title,
+    savedWordIds: ['unknown-word'],
+    prompts: [{ id: 'understanding', type: 'comprehension', prompt: 'What matters?' }]
+  })
+  localStorage.setItem(STORAGE_KEYS.readerReviewPack, JSON.stringify(pack))
+  render(<Reader allWords={[]} progress={{}} interactions={[]} onInteraction={vi.fn()} onSaveWord={vi.fn()} onGoReview={onGoReview}/>)
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: '跳过 / 继续' }))
+  const handoff = screen.getByRole('button', { name: /完成并进入复习/ })
+  expect((handoff as HTMLButtonElement).disabled).toBe(true)
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).not.toBeNull()
+  expect(onGoReview).not.toHaveBeenCalled()
+})
+
+test('article review pack persists when returning to the article and clears on a true library transition', async () => {
+  const pack = createArticleReviewPack({
+    contentId: defaultReaderContent.id,
+    title: defaultReaderContent.title,
+    savedWordIds: ['ability'],
+    prompts: [{ id: 'understanding', type: 'comprehension', prompt: 'What matters?' }]
+  })
+  localStorage.setItem(STORAGE_KEYS.readerReviewPack, JSON.stringify(pack))
+  const word: Word = { id: 'ability', en: 'ability', zh: '能力', example: 'Ability matters.', exampleZh: '能力很重要。', level: 'A2', category: '学习' }
+  const props = { allWords: [word], progress: {}, interactions: [], onInteraction: vi.fn(), onSaveWord: vi.fn() }
+  const view = render(<Reader {...props} />)
+
+  expect(document.querySelector('.articleReviewPack')).not.toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).not.toBeNull()
+  view.rerender(<Reader {...props} />)
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).not.toBeNull()
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: '返回文章' }))
+  expect(document.querySelector('.articleReviewPack')).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).not.toBeNull()
+
+  await user.click(screen.getByRole('button', { name: /^继续阅读$/ }))
+  await user.click(screen.getByRole('button', { name: '内容库' }))
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).toBeNull()
+})

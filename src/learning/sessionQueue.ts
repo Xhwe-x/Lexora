@@ -1,5 +1,6 @@
 import type { Word } from '../features/words/types'
-import type { ExerciseType, SessionItem } from './types'
+import type { ContextExercisePayload, ExerciseType, SessionItem, SessionReviewReason } from './types'
+import type { ReviewEvent } from './reviewHistory'
 
 const MAX_RETRIES = 2
 const RETRY_GAP = 2
@@ -13,7 +14,7 @@ export function createDailySessionItems(dueWords: Word[], newWords: Word[]): Ses
   let order = 0
 
   for (const word of dueWords) {
-    items.push({ id: itemId(word.id, 'typing', 'due', 0, order++), wordId: word.id, exerciseType: 'typing', source: 'due', attempt: 0, earliestStep: 0, core: true })
+    items.push({ id: itemId(word.id, 'typing', 'scheduled-review', 0, order++), wordId: word.id, exerciseType: 'typing', source: 'scheduled-review', reviewReason: 'scheduled', skill: 'recall', attempt: 0, earliestStep: 0, core: true })
   }
 
   for (let start = 0; start < newWords.length; start += 3) {
@@ -22,40 +23,68 @@ export function createDailySessionItems(dueWords: Word[], newWords: Word[]): Ses
       items.push({ id: itemId(word.id, 'intro', 'new', 0, order++), wordId: word.id, exerciseType: 'intro', source: 'new', attempt: 0, earliestStep: 0, core: true })
     }
     for (const word of batch) {
-      items.push({ id: itemId(word.id, 'choice', 'new', 0, order++), wordId: word.id, exerciseType: 'choice', source: 'new', attempt: 0, earliestStep: 0, core: true })
+      items.push({ id: itemId(word.id, 'choice', 'new', 0, order++), wordId: word.id, exerciseType: 'choice', source: 'new', skill: 'meaning', attempt: 0, earliestStep: 0, core: true })
     }
     for (const word of batch) {
-      items.push({ id: itemId(word.id, 'typing', 'new', 0, order++), wordId: word.id, exerciseType: 'typing', source: 'new', attempt: 0, earliestStep: 0, core: true })
+      items.push({ id: itemId(word.id, 'typing', 'new', 0, order++), wordId: word.id, exerciseType: 'typing', source: 'new', skill: 'recall', attempt: 0, earliestStep: 0, core: true })
     }
   }
 
   return items
 }
 
-export function createReviewSessionItems(words: Word[]): SessionItem[] {
-  return words.map((word, index) => ({
-    id: itemId(word.id, 'typing', 'due', 0, index),
+export type ReviewContextByWordId = Record<string, ContextExercisePayload | undefined>
+export type ReviewSessionOptions = { reason?: SessionReviewReason; history?: ReviewEvent[]; contextByWordId?: ReviewContextByWordId }
+
+function latestFailure(wordId: string, history: ReviewEvent[]) {
+  return [...history].reverse().find(event => event.wordId === wordId && event.result === 'fail')
+}
+
+export function createReviewSessionItems(words: Word[], options: ReviewSessionOptions = {}): SessionItem[] {
+  const reviewReason = options.reason ?? 'manual'
+  const source = reviewReason === 'scheduled' ? 'scheduled-review' : 'practice'
+  const history = options.history ?? []
+  return words.map((word, index) => {
+    const candidateContext = reviewReason === 'reader' ? options.contextByWordId?.[word.id] : undefined
+    // A Reader handoff is only reliable when it is explicitly tied to this word.
+    const context = candidateContext && candidateContext.answer.trim().toLocaleLowerCase() === word.en.trim().toLocaleLowerCase() ? candidateContext : undefined
+    const latest = reviewReason === 'mistake' ? latestFailure(word.id, history) : undefined
+    const exerciseType: ExerciseType = context?.type ?? (latest?.exerciseType === 'choice' ? 'choice' : 'typing')
+    const skill = exerciseType === 'choice' ? 'meaning' : exerciseType === 'context-choice' || exerciseType === 'cloze' ? 'context' : 'recall'
+    return {
+    id: itemId(word.id, exerciseType, source, 0, index),
     wordId: word.id,
-    exerciseType: 'typing',
-    source: 'due',
+    exerciseType,
+    source,
+    reviewReason,
+    skill,
+    ...(context ? { context } : {}),
     attempt: 0,
     earliestStep: 0,
     core: true
-  }))
+  }})
 }
 
 export function enqueueRetry(queue: SessionItem[], failed: SessionItem, currentStep: number): SessionItem[] {
-  const retriesAlreadyUsed = Math.max(failed.attempt, ...queue.filter(item => item.wordId === failed.wordId).map(item => item.attempt), 0)
+  const retriesAlreadyUsed = Math.max(failed.retryCount ?? 0, failed.source === 'retry' ? failed.attempt : 0, ...queue.filter(item => item.wordId === failed.wordId).map(item => item.retryCount ?? (item.source === 'retry' ? item.attempt : 0)), 0)
   const nextAttempt = retriesAlreadyUsed + 1
   if (nextAttempt > MAX_RETRIES) return queue
-  const exerciseType: ExerciseType = nextAttempt >= 2 ? 'choice' : failed.exerciseType === 'intro' ? 'choice' : failed.exerciseType
-  const updatedQueue = queue.map(item => item.wordId === failed.wordId && item.source !== 'retry' && item.attempt < nextAttempt ? { ...item, attempt: nextAttempt } : item)
+  const exerciseType: ExerciseType = failed.context
+    ? failed.context.type ?? 'context-choice'
+    : nextAttempt >= 2 ? 'choice' : failed.exerciseType === 'intro' ? 'choice' : failed.exerciseType
+  const skill = failed.skill ?? (exerciseType === 'choice' ? 'meaning' : exerciseType === 'context-choice' || exerciseType === 'cloze' ? 'context' : 'recall')
+  // Keep core attempts at zero. retryCount is separate metadata so strict snapshots remain valid.
+  const updatedQueue = queue.map(item => item.wordId === failed.wordId && item.source !== 'retry' ? { ...item, retryCount: Math.max(item.retryCount ?? 0, nextAttempt) } : item)
   const retry: SessionItem = {
     id: itemId(failed.wordId, exerciseType, 'retry', nextAttempt, currentStep),
     wordId: failed.wordId,
     exerciseType,
     source: 'retry',
+    reviewReason: failed.reviewReason,
+    skill,
+    ...(failed.context ? { context: failed.context } : {}),
     attempt: nextAttempt,
+    retryCount: nextAttempt,
     earliestStep: currentStep + RETRY_GAP,
     core: false
   }

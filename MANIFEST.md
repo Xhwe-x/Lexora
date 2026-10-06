@@ -1,48 +1,46 @@
-# Lexora File Manifest — Stage 2
+# Lexora File Manifest — v1.0.0
 
-## 应用入口
-- `src/App.tsx` — 页面状态、持久化、Daily/Review Session、Reader→Daily 闭环、真实学习历史
-- `src/styles/index.css` — Quiet Learning UI、Feedback/Speech/Reader/Review/My、移动端与 reduced-motion
+此清单描述当前公开代码库的主要职责，而非逐文件 API 参考。
 
-## Learn Session
-- `src/pages/LearnSession.tsx` — 统一 Session、真实 Session Summary、错词二级加练
-- `src/components/feedback/ExerciseFeedback.tsx` — Feedback Dock、答案对照、为什么、retry 说明
-- `src/components/exercise/*` — Intro / Choice / Typing / Shell
-- `src/learning/sessionResults.ts` — SessionWordResult 与总结指标
+## 应用与界面
 
-## Speech
-- `src/components/audio/SpeechButton.tsx` — idle / playing / error 与广播扩散动画
-- `src/lib/speech.ts` — SpeechSynthesis start/end/error 生命周期与全局 cancel/restart
+- `src/App.tsx` — 应用状态、页面路由、localStorage 持久化、Daily/Review 会话与可恢复活动会话。
+- `src/pages/Home.tsx` — 打字优先首页、单词/句子入口与练习分组预览。
+- `src/pages/LearnSession.tsx` — 单词学习与复习会话。
+- `src/pages/TypingSentences.tsx` — 固定目标句打字练习。
+- `src/pages/Vocabulary.tsx`、`src/pages/My.tsx` — 单词浏览、学习统计与设置入口。
+- `src/components/` — 阅读、复习、导航、测评、反馈、音频与通用界面组件。
+- `src/styles/` — 应用主题、页面与响应式样式；`tailwind.css` 只引入 Tailwind 主题与工具层，不启用 Preflight。
 
-## Reader
-- `src/components/Reader.tsx` — Reading Canvas、Toolbar、Aa、Editor、Inspector、Mobile Bottom Sheet
-- `src/features/reader/state.ts` — ReaderDocument、ReaderWordInteraction、上下文与进度助手
+## 学习与数据
 
-## Review
-- `src/components/Review.tsx` — Review Center、唯一主 CTA、记忆状态、专项入口、最近复习、空态导流
-- `src/learning/reviewInsights.ts` — 保守的需加强 / 学习中 / 较稳定映射
-- `src/learning/reviewHistory.ts` — Review Event History
+- `src/data/words.ts` — 内置词汇目录与词条内容。
+- `src/features/typing/` — 单词打字分组的纯领域函数。
+- `src/features/words/` — 词汇类型、筛选、展示与 SRS 调度。
+- `src/features/reader/` — 阅读内容、导入、音频、阅读状态与文章复习包。
+- `src/features/sentences/` — 固定句子课程数据。
+- `src/features/sync/` — 可选同步状态的客户端与校验。
+- `src/learning/` — 每日计划、会话队列、测评、历史、复习与活动会话领域逻辑。
+- `src/lib/` — 存储、文本、语音和通用工具。
+- `src/components/typing/` — 单词与句子练习共用的输入界面。
 
-## My / Profile
-- `src/pages/My.tsx` — 本地学习者、真实统计、周活动、学习计划、词汇成长、里程碑
-- `src/components/Settings.tsx` — 下沉后的设置与数据隐私/危险操作
-- `src/learning/learningHistory.ts` — LearningDayRecord、周活动与非惩罚性 streak
+## 服务与可复用模块
 
-## 词汇 / 调度
-- `src/data/words.ts`
-- `src/features/words/types.ts`
-- `src/features/words/scheduler.ts`
-- `src/components/WordCard.tsx`
+- `server/` — 可选本地 Node 服务：受限文本/字幕导入与手动同步；使用说明见 `server/README.md`。
+- `modules/` — 可独立测试的基础核心、阅读器与句子训练模块。
 
-## 导航
-- `src/components/Sidebar.tsx` — 今日 / 单词 / 阅读 / 复习 / 我的
+## 测试与质量
 
-## 测试
-- `tests/learning/*.node.ts` — 无 Vite 依赖的领域测试（Stage 2 当前 16 项）
-- `src/features/words/scheduler.test.ts` — 原 Vitest 调度测试
+- `src/**/*.test.ts?(x)` — Vitest 组件、页面与特性测试。
+- `tests/learning/*.node.ts` — 无 Vite 依赖的学习领域测试。
+- `tests/server/*.mjs` — 服务端测试。
+- `modules/*/tests/*.test.mjs` — 模块测试。
+- `package.json` — 唯一声明的开发、构建、测试和验证命令。
 
-## 文档
-- `docs/LEXORA_STAGE2_UI_UX_MODIFICATION_DIRECTION.md`
-- `docs/STAGE2_IMPLEMENTATION_PLAN.md`
-- `docs/STAGE2_IMPLEMENTATION_NOTES.md`
-- `docs/LEXORA_UI_UX_REFACTOR_V2.md`
+## 文档与许可
+
+- `README.md` — 使用入口、行为边界、开发命令与公开说明。
+- `CHANGELOG.md` — 当前发布记录。
+- `docs/TYPING_PRIMARY_IMPLEMENTATION.md` — 打字优先改动的实现、验证与限制。
+- `docs/` — 架构、设计与历史实施记录。
+- `LICENSE`、`LICENSES/`、`SOURCES.md`、`docs/LICENSE-NOTES.md` — 许可与来源边界。

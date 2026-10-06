@@ -10,6 +10,8 @@ export type ReaderCue = {
   startMs: number
   endMs: number
   text: string
+  textStart?: number
+  textEnd?: number
 }
 
 export type ReaderImportFormat = 'plain-text' | 'html' | 'srt' | 'vtt' | 'url'
@@ -34,6 +36,7 @@ export type ReaderWordInteraction = {
   token: string
   wordId?: string
   documentId?: string
+  occurrenceStart?: number
   contextSentence: string
   lookedUpAt: string
   savedToVocabulary: boolean
@@ -72,7 +75,13 @@ export function getContextSentence(text: string, token: string) {
 export function upsertReaderInteraction(interactions: ReaderWordInteraction[], interaction: ReaderWordInteraction) {
   const normalized = normalizeReaderToken(interaction.token)
   const next = { ...interaction, token: normalized }
-  const index = interactions.findIndex(item => normalizeReaderToken(item.token) === normalized && item.contextSentence === interaction.contextSentence)
+  const index = interactions.findIndex(item => {
+    if (normalizeReaderToken(item.token) !== normalized) return false
+    if (next.documentId !== undefined && next.occurrenceStart !== undefined) {
+      return item.documentId === next.documentId && item.occurrenceStart === next.occurrenceStart
+    }
+    return item.contextSentence === next.contextSentence
+  })
   if (index < 0) return [...interactions, next]
   return interactions.map((item, itemIndex) => itemIndex === index ? { ...item, ...next, savedToVocabulary: item.savedToVocabulary || next.savedToVocabulary } : item)
 }

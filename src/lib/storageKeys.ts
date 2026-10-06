@@ -1,0 +1,16 @@
+/** Every local record Lexora owns. Keep reset, migration, and sync callers aligned. */
+export const STORAGE_KEYS = {
+  placementProfile: 'lexora:placement-profile',
+  progress: 'lexora:word-progress',
+  settings: 'lexora:settings',
+  dailyPlan: 'lexora:daily-plan',
+  dailyCompletion: 'lexora:daily-completion',
+  reviewHistory: 'lexora:review-history',
+  learningHistory: 'lexora:learning-day-history',
+  readerInteractions: 'lexora:reader-interactions',
+  readerDocument: 'lexora:reader-document',
+  readerReviewPack: 'lexora:reader-review-pack',
+  activeSession: 'lexora:active-session',
+  syncBackup: 'lexora:sync-backup',
+  syncServiceUrl: 'lexora:sync-service-url'
+} as const

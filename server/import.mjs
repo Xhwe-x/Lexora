@@ -512,7 +512,7 @@ async function fetchWithRedirects(
         redirect: "manual",
         signal: timeoutSignal,
       });
-    } catch (error) {
+    } catch {
       if (timeoutSignal.aborted) {
         fail(504, "The remote request timed out.");
       }

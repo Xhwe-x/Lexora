@@ -1,4 +1,4 @@
-const punctuationPattern = /[.,!?;:'“”‘’()\[\]{}…—-]/g;
+const punctuationPattern = /[.,!?;:'“”‘’(){}\u005b\u005d…—-]/g;
 
 export function normalizeEnglish(text, { ignoreCase = true, ignorePunctuation = true } = {}) {
   let value = String(text ?? '').trim().replace(/\s+/g, ' ');

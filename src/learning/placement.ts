@@ -54,6 +54,9 @@ export const placementSkills: PlacementSkill[] = ['meaning', 'context', 'recall'
 
 const DEFAULT_PLACEMENT_TIMESTAMP = '1970-01-01T00:00:00.000Z'
 const placementQuestionIds = new Set(placementQuestions.map(question => question.id))
+const legacyPlacementQuestionIds = new Set([
+  ...placementQuestionIds
+].map(questionId => questionId === 'context-accept' ? 'context-achieve' : questionId))
 const placementQuestionCounts = placementSkills.reduce((counts, skill) => {
   counts[skill] = placementQuestions.filter(question => question.skill === skill).length
   return counts
@@ -102,8 +105,8 @@ function recommendationFor(band: PlacementBand, weakestSkill: PlacementSkill) {
     : band === 'A2 core'
       ? '推荐从 A2 开始，先稳住核心表达'
       : band === 'A2 core + B1 challenge'
-        ? '当前表现接近 A2，可以在 A2 主线中加入少量 B1 挑战'
-        : '建议以 B1 挑战为主，同时保留 A2 复盘'
+      ? '当前表现接近 A2，可以在 A2 主线中加入少量 B1 挑战'
+        : '建议以 A2 主线为主，并加入少量 B1 挑战'
   return `${lead}。目前最需要巩固的是${weakLabel}。这是学习起点建议，不代表 CEFR 认证。`
 }
 
@@ -206,8 +209,9 @@ export function isPlacementProfile(value: unknown): value is PlacementProfile {
   if (!isIntegerPercentage(profile.overallScore) || typeof profile.recommendation !== 'string' || !profile.recommendation) return false
   if (!Array.isArray(profile.answeredQuestionIds) || profile.answeredQuestionIds.length !== placementQuestionIds.size) return false
   const answeredIds = new Set(profile.answeredQuestionIds)
-  if (answeredIds.size !== profile.answeredQuestionIds.length || answeredIds.size !== placementQuestionIds.size) return false
-  if (profile.answeredQuestionIds.some(questionId => typeof questionId !== 'string' || !placementQuestionIds.has(questionId))) return false
+  const matchesQuestionSet = (questionIds: Set<string>) =>
+    answeredIds.size === questionIds.size && [...answeredIds].every(questionId => questionIds.has(questionId))
+  if (answeredIds.size !== profile.answeredQuestionIds.length || !matchesQuestionSet(placementQuestionIds) && !matchesQuestionSet(legacyPlacementQuestionIds)) return false
   if (!profile.skillScores || typeof profile.skillScores !== 'object' || Array.isArray(profile.skillScores)) return false
   if (!placementSkills.every(skill => isIntegerPercentage(profile.skillScores?.[skill]))) return false
   if (profile.level !== levelForBand(getPlacementBand(profile.overallScore))) return false

@@ -20,6 +20,16 @@ import {
   type ReaderWordInteraction
 } from '../../src/features/reader/state.ts'
 
+type TextPositionsModule = typeof import('../../src/features/reader/textPositions.ts')
+
+async function loadTextPositions(): Promise<Partial<TextPositionsModule>> {
+  try {
+    return await import('../../src/features/reader/textPositions.ts')
+  } catch {
+    return {}
+  }
+}
+
 const allowedLevels = ['A1', 'A2', 'B1', 'custom']
 const allowedTracks = ['daily', 'exam', 'shared']
 const allowedTopics = ['生活', '工作', '旅行', '学习', '观点', '自定义']
@@ -186,4 +196,41 @@ test('upsertReaderInteraction preserves a previous savedToVocabulary value', () 
   assert.equal(merged[0].token, 'ability')
   assert.equal(merged[0].lookedUpAt, '2026-08-27T11:00:00.000Z')
   assert.equal(merged[0].savedToVocabulary, true)
+})
+
+test('same-sentence repeated reader tokens remain separate by occurrence offset', () => {
+  const first = upsertReaderInteraction([], interaction({
+    token: 'word',
+    documentId: 'doc-repeat',
+    occurrenceStart: 0,
+    contextSentence: 'word and word.'
+  }))
+  const second = upsertReaderInteraction(first, interaction({
+    token: 'word',
+    documentId: 'doc-repeat',
+    occurrenceStart: 9,
+    contextSentence: 'word and word.'
+  }))
+
+  assert.equal(second.length, 2)
+  assert.deepEqual(second.map(item => item.occurrenceStart), [0, 9])
+})
+
+test('the second repeated reader token resolves to the second sentence occurrence', async () => {
+  const mod = await loadTextPositions()
+  assert.equal(typeof mod.tokenizeWithOffsets, 'function', 'tokenizeWithOffsets should exist')
+  assert.equal(typeof mod.getContextSentenceAt, 'function', 'getContextSentenceAt should exist')
+  const text = 'I read every day. I read before bed.'
+  const occurrences = mod.tokenizeWithOffsets!(text).filter(item => item.normalized === 'read')
+
+  assert.equal(occurrences.length, 2)
+  assert.equal(mod.getContextSentenceAt!(text, occurrences[1].start), 'I read before bed.')
+})
+
+test('reader token offsets use word boundaries so he does not match the in the', async () => {
+  const mod = await loadTextPositions()
+  assert.equal(typeof mod.tokenizeWithOffsets, 'function', 'tokenizeWithOffsets should exist')
+  const occurrences = mod.tokenizeWithOffsets!('The theme is clear.').filter(item => item.normalized === 'he')
+
+  assert.deepEqual(occurrences, [])
 })

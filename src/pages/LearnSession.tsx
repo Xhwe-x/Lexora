@@ -1,21 +1,29 @@
 import { ArrowRight, Check, RotateCcw } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChoiceExercise } from '../components/exercise/ChoiceExercise'
 import { ExerciseShell } from '../components/exercise/ExerciseShell'
 import { IntroExercise } from '../components/exercise/IntroExercise'
 import { TypingExercise } from '../components/exercise/TypingExercise'
+import { ContextChoiceExercise } from '../components/exercise/ContextChoiceExercise'
+import { ClozeExercise } from '../components/exercise/ClozeExercise'
 import { ExerciseFeedback } from '../components/feedback/ExerciseFeedback'
 import type { Word } from '../features/words/types'
 import { createChoiceOptions, isTypingCorrect } from '../learning/exercises'
+import type { ActiveSessionSnapshot } from '../learning/activeSession'
 import { recordSessionAttempt, summarizeSessionResults, type SessionResults } from '../learning/sessionResults'
-import { createDailySessionItems, createReviewSessionItems, enqueueRetry, selectNextItem } from '../learning/sessionQueue'
-import type { SessionItem } from '../learning/types'
+import { createDailySessionItems, createReviewSessionItems, enqueueRetry, selectNextItem, type ReviewContextByWordId } from '../learning/sessionQueue'
+import type { SessionItem, SessionReviewReason } from '../learning/types'
+import type { ReviewEvent } from '../learning/reviewHistory'
 
-function buildInitialQueue(mode: 'daily' | 'review', dueWords: Word[], newWords: Word[]) {
-  return mode === 'review' ? createReviewSessionItems(dueWords) : createDailySessionItems(dueWords, newWords)
+function buildInitialQueue(mode: 'daily' | 'review', dueWords: Word[], newWords: Word[], reviewReason?: SessionReviewReason, reviewHistory?: ReviewEvent[], reviewContextByWordId?: ReviewContextByWordId) {
+  return mode === 'review' ? createReviewSessionItems(dueWords, { reason: reviewReason, history: reviewHistory, contextByWordId: reviewContextByWordId }) : createDailySessionItems(dueWords, newWords)
 }
 
-export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onComplete, onRate }: {
+function localDateKey(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
+export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onComplete, onRate, initialSnapshot, onSnapshotChange, reviewReason, onSessionSnapshot, onSessionComplete, reviewHistory = [], reviewContextByWordId }: {
   mode: 'daily' | 'review'
   allWords: Word[]
   dueWords: Word[]
@@ -23,19 +31,31 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   onExit: () => void
   onComplete?: () => void
   onRate: (word: Word, correct: boolean, item: SessionItem) => void
+  initialSnapshot?: ActiveSessionSnapshot
+  onSnapshotChange?: (snapshot: ActiveSessionSnapshot | null) => void
+  reviewReason?: SessionReviewReason
+  /** Compatibility aliases used by the current app integration. */
+  onSessionSnapshot?: (snapshot: ActiveSessionSnapshot) => void
+  onSessionComplete?: () => void
+  reviewHistory?: ReviewEvent[]
+  reviewContextByWordId?: ReviewContextByWordId
 }) {
-  const initial = useMemo(() => buildInitialQueue(mode, dueWords, newWords), [mode, dueWords, newWords])
+  const completionHandler = onSessionComplete ?? onComplete
+  const initial = useMemo(() => initialSnapshot?.queue ?? buildInitialQueue(mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId), [initialSnapshot, mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId])
+  const sessionIdRef = useRef(initialSnapshot?.id ?? globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`)
+  const startedAtRef = useRef(initialSnapshot?.startedAt ?? new Date().toISOString())
+  const completionNotifiedRef = useRef(false)
+  const waitingButtonRef = useRef<HTMLButtonElement>(null)
   const [queue, setQueue] = useState<SessionItem[]>(initial)
-  const [coreTotal, setCoreTotal] = useState(() => initial.filter(item => item.core).length)
-  const [completedCore, setCompletedCore] = useState(0)
-  const [step, setStep] = useState(0)
-  const [lastWordId, setLastWordId] = useState<string>()
+  const [coreTotal, setCoreTotal] = useState(() => initialSnapshot?.coreTotal ?? initial.filter(item => item.core).length)
+  const [completedCore, setCompletedCore] = useState(() => initialSnapshot?.completedCore ?? 0)
+  const [step, setStep] = useState(() => initialSnapshot?.step ?? 0)
+  const [lastWordId, setLastWordId] = useState<string | undefined>(() => initialSnapshot?.lastWordId)
   const [answer, setAnswer] = useState('')
   const [selected, setSelected] = useState<string>()
-  const [feedback, setFeedback] = useState<'right' | 'wrong'>()
-  const [results, setResults] = useState<SessionResults>({})
+  const [pendingFeedback, setPendingFeedback] = useState<ActiveSessionSnapshot['pendingFeedback']>(() => initialSnapshot?.pendingFeedback)
+  const [results, setResults] = useState<SessionResults>(() => initialSnapshot?.results ?? {})
   const [finished, setFinished] = useState(false)
-  const [completionNotified, setCompletionNotified] = useState(false)
   const [focusedRetry, setFocusedRetry] = useState(false)
 
   const current = useMemo(() => selectNextItem(queue, step, lastWordId), [queue, step, lastWordId])
@@ -43,58 +63,89 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const options = useMemo(() => word ? createChoiceOptions(word, allWords) : [], [word, allWords])
   const summary = useMemo(() => summarizeSessionResults(results), [results])
   const weakWords = useMemo(() => summary.weakWordIds.map(id => allWords.find(wordItem => wordItem.id === id)).filter((item): item is Word => Boolean(item)), [summary.weakWordIds, allWords])
+  const progressLabel = mode === 'daily' ? '今日学习' : reviewReason === 'manual' ? '打字练习' : '本轮复习'
+
+  const publishSnapshot = (nextQueue = queue, nextCoreTotal = coreTotal, nextCompletedCore = completedCore, nextStep = step, nextLastWordId = lastWordId, nextResults = results, nextPendingFeedback = pendingFeedback) => {
+    const snapshot: ActiveSessionSnapshot = {
+      version: 1,
+      id: sessionIdRef.current,
+      date: initialSnapshot?.date ?? localDateKey(),
+      mode,
+      ...(reviewReason ? { reviewReason } : {}),
+      queue: nextQueue,
+      coreTotal: nextCoreTotal,
+      completedCore: nextCompletedCore,
+      step: nextStep,
+      ...(nextLastWordId ? { lastWordId: nextLastWordId } : {}),
+      results: nextResults,
+      ...(nextPendingFeedback ? { pendingFeedback: nextPendingFeedback } : {}),
+      startedAt: startedAtRef.current,
+      updatedAt: new Date().toISOString()
+    }
+    onSessionSnapshot?.(snapshot)
+    onSnapshotChange?.(snapshot)
+  }
 
   useEffect(() => {
-    if (queue.length !== 0 || completionNotified) return
-    onComplete?.()
-    setCompletionNotified(true)
-    setFinished(true)
-  }, [completionNotified, onComplete, queue.length])
+    if (!finished && queue.length > 0) publishSnapshot()
+  // Persist stable session state only; draft answers are intentionally excluded.
+  }, [queue, coreTotal, completedCore, step, lastWordId, results, pendingFeedback, finished])
 
-  const resetAnswerState = () => { setAnswer(''); setSelected(undefined); setFeedback(undefined) }
-
-  const finishIfNeeded = (remaining: SessionItem[]) => {
-    if (remaining.length > 0) return
+  useEffect(() => {
+    if (queue.length !== 0) return
     setFinished(true)
-    if (!completionNotified) {
-      onComplete?.()
-      setCompletionNotified(true)
+    onSnapshotChange?.(null)
+    if (!completionNotifiedRef.current) {
+      completionNotifiedRef.current = true
+      completionHandler?.()
     }
-  }
+  }, [completionHandler, onSnapshotChange, queue.length])
+
+  useEffect(() => {
+    if (!current && queue.length > 0) waitingButtonRef.current?.focus()
+  }, [current, queue.length])
+
+  const resetAnswerState = () => { setAnswer(''); setSelected(undefined); setPendingFeedback(undefined) }
 
   const advance = (correct?: boolean) => {
     if (!current) return
     let remaining = queue.filter(item => item.id !== current.id)
     const nextStep = step + 1
     if (correct === false) remaining = enqueueRetry(remaining, current, nextStep)
-    if (current.core) setCompletedCore(value => value + 1)
+    const nextCompletedCore = completedCore + (current.core ? 1 : 0)
     setQueue(remaining)
+    setCompletedCore(nextCompletedCore)
     setStep(nextStep)
     setLastWordId(current.wordId)
     resetAnswerState()
-    finishIfNeeded(remaining)
+    publishSnapshot(remaining, coreTotal, nextCompletedCore, nextStep, current.wordId, results, undefined)
+    if (remaining.length === 0) setFinished(true)
   }
 
   const judge = (correct: boolean) => {
-    if (!current || !word || feedback) return
+    if (!current || !word || pendingFeedback) return
+    const nextResults = recordSessionAttempt(results, current, correct)
     onRate(word, correct, current)
-    setResults(previous => recordSessionAttempt(previous, current, correct))
-    setFeedback(correct ? 'right' : 'wrong')
+    setResults(nextResults)
+    const submittedAnswer = current.exerciseType === 'choice' || current.exerciseType === 'context-choice' ? selected : current.exerciseType === 'typing' || current.exerciseType === 'cloze' ? answer : undefined
+    const nextPendingFeedback = { itemId: current.id, result: correct ? 'right' as const : 'wrong' as const, ...(submittedAnswer ? { submittedAnswer } : {}) }
+    setPendingFeedback(nextPendingFeedback)
+    publishSnapshot(queue, coreTotal, completedCore, step, lastWordId, nextResults, nextPendingFeedback)
   }
 
   const choose = (value: string) => {
-    if (!word || feedback) return
+    if (!word || pendingFeedback) return
     setSelected(value)
   }
 
   const submitChoice = () => {
-    if (!word || !selected || feedback) return
-    judge(selected === word.en)
+    if (!word || !selected || pendingFeedback) return
+    judge(selected === (current?.context?.answer ?? word.en))
   }
 
   const submitTyping = () => {
-    if (!word || !answer.trim() || feedback) return
-    judge(isTypingCorrect(answer, word.en))
+    if (!word || !answer.trim() || pendingFeedback) return
+    judge(isTypingCorrect(answer, current?.context?.answer ?? word.en))
   }
 
   const requestExit = () => {
@@ -103,7 +154,9 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
 
   const retryWeakWords = () => {
     if (!weakWords.length) return
-    const next = createReviewSessionItems(weakWords)
+    const next = createReviewSessionItems(weakWords, { reason: 'mistake', history: reviewHistory })
+    sessionIdRef.current = globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`
+    startedAtRef.current = new Date().toISOString()
     setQueue(next)
     setCoreTotal(next.filter(item => item.core).length)
     setCompletedCore(0)
@@ -115,15 +168,15 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     resetAnswerState()
   }
 
-  if (finished || (!current && queue.length === 0) || (!word && current)) return <ExerciseShell completed={coreTotal} total={coreTotal} onExit={onExit}>
+  if (finished || (!current && queue.length === 0)) return <ExerciseShell completed={coreTotal} total={coreTotal} onExit={onExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <section className="sessionSummary exerciseCard">
       <div className="summaryIcon"><Check size={28}/></div>
       <span className="exerciseKicker">SESSION COMPLETE</span>
       <h1>{focusedRetry ? '错词加练完成了' : mode === 'daily' ? '今天这一组完成了' : '本轮复习完成了'}</h1>
-      <p className="summaryLead">{summary.coreAttempts || coreTotal} 个核心练习已经完成。错误也已经进入后续复习记录，不需要为了数字继续反复刷题。</p>
+      <p className="summaryLead">{completedCore} 个核心步骤已经完成。错误也已经进入后续复习记录，不需要为了数字继续反复刷题。</p>
       <div className="summaryMetrics" aria-label="本轮学习总结">
-        <div><strong>{summary.firstTryCorrect}</strong><span>首次答对</span></div>
-        <div><strong>{summary.weakWordIds.length}</strong><span>曾答错</span></div>
+        <div><strong>{summary.firstPassCorrect}</strong><span>首次答对</span></div>
+        <div><strong>{summary.wordsWithErrors}</strong><span>曾答错</span></div>
         <div><strong>{summary.retryAttempts}</strong><span>已重试</span></div>
       </div>
       {weakWords.length > 0 && <div className="summaryWeak"><span>需要再留意</span><p>{weakWords.slice(0, 5).map(item => item.en).join(' · ')}</p></div>}
@@ -131,26 +184,29 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     </section>
   </ExerciseShell>
 
-  if (!current) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit}>
+  if (!current) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <section className="sessionWaiting exerciseCard" aria-live="polite">
       <span className="exerciseKicker">稍后再练</span>
       <h1>下一步正在准备。</h1>
-      <p>这组内容已经完成，错词会在合适的步骤再次出现。</p>
-      <button className="primaryButton sessionPrimary" type="button" onClick={() => { setStep(value => value + 1); setLastWordId(undefined) }}>继续 · Enter <ArrowRight size={18}/></button>
+      <p>错词会在合适的步骤再次出现。</p>
+      <button ref={waitingButtonRef} className="primaryButton sessionPrimary" type="button" aria-keyshortcuts="Enter" onClick={() => { setStep(value => value + 1); setLastWordId(undefined) }}>继续 · Enter <ArrowRight size={18}/></button>
     </section>
   </ExerciseShell>
 
-  if (!word) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit}>
+  if (!word) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <section className="sessionWaiting exerciseCard" aria-live="polite"><span className="exerciseKicker">内容不可用</span><h1>这组内容已更新。</h1><p>当前词条暂时无法加载，请返回后重新开始。</p><button className="primaryButton sessionPrimary" type="button" onClick={onExit}>返回今日 <ArrowRight size={18}/></button></section>
   </ExerciseShell>
 
-  const submittedAnswer = current.exerciseType === 'choice' ? selected : current.exerciseType === 'typing' ? answer : undefined
+  const feedback = pendingFeedback?.itemId === current.id ? pendingFeedback.result : undefined
+  const submittedAnswer = feedback ? pendingFeedback?.submittedAnswer : current.exerciseType === 'choice' || current.exerciseType === 'context-choice' ? selected : current.exerciseType === 'typing' || current.exerciseType === 'cloze' ? answer : undefined
 
-  return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit}>
+  return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}`}>
       {current.exerciseType === 'intro' && <IntroExercise word={word} onContinue={() => advance()}/>}
       {current.exerciseType === 'choice' && <ChoiceExercise word={word} options={options} selected={selected} disabled={Boolean(feedback)} onSelect={choose} onSubmit={submitChoice}/>}
       {current.exerciseType === 'typing' && <TypingExercise word={word} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping}/>}
+      {current.exerciseType === 'context-choice' && current.context && <ContextChoiceExercise word={word} context={current.context} options={options} selected={selected} disabled={Boolean(feedback)} onSelect={choose} onSubmit={submitChoice}/>}
+      {current.exerciseType === 'cloze' && current.context && <ClozeExercise word={word} context={current.context} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping}/>}
       {feedback && <ExerciseFeedback result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} onContinue={() => advance(feedback === 'right')}/>}
     </div>
   </ExerciseShell>

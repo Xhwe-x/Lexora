@@ -26,10 +26,6 @@ function isCorrectAnswer(question: PlacementQuestion, answer: string) {
   return normalizeAnswer(answer) === normalizeAnswer(question.answer)
 }
 
-function trackLabel(track: PlacementProfile['primaryTrack']) {
-  return track === 'daily' ? '日常英语' : '考试英语'
-}
-
 function goalLabel(goal: PlacementGoal) {
   return goalOptions.find(option => option.id === goal)?.label ?? '两者都要'
 }
@@ -122,11 +118,11 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
         <section className="placementCard placementResultCard" aria-labelledby="placement-result-title">
           <div className="placementResultIcon"><CheckCircle2 size={25}/></div>
           <span className="placementEyebrow">你的学习起点</span>
-          <h1 id="placement-result-title">从 {profile.level} 开始</h1>
+          <h1 id="placement-result-title">{profile.level === 'B1' ? '以 A2 主线开始' : `从 ${profile.level} 开始`}</h1>
           <p className="placementBand">{getPlacementBand(profile.overallScore)}</p>
           <p className="placementRecommendation">{profile.recommendation}</p>
           <div className="placementResultStats">
-            <div><span>主路径</span><strong>{trackLabel(profile.primaryTrack)}</strong></div>
+             <div><span>实际起点</span><strong>{profile.level === 'B1' ? 'A2 主线 · B1 挑战' : profile.level}</strong></div>
             <div><span>目标</span><strong>{goalLabel(profile.goal)}</strong></div>
             <div><span>学习比例</span><strong>日常 {profile.dailyRatio}% · 考试 {profile.examRatio}%</strong></div>
             <div><span>最需要巩固</span><strong>{getSkillLabel(weakestSkill)}</strong></div>
@@ -155,8 +151,7 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
             {currentQuestion.options.length ? <div className="placementChoiceGrid" role="group" aria-label="测评选项">
               {currentQuestion.options.map((option, index) => <button key={option} ref={index === 0 ? firstChoiceRef : undefined} className={`placementChoice ${draftAnswer === option ? 'selected' : ''}`} type="button" aria-pressed={draftAnswer === option} disabled={Boolean(submittedAnswer)} onClick={() => setDraftAnswer(option)} onKeyDown={event => { if (event.key === 'Enter' && draftAnswer === option && !submittedAnswer) { event.preventDefault(); submitAnswer() } }}><span>{String.fromCharCode(65 + index)}</span>{option}</button>)}
             </div> : <label className="placementInputLabel" htmlFor="placement-answer"><span>请输入英文答案</span><input ref={inputRef} id="placement-answer" className="placementInput" value={draftAnswer} disabled={Boolean(submittedAnswer)} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={event => setDraftAnswer(event.target.value)} onKeyDown={event => { if (event.key !== 'Enter') return; event.preventDefault(); if (draftAnswer.trim() && !submittedAnswer) submitAnswer() }} /></label>}
-            {submittedAnswer && currentQuestion.skill === 'context' && <div className={`placementAnswerFeedback ${submittedAnswer.correct ? 'correct' : 'incorrect'}`} role="status" aria-live="polite"><strong>{submittedAnswer.correct ? '回答正确' : '这次差一点'}</strong><p>{submittedAnswer.correct ? '完整句子：' : '正确句子：'}{currentQuestion.feedback ?? currentQuestion.prompt}</p><span>中文解释：{currentQuestion.explanation ?? currentQuestion.contextHint}</span>{!submittedAnswer.correct && <small>错误原因：先根据句子表达的意思判断动词，再确认词形。</small>}</div>}
-            {submittedAnswer && <p className="placementRecorded" aria-live="polite"><CheckCircle2 size={17}/> 答案已记录，继续完成剩余题目。</p>}
+            {submittedAnswer && <p className="placementRecorded" role="status" aria-live="polite"><CheckCircle2 size={17}/> 答案已记录</p>}
             <div className="placementQuestionActions">
               {!submittedAnswer && <button className="ghostButton" type="button" disabled={questionIndex === 0} onClick={goToPreviousQuestion}>上一题</button>}
               {!submittedAnswer ? <button className="primaryButton" type="submit" aria-keyshortcuts="Enter" disabled={!draftAnswer.trim()}>确认答案 · Enter <ArrowRight size={17}/></button> : <button ref={continueButtonRef} className="primaryButton" type="button" aria-keyshortcuts="Enter" onClick={goToNextQuestion}>{questionIndex === questions.length - 1 ? '查看结果' : '下一题'} · Enter <ArrowRight size={17}/></button>}

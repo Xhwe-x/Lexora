@@ -1,0 +1,128 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test, vi } from 'vitest'
+import { LearnSession } from './LearnSession'
+import type { Word } from '../features/words/types'
+import type { ActiveSessionSnapshot } from '../learning/activeSession'
+
+const word: Word = {
+  id: 'ability', en: 'ability', zh: '能力', example: 'Practice improves your ability.', exampleZh: '练习提高你的能力。', level: 'A2', category: '学习'
+}
+
+const item = {
+  id: 'practice:ability:choice:0:0', wordId: 'ability', exerciseType: 'choice' as const, source: 'practice' as const,
+  reviewReason: 'manual' as const, skill: 'meaning' as const, attempt: 0, earliestStep: 0, core: true
+}
+
+const typingItem = {
+  id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const,
+  reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true
+}
+
+function snapshot(): ActiveSessionSnapshot {
+  return {
+    version: 1, id: 'review-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [item], coreTotal: 1, completedCore: 0, step: 0, results: {},
+    pendingFeedback: { itemId: item.id, result: 'wrong', submittedAnswer: 'advice' },
+    startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }
+}
+
+test('restored pending feedback disables a second grading attempt until continue', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  const onSnapshotChange = vi.fn()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[]}
+    newWords={[]}
+    initialSnapshot={snapshot()}
+    onExit={vi.fn()}
+    onRate={onRate}
+    onSnapshotChange={onSnapshotChange}
+  />)
+
+  expect(screen.getByRole('status')).not.toBeNull()
+  expect(screen.getByText('这次差一点')).not.toBeNull()
+  const options = screen.getByRole('group', { name: '英文选项' })
+  for (const option of options.querySelectorAll('button')) expect((option as HTMLButtonElement).disabled).toBe(true)
+
+  await user.click(screen.getByRole('button', { name: /继续 · Enter/ }))
+  expect(onRate.mock.calls.length).toBe(0)
+  expect(onSnapshotChange.mock.calls.length).toBeGreaterThan(0)
+})
+
+test('reader review grades a context task with reader reason and skill evidence', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[word]}
+    newWords={[]}
+    reviewReason="reader"
+    reviewContextByWordId={{ ability: { sentence: 'Practice improves your ability.', answer: 'ability', type: 'context-choice' } }}
+    onExit={vi.fn()}
+    onRate={onRate}
+  />)
+
+  await user.click(screen.getByRole('button', { name: /ability/ }))
+  await user.click(screen.getByRole('button', { name: /确认答案/ }))
+
+  expect(onRate).toHaveBeenCalledWith(word, true, expect.objectContaining({
+    source: 'practice',
+    reviewReason: 'reader',
+    exerciseType: 'context-choice',
+    skill: 'context'
+  }))
+})
+
+test('typing failure is graded once, retries once, and keeps retry work out of core progress', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  const onSnapshotChange = vi.fn()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[]}
+    newWords={[]}
+    initialSnapshot={{
+      version: 1, id: 'typing-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+      queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {},
+      startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+    }}
+    onExit={vi.fn()}
+    onRate={onRate}
+    onSnapshotChange={onSnapshotChange}
+  />)
+
+  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'abilty')
+  await user.keyboard('{Enter}')
+  expect(onRate).toHaveBeenCalledTimes(1)
+  expect(onRate).toHaveBeenCalledWith(word, false, typingItem)
+  expect(screen.getByText('这次差一点')).toBeTruthy()
+
+  const gradedSnapshot = onSnapshotChange.mock.calls.map(([value]) => value).find(value => value?.pendingFeedback?.itemId === typingItem.id)
+  expect(gradedSnapshot?.pendingFeedback?.submittedAnswer).toBe('abilty')
+  expect(gradedSnapshot?.coreTotal).toBe(1)
+  await user.keyboard('{Enter}')
+  expect(onRate).toHaveBeenCalledTimes(1)
+  await user.click(screen.getByRole('button', { name: /继续 · Enter/ }))
+  expect(screen.getByRole('heading', { name: '下一步正在准备。' })).toBeTruthy()
+  expect(screen.getByLabelText('本轮复习已完成 1 / 1')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: /继续 · Enter/ }))
+
+  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  await user.keyboard('{Enter}')
+  expect(onRate).toHaveBeenCalledTimes(2)
+  expect(onRate.mock.calls[1]?.[1]).toBe(true)
+  expect(onRate.mock.calls[1]?.[2]).toEqual(expect.objectContaining({ source: 'retry', attempt: 1, core: false }))
+  await user.click(screen.getByRole('button', { name: /继续 · Enter/ }))
+
+  expect(screen.getByText('本轮复习完成了')).toBeTruthy()
+  const summary = screen.getByLabelText('本轮学习总结')
+  expect(within(summary).getByText('首次答对').parentElement?.querySelector('strong')?.textContent).toBe('0')
+  expect(within(summary).getByText('曾答错').parentElement?.querySelector('strong')?.textContent).toBe('1')
+  expect(within(summary).getByText('已重试').parentElement?.querySelector('strong')?.textContent).toBe('1')
+})

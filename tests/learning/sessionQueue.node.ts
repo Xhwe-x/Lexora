@@ -48,6 +48,17 @@ test('a word receives at most two retry items', async () => {
   assert.equal(queue.filter(item => item.wordId === 'ability' && item.source === 'retry').length, 2)
 })
 
+test('core items keep attempt zero while retry items carry the retry attempt', async () => {
+  const mod = await loadModule()
+  const core = mod.createDailySessionItems!([], [newWord]).find(item => item.exerciseType === 'typing')!
+  const queue = mod.enqueueRetry!([], core, 2)
+
+  assert.equal(core.attempt, 0)
+  assert.equal(queue[0].source, 'retry')
+  assert.equal(queue[0].attempt, 1)
+  assert.equal(queue[0].core, false)
+})
+
 test('retry cap applies across multiple failed core exercises for the same word', async () => {
   const mod = await loadModule()
   const choice = { id: 'choice-core', wordId: 'ability', exerciseType: 'choice', source: 'new', attempt: 0, earliestStep: 0, core: true } as const
@@ -87,4 +98,61 @@ test('empty daily sessions report a complete zero-item core progress state', asy
   const progress = mod.coreProgress!([], new Set())
   assert.deepEqual(progress, { completed: 0, total: 0 })
   assert.equal(progress.completed, progress.total)
+})
+
+test('empty daily and review inputs produce no queue item or next item', async () => {
+  const mod = await loadModule()
+  assert.equal(typeof mod.createDailySessionItems, 'function', 'createDailySessionItems should exist')
+  assert.equal(typeof mod.createReviewSessionItems, 'function', 'createReviewSessionItems should exist')
+  assert.equal(typeof mod.selectNextItem, 'function', 'selectNextItem should exist')
+
+  assert.deepEqual(mod.createDailySessionItems!([], []), [])
+  assert.deepEqual(mod.createReviewSessionItems!([]), [])
+  assert.equal(mod.selectNextItem!([], 0), undefined)
+})
+
+test('review session items distinguish scheduled review from manual practice', async () => {
+  const mod = await loadModule()
+  assert.equal(typeof mod.createReviewSessionItems, 'function', 'createReviewSessionItems should exist')
+  const scheduled = mod.createReviewSessionItems!([newWord], { reason: 'scheduled' } as any)
+  const practice = mod.createReviewSessionItems!([newWord], { reason: 'manual' } as any)
+
+  assert.equal(scheduled[0].source, 'scheduled-review')
+  assert.equal(practice[0].source, 'practice')
+  assert.equal(practice[0].reviewReason, 'manual')
+})
+
+test('reader review selects a reliable context task and records the context skill', async () => {
+  const mod = await loadModule()
+  const context = { sentence: 'Practice improves your ability.', answer: 'ability', type: 'context-choice' as const }
+  const items = mod.createReviewSessionItems!([newWord], { reason: 'reader', contextByWordId: { ability: context } })
+
+  assert.equal(items.length, 1)
+  assert.equal(items[0].exerciseType, 'context-choice')
+  assert.equal(items[0].skill, 'context')
+  assert.deepEqual(items[0].context, context)
+})
+
+test('reader review skips a context payload whose answer does not match the word', async () => {
+  const mod = await loadModule()
+  const items = mod.createReviewSessionItems!([newWord], {
+    reason: 'reader',
+    contextByWordId: { ability: { sentence: 'Practice improves your advice.', answer: 'advice', type: 'cloze' } }
+  })
+
+  assert.equal(items[0].exerciseType, 'typing')
+  assert.equal(items[0].skill, 'recall')
+  assert.equal(items[0].context, undefined)
+})
+
+test('a recent choice mistake gets a meaning task before falling back to typing', async () => {
+  const mod = await loadModule()
+  const history = [{
+    id: 'mistake-1', wordId: 'ability', at: '2026-08-31T10:00:00.000Z', source: 'practice' as const,
+    reviewReason: 'manual' as const, exerciseType: 'choice' as const, skill: 'meaning' as const,
+    result: 'fail' as const, attempt: 0
+  }]
+  const items = mod.createReviewSessionItems!([newWord], { reason: 'mistake', history })
+  assert.equal(items[0].exerciseType, 'choice')
+  assert.equal(items[0].skill, 'meaning')
 })

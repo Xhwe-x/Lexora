@@ -25,6 +25,9 @@ export type RemoteImportOptions = {
 
 const DEFAULT_REMOTE_TIMEOUT_MS = 8_000
 const DEFAULT_MAX_RESPONSE_BYTES = 2_000_000
+const DEFAULT_MAX_SUBTITLE_BYTES = 1_000_000
+const MAX_SUBTITLE_CUES = 10_000
+const MAX_CUE_TEXT_LENGTH = 20_000
 
 function byteLength(value: string) {
   return typeof TextEncoder === 'undefined' ? value.length : new TextEncoder().encode(value).byteLength
@@ -32,6 +35,17 @@ function byteLength(value: string) {
 
 function decodeHtmlEntities(value: string) {
   return value.replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"').replace(/&#39;/gi, "'")
+}
+
+function isValidCue(value: unknown): value is ReaderCue {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const cue = value as Partial<ReaderCue>
+  return typeof cue.id === 'string' && cue.id.trim().length > 0
+    && typeof cue.startMs === 'number' && Number.isFinite(cue.startMs) && cue.startMs >= 0
+    && typeof cue.endMs === 'number' && Number.isFinite(cue.endMs) && cue.endMs > cue.startMs
+    && typeof cue.text === 'string' && cue.text.trim().length > 0 && cue.text.length <= MAX_CUE_TEXT_LENGTH
+    && (cue.textStart === undefined || (typeof cue.textStart === 'number' && Number.isSafeInteger(cue.textStart) && cue.textStart >= 0))
+    && (cue.textEnd === undefined || (typeof cue.textEnd === 'number' && Number.isSafeInteger(cue.textEnd) && cue.textEnd >= 0))
 }
 
 export function parsePlainText(input: string, title = '我的阅读'): ReaderImportResult {
@@ -58,6 +72,7 @@ function parseTimestamp(value: string) {
 }
 
 function parseSubtitle(input: string, format: 'srt' | 'vtt'): ReaderCue[] {
+  if (byteLength(input) > DEFAULT_MAX_SUBTITLE_BYTES) throw new ReaderImportError('unsupported', `${format.toUpperCase()} 字幕过大，请拆分后再导入。`)
   const normalized = input.replace(/^\uFEFF/, '').replace(/\r/g, '').trim()
   if (format === 'vtt' && !/^WEBVTT(?:\s|$)/i.test(normalized.split('\n')[0]?.trim() ?? '')) {
     throw new ReaderImportError('unsupported', 'VTT 必须以 WEBVTT 头开始。')
@@ -87,6 +102,7 @@ function parseSubtitle(input: string, format: 'srt' | 'vtt'): ReaderCue[] {
       malformedCue = true
       continue
     }
+    if (cues.length >= MAX_SUBTITLE_CUES) throw new ReaderImportError('unsupported', `${format.toUpperCase()} 字幕 cue 数量过多，请拆分后再导入。`)
     cues.push({ id: `${format}-${cues.length + 1}`, startMs, endMs, text })
   }
   if (malformedCue || !cues.length) throw new ReaderImportError('unsupported', `没有识别到完整有效的 ${format.toUpperCase()} 字幕 cue。`)
@@ -141,7 +157,10 @@ export async function importRemoteText(url: string, serviceUrl?: string, options
       if (byteLength(JSON.stringify(payload)) > maxResponseBytes) throw new Error('response too large')
     }
     if (typeof payload.text !== 'string' || !payload.text.trim()) throw new Error('empty response')
-    return { title: typeof payload.title === 'string' && payload.title.trim() ? payload.title : parsedUrl.hostname, text: payload.text.trim(), format: payload.format === 'html' ? 'html' : 'url', cues: payload.cues, audioUrl: typeof payload.audioUrl === 'string' ? payload.audioUrl : undefined }
+    if (payload.cues !== undefined && (!Array.isArray(payload.cues) || payload.cues.length > MAX_SUBTITLE_CUES || !payload.cues.every(isValidCue))) throw new Error('invalid cues')
+    const audioUrl = payload.audioUrl === undefined ? undefined : typeof payload.audioUrl === 'string' && /^https?:\/\//i.test(payload.audioUrl.trim()) ? payload.audioUrl.trim() : null
+    if (audioUrl === null) throw new Error('invalid audio URL')
+    return { title: typeof payload.title === 'string' && payload.title.trim() ? payload.title : parsedUrl.hostname, text: payload.text.trim(), format: payload.format === 'html' ? 'html' : 'url', cues: payload.cues, audioUrl }
   } catch (error) {
     if (error instanceof ReaderImportError) throw error
     throw new ReaderImportError('remote-failed', '远程导入服务不可用或被 CORS 拒绝；请改用纯文本或字幕粘贴。')

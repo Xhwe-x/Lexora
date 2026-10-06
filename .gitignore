@@ -6,3 +6,9 @@ dist/
 *.tsbuildinfo
 vite.config.js
 vite.config.d.ts
+/.impeccable/
+.env
+.env.*
+!.env.example
+/docs/v1-baseline-status.txt
+/docs/screenshots/typing-primary/*.jpg

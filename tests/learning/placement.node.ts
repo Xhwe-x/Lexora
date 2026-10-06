@@ -30,6 +30,7 @@ function answersForCorrectCounts(counts: Record<PlacementSkill, number>): Placem
 test('placement question bank contains 24 unique questions with six questions per skill', () => {
   assert.equal(questions.length, 24)
   assert.equal(new Set(questions.map(question => question.id)).size, 24)
+  assert.equal(new Set(questions.map(question => question.wordId)).size, 24)
   assert.deepEqual(
     skillOrder.reduce<Record<PlacementSkill, number>>((counts, skill) => {
       counts[skill] = questions.filter(question => question.skill === skill).length
@@ -37,6 +38,19 @@ test('placement question bank contains 24 unique questions with six questions pe
     }, { meaning: 0, context: 0, recall: 0, spelling: 0 }),
     { meaning: 6, context: 6, recall: 6, spelling: 6 }
   )
+})
+
+test('a high-score placement keeps its B1 assessment level but recommends an honest A2 start when B1 content is sparse', () => {
+  const profile = scorePlacement(
+    questions,
+    questions.map(question => ({ questionId: question.id, answer: question.answer, correct: true, elapsedMs: 1000 })),
+    'both',
+    '2026-08-30T00:00:00.000Z'
+  )
+
+  assert.equal(profile.level, 'B1')
+  assert.match(profile.recommendation, /A2/)
+  assert.doesNotMatch(profile.recommendation, /以 B1 挑战为主/)
 })
 
 test('placement goal determines daily and exam ratios and primary track', () => {
@@ -109,6 +123,15 @@ const validProfile: PlacementProfile = {
 
 test('isPlacementProfile accepts a complete internally consistent profile baseline', () => {
   assert.equal(isPlacementProfile(validProfile), true)
+})
+
+test('isPlacementProfile accepts both current context-accept and legacy context-achieve IDs', () => {
+  assert.equal(isPlacementProfile(validProfile), true)
+  const currentProfile = {
+    ...validProfile,
+    answeredQuestionIds: validProfile.answeredQuestionIds.map(questionId => questionId === 'context-achieve' ? 'context-accept' : questionId)
+  }
+  assert.equal(isPlacementProfile(currentProfile), true)
 })
 
 const invalidProfiles: Array<{ name: string; profile: PlacementProfile }> = [
@@ -193,7 +216,7 @@ const scoreBandCases: Array<{
     skillScores: { meaning: 67, context: 100, recall: 100, spelling: 67 },
     overallScore: 85,
     level: 'B1',
-    recommendation: '以 B1 挑战为主'
+    recommendation: '建议以 A2 主线为主，并加入少量 B1 挑战'
   },
   {
     name: '100 remains in B1 challenge with A2 review',
@@ -201,7 +224,7 @@ const scoreBandCases: Array<{
     skillScores: { meaning: 100, context: 100, recall: 100, spelling: 100 },
     overallScore: 100,
     level: 'B1',
-    recommendation: '以 B1 挑战为主'
+    recommendation: '建议以 A2 主线为主，并加入少量 B1 挑战'
   }
 ]
 

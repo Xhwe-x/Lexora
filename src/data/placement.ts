@@ -87,7 +87,7 @@ export const placementQuestions: PlacementQuestion[] = [
   meaningQuestion('common', ['常见的', '困难的', '足够的', '清楚的'], 'shared'),
   meaningQuestion('future', ['未来', '期间', '答案', '改变'], 'daily'),
 
-  contextQuestion('achieve', ['achieve', 'accept', 'borrow', 'repeat'], 'exam'),
+  contextQuestion('accept', ['accept', 'achieve', 'borrow', 'repeat'], 'exam'),
   contextQuestion('borrow', ['borrow', 'bring', 'leave', 'join'], 'daily'),
   contextQuestion('because', ['because', 'during', 'instead', 'maybe'], 'shared'),
   contextQuestion('different', ['different', 'difficult', 'friendly', 'useful'], 'shared'),

@@ -1,11 +1,13 @@
-import type { ExerciseType, SessionSource } from './types'
+import type { ExerciseType, SessionReviewReason, SessionSource, SkillDimension } from './types'
 
 export type ReviewEvent = {
   id: string
   wordId: string
   at: string
   source: SessionSource
+  reviewReason?: SessionReviewReason
   exerciseType: ExerciseType
+  skill?: SkillDimension
   result: 'fail' | 'pass'
   attempt: number
 }

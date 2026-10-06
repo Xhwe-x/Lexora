@@ -33,6 +33,23 @@ export function getDailyNewWords(
 }
 
 export type PlacementRatios = { dailyRatio: number; examRatio: number }
+export type PlacementProfileInput = PlacementRatios & {
+  overallScore?: number
+  level?: Word['level']
+}
+export type LevelPolicy = {
+  preferredLevels: Word['level'][]
+  challengeRatio?: number
+}
+export type WordSessionSource = 'practice' | 'retry' | 'scheduled-review'
+
+export function getLevelPolicy(profile: PlacementProfileInput): LevelPolicy {
+  if (profile.level === 'A1') return { preferredLevels: ['A1', 'A2', 'B1'] }
+  if (profile.level === 'B1' || (Number.isFinite(profile.overallScore) && profile.overallScore! >= 85)) {
+    return { preferredLevels: ['A2', 'B1', 'A1'], challengeRatio: 0.25 }
+  }
+  return { preferredLevels: ['A2', 'A1', 'B1'] }
+}
 
 function dedupeById(words: Word[]) {
   const seen = new Set<string>()
@@ -52,23 +69,53 @@ export function getDailyNewWordsForProfile(
   count: number,
   dateKey: string,
   progress: Record<string, WordProgress>,
-  { dailyRatio, examRatio }: PlacementRatios
+  profile: PlacementProfileInput
 ) {
   const targetCount = Number.isFinite(count) ? Math.max(0, Math.min(Math.floor(count), all.length)) : 0
   if (!targetCount) return []
 
   const newWords = dedupeById(all).filter(word => !progress[word.id] || progress[word.id].status === 'new')
   const ranked = rankForDay(newWords, dateKey)
-  const dailyWords = ranked.filter(word => word.track === 'daily')
-  const examWords = ranked.filter(word => word.track === 'exam')
-  const sharedWords = ranked.filter(word => !word.track || word.track === 'shared')
-  const safeDailyRatio = ratioValue(dailyRatio)
-  const safeExamRatio = ratioValue(examRatio)
+  const isPlacementProfile = profile.level !== undefined || profile.overallScore !== undefined
+  const policy = getLevelPolicy(profile)
+  const rankByLevel = (words: Word[]) => policy.preferredLevels.flatMap(level => words.filter(word => word.level === level))
+  if (!isPlacementProfile) {
+    const dailyWords = ranked.filter(word => word.track === 'daily')
+    const examWords = ranked.filter(word => word.track === 'exam')
+    const sharedWords = ranked.filter(word => !word.track || word.track === 'shared')
+    const safeDailyRatio = ratioValue(profile.dailyRatio)
+    const safeExamRatio = ratioValue(profile.examRatio)
+    const ratioTotal = safeDailyRatio + safeExamRatio
+    const dailyTarget = ratioTotal ? Math.round(targetCount * safeDailyRatio / ratioTotal) : 0
+    const examTarget = ratioTotal ? targetCount - dailyTarget : 0
+    const selected: Word[] = []
+    const selectedIds = new Set<string>()
+    const take = (pool: Word[], limit: number) => {
+      for (const word of pool) {
+        if (selected.length >= targetCount || selectedIds.has(word.id) || limit <= 0) continue
+        selected.push(word)
+        selectedIds.add(word.id)
+        limit -= 1
+      }
+    }
+    take(dailyWords, dailyTarget)
+    take(examWords, examTarget)
+    take(sharedWords, targetCount - selected.length)
+    take(ranked, targetCount - selected.length)
+    return selected.slice(0, targetCount)
+  }
+  const dailyWords = rankByLevel(ranked.filter(word => word.track === 'daily'))
+  const examWords = rankByLevel(ranked.filter(word => word.track === 'exam'))
+  const sharedWords = rankByLevel(ranked.filter(word => !word.track || word.track === 'shared'))
+  const safeDailyRatio = ratioValue(profile.dailyRatio)
+  const safeExamRatio = ratioValue(profile.examRatio)
   const ratioTotal = safeDailyRatio + safeExamRatio
   const dailyTarget = ratioTotal ? Math.round(targetCount * safeDailyRatio / ratioTotal) : 0
   const examTarget = ratioTotal ? targetCount - dailyTarget : 0
   const selected: Word[] = []
   const selectedIds = new Set<string>()
+  let remainingDaily = dailyTarget
+  let remainingExam = examTarget
 
   const take = (pool: Word[], limit: number) => {
     let remaining = limit
@@ -82,10 +129,32 @@ export function getDailyNewWordsForProfile(
     }
   }
 
-  take(dailyWords, dailyTarget)
-  take(examWords, examTarget)
+  const takeLevel = (level: Word['level'], limit: number) => {
+    const takeTrack = (pool: Word[], track: 'daily' | 'exam') => {
+      const target = track === 'daily' ? remainingDaily : remainingExam
+      const before = selected.length
+      take(pool.filter(word => word.level === level), Math.min(limit, target))
+      const taken = selected.length - before
+      if (track === 'daily') remainingDaily -= taken
+      else remainingExam -= taken
+      return taken
+    }
+    limit -= takeTrack(dailyWords, 'daily')
+    limit -= takeTrack(examWords, 'exam')
+    const beforeShared = selected.length
+    take(sharedWords.filter(word => word.level === level), limit)
+    limit -= selected.length - beforeShared
+    take(rankByLevel(ranked).filter(word => word.level === level), limit)
+  }
+
+  const challengeCount = policy.challengeRatio ? Math.max(1, Math.round(targetCount * policy.challengeRatio)) : 0
+  for (const level of policy.preferredLevels) {
+    takeLevel(level, level === 'A2' && challengeCount ? targetCount - challengeCount : level === 'B1' && challengeCount ? challengeCount : targetCount)
+  }
+  // Once a track quota is exhausted, preserve level order while using shared and
+  // remaining track pools to reach the requested count.
   take(sharedWords, targetCount - selected.length)
-  take(ranked, targetCount - selected.length)
+  take(rankByLevel(ranked), targetCount - selected.length)
 
   return selected.slice(0, targetCount)
 }
@@ -114,14 +183,22 @@ const REVIEW_INTERVALS_MS = [
   30 * 24 * 60 * 60 * 1000
 ]
 
-export function rateWord(progress: WordProgress | undefined, correct: boolean, now = new Date()): WordProgress {
+export function rateWord(
+  progress: WordProgress | undefined,
+  correct: boolean,
+  now = new Date(),
+  source: WordSessionSource = 'scheduled-review'
+): WordProgress {
   const base = progress ?? { status: 'new', correct: 0, wrong: 0 }
+  if (source === 'practice' && correct) return base
   const correctCount = base.correct + (correct ? 1 : 0)
   const wrongCount = base.wrong + (correct ? 0 : 1)
   const previousStreak = base.correctStreak ?? (base.status === 'known' ? 4 : Math.min(base.correct, 3))
-  const correctStreak = correct ? previousStreak + 1 : 0
+  const correctStreak = source === 'retry' && correct ? 1 : correct ? previousStreak + 1 : 0
   const status: WordProgress['status'] = correct && correctStreak >= 4 ? 'known' : 'learning'
-  const interval = correct
+  const interval = source === 'retry'
+    ? REVIEW_INTERVALS_MS[0]
+    : correct
     ? REVIEW_INTERVALS_MS[Math.min(Math.max(correctStreak - 1, 0), REVIEW_INTERVALS_MS.length - 1)]
     : REVIEW_INTERVALS_MS[0]
   const next = new Date(now.getTime() + interval)

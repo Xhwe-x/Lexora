@@ -1,81 +1,107 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Sidebar, type Page } from './components/Sidebar'
-import { WordCard } from './components/WordCard'
+import { Vocabulary } from './pages/Vocabulary'
 import { Review } from './components/Review'
 import { Reader } from './components/Reader'
 import { PlacementOnboarding } from './components/PlacementOnboarding'
 import { Home } from './pages/Home'
+import { TypingSentences } from './pages/TypingSentences'
 import { LearnSession } from './pages/LearnSession'
 import { My } from './pages/My'
 import { words } from './data/words'
-import { clampDailyCount, getDailyNewWordsForProfile, getDueWords, rateWord } from './features/words/scheduler'
+import { clampDailyCount, getDueWords, rateWord, type WordSessionSource } from './features/words/scheduler'
 import type { Word, WordProgress } from './features/words/types'
 import { upsertReaderInteraction, type ReaderWordInteraction } from './features/reader/state'
-import type { SessionItem } from './learning/types'
+import type { SessionItem, SessionReviewReason } from './learning/types'
+import type { ReviewContextByWordId } from './learning/sessionQueue'
 import { appendReviewEvent, type ReviewEvent } from './learning/reviewHistory'
 import { recordLearningDay, type LearningDayRecord } from './learning/learningHistory'
-import { getPlacementQuestions, isPlacementProfile, type PlacementProfile } from './learning/placement'
+import { getPlacementQuestions, isPlacementProfile, type PlacementGoal, type PlacementProfile } from './learning/placement'
 import { loadJson, loadMigratedJson, saveJson, todayKey } from './lib/storage'
+import { STORAGE_KEYS } from './lib/storageKeys'
 import type { SyncState } from './features/sync/client'
+import { parseSyncState } from './features/sync/schema'
+import { reconcileDailyState, type DailyCompletion, type DailyPlan } from './learning/dailyState'
+import { clearActiveSession, restoreActiveSession, saveActiveSession, type ActiveSessionSnapshot } from './learning/activeSession'
+import { getTypingPool, type TypingLevel } from './features/typing/pool'
 
-const PROGRESS_KEY = 'lexora:word-progress'
-const SETTINGS_KEY = 'lexora:settings'
-const DAILY_PLAN_KEY = 'lexora:daily-plan'
-const REVIEW_HISTORY_KEY = 'lexora:review-history'
-const DAILY_COMPLETION_KEY = 'lexora:daily-completion'
-const LEARNING_HISTORY_KEY = 'lexora:learning-day-history'
-const READER_INTERACTIONS_KEY = 'lexora:reader-interactions'
-const READER_DOCUMENT_KEY = 'lexora:reader-document'
 const LEGACY_PROGRESS_KEY = 'english-garden:word-progress'
 const LEGACY_SETTINGS_KEY = 'english-garden:settings'
 const LEGACY_DAILY_PLAN_KEY = 'english-garden:daily-plan'
-const PLACEMENT_PROFILE_KEY = 'lexora:placement-profile'
 const PLACEMENT_QUESTIONS = getPlacementQuestions()
-const DEFAULT_PLACEMENT_RATIOS = { dailyRatio: 60, examRatio: 40 }
 
 type SettingsState = { dailyCount: number }
-type DailyPlan = { date: string; count: number; wordIds: string[] }
-type DailyCompletion = { date: string; completed: boolean }
-type SessionState = { mode: 'daily' } | { mode: 'review'; wordIds?: string[] } | { mode: 'placement' } | null
-
-function buildDailyPlan(date: string, count: number, progress: Record<string, WordProgress>, previousIds: string[] = [], priorityIds: string[] = [], placementProfile: Pick<PlacementProfile, 'dailyRatio' | 'examRatio'> | null = null): DailyPlan {
-  const validPrevious = previousIds.filter(id => words.some(word => word.id === id)).slice(0, count)
-  const existing = new Set(validPrevious)
-  const priority = priorityIds.filter(id => !existing.has(id) && words.some(word => word.id === id) && (!progress[id] || progress[id].status === 'new'))
-  const withPriority = [...validPrevious, ...priority].slice(0, count)
-  const nextExisting = new Set(withPriority)
-  const needed = Math.max(0, count - withPriority.length)
-  const candidates = words.filter(word => !nextExisting.has(word.id))
-  const additions = needed ? getDailyNewWordsForProfile(candidates, needed, date, progress, placementProfile ?? DEFAULT_PLACEMENT_RATIOS).map(word => word.id) : []
-  return { date, count, wordIds: [...withPriority, ...additions] }
-}
+type SessionState = { mode: 'daily' | 'review'; wordIds?: string[]; reviewReason?: SessionReviewReason; reviewContextByWordId?: ReviewContextByWordId; snapshot?: ActiveSessionSnapshot } | { mode: 'placement' } | { mode: 'sentences' } | null
+const KNOWN_WORD_IDS = new Set(words.map(word => word.id))
 
 export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [session, setSession] = useState<SessionState>(null)
+  const [clockNow, setClockNow] = useState(() => new Date())
   const [placementProfile, setPlacementProfile] = useState<PlacementProfile | null>(() => {
-    const stored = loadJson<unknown>(PLACEMENT_PROFILE_KEY, null)
+    const stored = loadJson<unknown>(STORAGE_KEYS.placementProfile, null)
     return isPlacementProfile(stored) ? stored : null
   })
-  const [progress, setProgress] = useState<Record<string, WordProgress>>(() => loadMigratedJson(PROGRESS_KEY, LEGACY_PROGRESS_KEY, {}))
-  const [settings, setSettings] = useState<SettingsState>(() => loadMigratedJson(SETTINGS_KEY, LEGACY_SETTINGS_KEY, { dailyCount: 8 }))
-  const [reviewHistory, setReviewHistory] = useState<ReviewEvent[]>(() => loadJson(REVIEW_HISTORY_KEY, []))
-  const [learningHistory, setLearningHistory] = useState<LearningDayRecord[]>(() => loadJson(LEARNING_HISTORY_KEY, []))
-  const [readerInteractions, setReaderInteractions] = useState<ReaderWordInteraction[]>(() => loadJson(READER_INTERACTIONS_KEY, []))
+  const [progress, setProgress] = useState<Record<string, WordProgress>>(() => loadMigratedJson(STORAGE_KEYS.progress, LEGACY_PROGRESS_KEY, {}))
+  const [settings, setSettings] = useState<SettingsState>(() => loadMigratedJson(STORAGE_KEYS.settings, LEGACY_SETTINGS_KEY, { dailyCount: 8 }))
+  const [reviewHistory, setReviewHistory] = useState<ReviewEvent[]>(() => loadJson(STORAGE_KEYS.reviewHistory, []))
+  const [learningHistory, setLearningHistory] = useState<LearningDayRecord[]>(() => loadJson(STORAGE_KEYS.learningHistory, []))
+  const [readerInteractions, setReaderInteractions] = useState<ReaderWordInteraction[]>(() => loadJson(STORAGE_KEYS.readerInteractions, []))
   const dailyCount = clampDailyCount(settings.dailyCount, words.length)
-  const [dailyCompletion, setDailyCompletion] = useState<DailyCompletion>(() => loadJson(DAILY_COMPLETION_KEY, { date: todayKey(), completed: false }))
-  const readerPriorityIds = readerInteractions.filter(item => item.savedToVocabulary && item.wordId).map(item => item.wordId!)
-  const [dailyPlan, setDailyPlan] = useState<DailyPlan>(() => {
-    const date = todayKey()
-    const stored = loadMigratedJson<DailyPlan | null>(DAILY_PLAN_KEY, LEGACY_DAILY_PLAN_KEY, null)
-    const plan = buildDailyPlan(date, dailyCount, progress, stored?.date === date ? stored.wordIds : [], readerPriorityIds, placementProfile)
-    saveJson(DAILY_PLAN_KEY, plan)
-    return plan
+  const readerPriorityIds = useMemo(() => readerInteractions.filter(item => item.savedToVocabulary && item.wordId).map(item => item.wordId!), [readerInteractions])
+  const [initialDailyState] = useState(() => {
+    const reconciled = reconcileDailyState({
+      now: new Date(),
+      plan: loadMigratedJson<unknown>(STORAGE_KEYS.dailyPlan, LEGACY_DAILY_PLAN_KEY, null),
+      completion: loadJson<unknown>(STORAGE_KEYS.dailyCompletion, null),
+      dailyCount,
+      progress,
+      readerPriorityIds,
+      placementProfile,
+      allWords: words
+    })
+    saveJson(STORAGE_KEYS.dailyPlan, reconciled.plan)
+    saveJson(STORAGE_KEYS.dailyCompletion, reconciled.completion)
+    return reconciled
+  })
+  const [dailyPlan, setDailyPlan] = useState<DailyPlan>(() => initialDailyState.plan)
+  const [dailyCompletion, setDailyCompletion] = useState<DailyCompletion>(() => initialDailyState.completion)
+  const [activeSession, setActiveSession] = useState<ActiveSessionSnapshot | null>(() => {
+    const restored = restoreActiveSession(loadJson<unknown>(STORAGE_KEYS.activeSession, null), new Date(), KNOWN_WORD_IDS)
+    if (!restored) clearActiveSession(localStorage)
+    return restored
   })
 
+  useEffect(() => {
+    const updateClock = () => setClockNow(new Date())
+    const timer = window.setInterval(updateClock, 60_000)
+    document.addEventListener('visibilitychange', updateClock)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', updateClock) }
+  }, [])
+
+  useEffect(() => {
+    const reconciled = reconcileDailyState({ now: clockNow, plan: dailyPlan, completion: dailyCompletion, dailyCount, progress, readerPriorityIds, placementProfile, allWords: words })
+    if (!reconciled.changed) return
+    if (reconciled.plan !== dailyPlan) setDailyPlan(reconciled.plan)
+    if (reconciled.completion !== dailyCompletion) setDailyCompletion(reconciled.completion)
+    saveJson(STORAGE_KEYS.dailyPlan, reconciled.plan)
+    saveJson(STORAGE_KEYS.dailyCompletion, reconciled.completion)
+  }, [clockNow, dailyCompletion, dailyCount, dailyPlan, placementProfile, progress, readerPriorityIds])
+
+  useEffect(() => {
+    if (!activeSession) return
+    if (restoreActiveSession(activeSession, clockNow, KNOWN_WORD_IDS)) return
+    clearActiveSession(localStorage)
+    setActiveSession(null)
+    if (session?.mode === 'daily') setSession(null)
+  }, [activeSession, clockNow, session])
+
   const dailyWords = useMemo(() => dailyPlan.wordIds.map(id => words.find(word => word.id === id)).filter((word): word is Word => Boolean(word)), [dailyPlan])
-  const dueWords = useMemo(() => getDueWords(words, progress), [progress])
+  const dueWords = useMemo(() => getDueWords(words, progress, clockNow), [clockNow, progress])
+  const storedReaderDocument = loadJson<unknown>(STORAGE_KEYS.readerDocument, undefined)
+  const storedReaderReviewPack = loadJson<unknown>(STORAGE_KEYS.readerReviewPack, undefined)
   const syncSnapshot = useMemo<SyncState>(() => ({
+    version: 1,
     placementProfile,
     progress,
     settings,
@@ -84,10 +110,11 @@ export default function App() {
     reviewHistory,
     learningHistory,
     readerInteractions,
-    readerDocument: loadJson<unknown>(READER_DOCUMENT_KEY, null),
-    readerReviewPack: loadJson<unknown>('lexora:reader-review-pack', null)
-  }), [dailyCompletion, dailyPlan, learningHistory, placementProfile, progress, readerInteractions, reviewHistory, settings])
-  const today = todayKey()
+    ...(storedReaderDocument && typeof storedReaderDocument === 'object' && !Array.isArray(storedReaderDocument) ? { readerDocument: storedReaderDocument } : {}),
+    ...(storedReaderReviewPack !== undefined ? { readerReviewPack: storedReaderReviewPack } : {}),
+    activeSession
+  }), [activeSession, dailyCompletion, dailyPlan, learningHistory, page, placementProfile, progress, readerInteractions, reviewHistory, settings, storedReaderDocument, storedReaderReviewPack])
+  const today = todayKey(clockNow)
   const completedToday = dailyCompletion.date === today && dailyCompletion.completed
   const selectedReviewWords = useMemo(() => {
     if (!session || session.mode !== 'review' || !session.wordIds?.length) return dueWords
@@ -95,58 +122,73 @@ export default function App() {
   }, [session, dueWords])
 
   const persistProgress = (updater: (prev: Record<string, WordProgress>) => Record<string, WordProgress>) => {
-    setProgress(prev => { const next = updater(prev); saveJson(PROGRESS_KEY, next); return next })
+    setProgress(prev => { const next = updater(prev); saveJson(STORAGE_KEYS.progress, next); return next })
   }
 
   const recordLearning = (delta: Parameters<typeof recordLearningDay>[2]) => {
-    setLearningHistory(prev => { const next = recordLearningDay(prev, todayKey(), delta); saveJson(LEARNING_HISTORY_KEY, next); return next })
+    setLearningHistory(prev => { const next = recordLearningDay(prev, todayKey(clockNow), delta); saveJson(STORAGE_KEYS.learningHistory, next); return next })
   }
 
   const recordResult = (word: Word, correct: boolean, item: SessionItem) => {
-    persistProgress(prev => ({ ...prev, [word.id]: rateWord(prev[word.id], correct) }))
+    // Reader review enters through the practice queue so its history remains
+    // distinguishable from scheduled review. It is still a real SRS handoff,
+    // unlike an ad-hoc manual practice run, so successful answers must schedule
+    // the word's next review.
+    const rateSource: WordSessionSource = item.source === 'retry' ? 'retry' : item.reviewReason === 'reader' || item.source === 'scheduled-review' || item.source === 'due' || item.source === 'new' ? 'scheduled-review' : 'practice'
+    persistProgress(prev => ({ ...prev, [word.id]: rateWord(prev[word.id], correct, clockNow, rateSource) }))
     setReviewHistory(prev => {
       const event: ReviewEvent = {
         id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${word.id}-${item.attempt}`,
         wordId: word.id,
         at: new Date().toISOString(),
         source: item.source,
+        reviewReason: item.reviewReason,
         exerciseType: item.exerciseType,
+        ...(item.skill ? { skill: item.skill } : {}),
         result: correct ? 'pass' : 'fail',
         attempt: item.source === 'retry' ? item.attempt : 0
       }
       const next = appendReviewEvent(prev, event)
-      saveJson(REVIEW_HISTORY_KEY, next)
+      saveJson(STORAGE_KEYS.reviewHistory, next)
       return next
     })
     recordLearning({ coreExercises: item.core ? 1 : 0, reviewEvents: item.source === 'new' ? 0 : 1, learnedWordId: item.source === 'new' && correct ? word.id : undefined })
   }
 
   const updateSettings = (patch: Partial<SettingsState>) => {
-    setSettings(prev => { const next = { ...prev, ...patch }; saveJson(SETTINGS_KEY, next); return next })
+    setSettings(prev => { const next = { ...prev, ...patch }; saveJson(STORAGE_KEYS.settings, next); return next })
   }
 
   const updateDailyCount = (value: number) => {
     const nextCount = clampDailyCount(value, words.length)
     updateSettings({ dailyCount: nextCount })
-    setDailyPlan(prev => {
-      const date = todayKey()
-      const plan = buildDailyPlan(date, nextCount, progress, prev.date === date ? prev.wordIds : [], readerPriorityIds, placementProfile)
-      saveJson(DAILY_PLAN_KEY, plan)
-      return plan
+    if (completedToday || activeSession || session) return
+    const reconciled = reconcileDailyState({
+      now: clockNow,
+      plan: dailyPlan.date === todayKey(clockNow) ? null : dailyPlan,
+      completion: dailyCompletion,
+      dailyCount: nextCount,
+      progress,
+      readerPriorityIds,
+      placementProfile,
+      allWords: words
     })
-    const completion = { date: todayKey(), completed: false }
-    setDailyCompletion(completion)
-    saveJson(DAILY_COMPLETION_KEY, completion)
+    setDailyPlan(reconciled.plan)
+    saveJson(STORAGE_KEYS.dailyPlan, reconciled.plan)
+    if (reconciled.completion !== dailyCompletion) {
+      setDailyCompletion(reconciled.completion)
+      saveJson(STORAGE_KEYS.dailyCompletion, reconciled.completion)
+    }
   }
 
   const completeDailySession = () => {
-    const completion = { date: todayKey(), completed: true }
+    const completion = { date: todayKey(clockNow), completed: true }
     setDailyCompletion(completion)
-    saveJson(DAILY_COMPLETION_KEY, completion)
+    saveJson(STORAGE_KEYS.dailyCompletion, completion)
   }
 
   const saveReaderInteraction = (interaction: ReaderWordInteraction) => {
-    setReaderInteractions(prev => { const next = upsertReaderInteraction(prev, interaction); saveJson(READER_INTERACTIONS_KEY, next); return next })
+    setReaderInteractions(prev => { const next = upsertReaderInteraction(prev, interaction); saveJson(STORAGE_KEYS.readerInteractions, next); return next })
   }
 
   const saveReaderWord = (word: Word, interaction: ReaderWordInteraction) => {
@@ -154,60 +196,140 @@ export default function App() {
     recordLearning({ readerWordId: word.id })
     if (completedToday || (progress[word.id] && progress[word.id].status !== 'new')) return
     setDailyPlan(prev => {
-      if (prev.date !== todayKey() || prev.wordIds.includes(word.id)) return prev
+      if (prev.date !== todayKey(clockNow) || prev.wordIds.includes(word.id)) return prev
       const plan = { ...prev, wordIds: [word.id, ...prev.wordIds.filter(id => id !== word.id)].slice(0, dailyCount) }
-      saveJson(DAILY_PLAN_KEY, plan)
+      saveJson(STORAGE_KEYS.dailyPlan, plan)
       return plan
     })
   }
 
-  const startReview = (wordIds?: string[]) => {
-    const validIds = wordIds?.filter(id => words.some(word => word.id === id))
-    setSession({ mode: 'review', wordIds: validIds?.length ? validIds : undefined })
+  const clearStoredActiveSession = () => {
+    clearActiveSession(localStorage)
+    setActiveSession(null)
   }
 
-  const openReaderReview = (wordIds?: string[]) => {
+  const retakePlacement = () => {
+    clearStoredActiveSession()
+    setSession({ mode: 'placement' })
+  }
+
+  const startReview = (wordIds?: string[], reviewReason: SessionReviewReason = 'manual', reviewContextByWordId?: ReviewContextByWordId) => {
     const validIds = wordIds?.filter(id => words.some(word => word.id === id))
-    if (validIds?.length) startReview(validIds)
+    clearStoredActiveSession()
+    setSession({ mode: 'review', wordIds: validIds?.length ? validIds : undefined, reviewReason, reviewContextByWordId })
+  }
+
+  const startTyping = (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex = 0) => {
+    if (mode === 'sentences') { setSession({ mode: 'sentences' }); return }
+    if (activeSession) { resumeActiveSession(activeSession); return }
+    const safeCount = Math.max(1, count)
+    const pool = getTypingPool(words, level)
+    const safeGroup = Math.max(0, Math.min(groupIndex, Math.max(0, Math.ceil(pool.length / safeCount) - 1)))
+    const selected = pool.slice(safeGroup * safeCount, safeGroup * safeCount + safeCount)
+    if (selected.length) setSession({ mode: 'review', wordIds: selected.map(word => word.id), reviewReason: 'manual' })
+  }
+
+  const openReaderReview = (wordIds?: string[], contextByWordId?: ReviewContextByWordId) => {
+    const validIds = wordIds?.filter(id => words.some(word => word.id === id))
+    const validContextByWordId = validIds?.reduce<ReviewContextByWordId>((contexts, wordId) => {
+      const context = contextByWordId?.[wordId]
+      if (context && typeof context.sentence === 'string' && typeof context.answer === 'string') contexts[wordId] = context
+      return contexts
+    }, {})
+    if (validIds?.length) startReview(validIds, 'reader', validContextByWordId)
     else setPage('review')
   }
 
+  const handleSessionSnapshot = (snapshot: ActiveSessionSnapshot) => {
+    const restored = restoreActiveSession(snapshot, clockNow, KNOWN_WORD_IDS)
+    if (!restored || !saveActiveSession(localStorage, restored)) { clearStoredActiveSession(); return }
+    setActiveSession(restored)
+  }
+
+  const handleSessionComplete = () => {
+    if (session?.mode === 'daily') completeDailySession()
+    clearStoredActiveSession()
+  }
+
   const applySyncState = (state: SyncState) => {
-    const record = (value: unknown): value is Record<string, unknown> => Boolean(value && typeof value === 'object' && !Array.isArray(value))
-    if (record(state.progress)) { setProgress(state.progress as Record<string, WordProgress>); saveJson(PROGRESS_KEY, state.progress) }
-    if (record(state.settings) && typeof state.settings.dailyCount === 'number' && Number.isFinite(state.settings.dailyCount)) { setSettings(state.settings as SettingsState); saveJson(SETTINGS_KEY, state.settings) }
-    if (record(state.dailyPlan) && typeof state.dailyPlan.date === 'string' && typeof state.dailyPlan.count === 'number' && Array.isArray(state.dailyPlan.wordIds) && state.dailyPlan.wordIds.every(id => typeof id === 'string')) { setDailyPlan(state.dailyPlan as DailyPlan); saveJson(DAILY_PLAN_KEY, state.dailyPlan) }
-    if (record(state.dailyCompletion) && typeof state.dailyCompletion.date === 'string' && typeof state.dailyCompletion.completed === 'boolean') { setDailyCompletion(state.dailyCompletion as DailyCompletion); saveJson(DAILY_COMPLETION_KEY, state.dailyCompletion) }
-    if (Array.isArray(state.reviewHistory)) { setReviewHistory(state.reviewHistory as ReviewEvent[]); saveJson(REVIEW_HISTORY_KEY, state.reviewHistory) }
-    if (Array.isArray(state.learningHistory)) { setLearningHistory(state.learningHistory as LearningDayRecord[]); saveJson(LEARNING_HISTORY_KEY, state.learningHistory) }
-    if (Array.isArray(state.readerInteractions)) { setReaderInteractions(state.readerInteractions as ReaderWordInteraction[]); saveJson(READER_INTERACTIONS_KEY, state.readerInteractions) }
-    if (state.placementProfile && isPlacementProfile(state.placementProfile)) { setPlacementProfile(state.placementProfile); saveJson(PLACEMENT_PROFILE_KEY, state.placementProfile) }
-    if (state.readerDocument !== undefined) saveJson(READER_DOCUMENT_KEY, state.readerDocument)
-    if (state.readerReviewPack !== undefined) saveJson('lexora:reader-review-pack', state.readerReviewPack)
+    const parsed = parseSyncState(state)
+    if (!parsed) throw new Error('同步状态校验失败，未应用任何远程数据。')
+    saveJson(STORAGE_KEYS.syncBackup, syncSnapshot)
+    if (parsed.progress !== undefined) { setProgress(parsed.progress as Record<string, WordProgress>); saveJson(STORAGE_KEYS.progress, parsed.progress) }
+    if (parsed.settings !== undefined) { setSettings(parsed.settings as SettingsState); saveJson(STORAGE_KEYS.settings, parsed.settings) }
+    if (parsed.dailyPlan !== undefined) { setDailyPlan(parsed.dailyPlan as DailyPlan); saveJson(STORAGE_KEYS.dailyPlan, parsed.dailyPlan) }
+    if (parsed.dailyCompletion !== undefined) { setDailyCompletion(parsed.dailyCompletion as DailyCompletion); saveJson(STORAGE_KEYS.dailyCompletion, parsed.dailyCompletion) }
+    if (parsed.reviewHistory !== undefined) { setReviewHistory(parsed.reviewHistory as ReviewEvent[]); saveJson(STORAGE_KEYS.reviewHistory, parsed.reviewHistory) }
+    if (parsed.learningHistory !== undefined) { setLearningHistory(parsed.learningHistory as LearningDayRecord[]); saveJson(STORAGE_KEYS.learningHistory, parsed.learningHistory) }
+    if (parsed.readerInteractions !== undefined) { setReaderInteractions(parsed.readerInteractions as ReaderWordInteraction[]); saveJson(STORAGE_KEYS.readerInteractions, parsed.readerInteractions) }
+    if (parsed.placementProfile !== undefined) {
+      if (parsed.placementProfile === null) localStorage.removeItem(STORAGE_KEYS.placementProfile)
+      else if (isPlacementProfile(parsed.placementProfile)) { setPlacementProfile(parsed.placementProfile); saveJson(STORAGE_KEYS.placementProfile, parsed.placementProfile) }
+    }
+    if (parsed.readerDocument !== undefined) saveJson(STORAGE_KEYS.readerDocument, parsed.readerDocument)
+    if (parsed.readerReviewPack !== undefined) {
+      if (parsed.readerReviewPack === null) localStorage.removeItem(STORAGE_KEYS.readerReviewPack)
+      else saveJson(STORAGE_KEYS.readerReviewPack, parsed.readerReviewPack)
+    }
+    if (parsed.activeSession !== undefined) {
+      if (parsed.activeSession === null) clearStoredActiveSession()
+      else {
+        const restored = restoreActiveSession(parsed.activeSession, clockNow, KNOWN_WORD_IDS)
+        if (!restored || !saveActiveSession(localStorage, restored)) clearStoredActiveSession()
+        else setActiveSession(restored)
+      }
+    }
+  }
+
+  const updatePlacementGoal = (goal: PlacementGoal) => {
+    if (!placementProfile || placementProfile.goal === goal) return
+    const ratios = goal === 'daily' ? { dailyRatio: 100, examRatio: 0 } : goal === 'exam' ? { dailyRatio: 0, examRatio: 100 } : { dailyRatio: 60, examRatio: 40 }
+    const nextProfile = { ...placementProfile, goal, ...ratios, primaryTrack: ratios.dailyRatio >= ratios.examRatio ? 'daily' as const : 'exam' as const }
+    setPlacementProfile(nextProfile)
+    saveJson(STORAGE_KEYS.placementProfile, nextProfile)
+    if (activeSession || session) return
+    if (!completedToday) {
+      const reconciled = reconcileDailyState({ now: clockNow, plan: null, completion: dailyCompletion, dailyCount, progress, readerPriorityIds, placementProfile: nextProfile, allWords: words })
+      setDailyPlan(reconciled.plan)
+      saveJson(STORAGE_KEYS.dailyPlan, reconciled.plan)
+    }
+  }
+
+  const resumeActiveSession = (snapshot = activeSession) => {
+    if (!snapshot) return
+    setSession({ mode: snapshot.mode, wordIds: snapshot.queue.map(item => item.wordId), reviewReason: snapshot.reviewReason, snapshot })
   }
 
   const startDaily = () => {
-    setSession(placementProfile ? { mode: 'daily' } : { mode: 'placement' })
+    if (activeSession?.mode === 'daily') {
+      resumeActiveSession(activeSession)
+      return
+    }
+    clearStoredActiveSession()
+    setSession(placementProfile ? { mode: 'daily', reviewReason: 'scheduled' } : { mode: 'placement' })
   }
 
   const completePlacement = (profile: PlacementProfile) => {
-    const date = todayKey()
-    const plan = buildDailyPlan(date, dailyCount, progress, [], readerPriorityIds, profile)
+    const reconciled = reconcileDailyState({ now: clockNow, plan: null, completion: null, dailyCount, progress, readerPriorityIds, placementProfile: profile, allWords: words })
     setPlacementProfile(profile)
-    saveJson(PLACEMENT_PROFILE_KEY, profile)
-    setDailyPlan(plan)
-    saveJson(DAILY_PLAN_KEY, plan)
-    setSession({ mode: 'daily' })
+    saveJson(STORAGE_KEYS.placementProfile, profile)
+    setDailyPlan(reconciled.plan)
+    saveJson(STORAGE_KEYS.dailyPlan, reconciled.plan)
+    setDailyCompletion(reconciled.completion)
+    saveJson(STORAGE_KEYS.dailyCompletion, reconciled.completion)
+    setSession({ mode: 'daily', reviewReason: 'scheduled' })
     setPage('home')
   }
 
   const resetAll = () => {
     if (!confirm('确定清除所有本地学习记录吗？')) return
-    ;[PLACEMENT_PROFILE_KEY, PROGRESS_KEY, SETTINGS_KEY, DAILY_PLAN_KEY, REVIEW_HISTORY_KEY, DAILY_COMPLETION_KEY, LEARNING_HISTORY_KEY, READER_INTERACTIONS_KEY, READER_DOCUMENT_KEY, LEGACY_PROGRESS_KEY, LEGACY_SETTINGS_KEY, LEGACY_DAILY_PLAN_KEY].forEach(key => localStorage.removeItem(key))
+    ;[...Object.values(STORAGE_KEYS), LEGACY_PROGRESS_KEY, LEGACY_SETTINGS_KEY, LEGACY_DAILY_PLAN_KEY].forEach(key => localStorage.removeItem(key))
     location.reload()
   }
 
   if (session?.mode === 'placement') return <PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => setSession(null)}/>
+
+  if (session?.mode === 'sentences') return <TypingSentences onExit={() => { setSession(null); setPage('home') }}/>
 
   if (session) return <LearnSession
     mode={session.mode}
@@ -215,15 +337,21 @@ export default function App() {
     dueWords={session.mode === 'review' ? selectedReviewWords : dueWords}
     newWords={session.mode === 'daily' ? dailyWords : []}
     onExit={() => { setSession(null); setPage('home') }}
-    onComplete={session.mode === 'daily' ? completeDailySession : undefined}
+    onComplete={handleSessionComplete}
     onRate={recordResult}
+    initialSnapshot={session.snapshot}
+    reviewReason={session.reviewReason}
+    onSessionSnapshot={handleSessionSnapshot}
+    onSessionComplete={handleSessionComplete}
+    reviewHistory={reviewHistory}
+    reviewContextByWordId={session.reviewContextByWordId}
   />
 
-  return <div className="appShell"><Sidebar page={page} onChange={setPage} placementProfile={placementProfile}/><main className="mainArea">
-    {page === 'home' && <Home dueCount={dueWords.length} newWords={dailyWords} progress={progress} completedToday={completedToday} placementProfile={placementProfile} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id)) : setPage('review')} onWords={() => setPage('words')} onSettings={() => setPage('my')}/>}
-    {page === 'words' && <div className="pageStack pageEnter"><div className="pageHeading"><div><span className="eyebrow">VOCABULARY</span><h1>单词库</h1><p>浏览词汇和当前学习状态；真正的记忆验证放在 Learn Session 里。</p></div></div><div className="wordGrid">{words.map(word => <WordCard key={word.id} word={word} progress={progress[word.id]}/>)}</div></div>}
-    {page === 'review' && <Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} onGoReader={() => setPage('reader')} onGoWords={() => setPage('words')}/>}
+  return <div className={`appShell${page === 'home' ? ' appShell--home' : ''}`} data-page-theme={page}><Sidebar page={page} onChange={setPage} placementProfile={placementProfile}/><main className="mainArea">
+    {page === 'home' && <Home now={clockNow} dueCount={dueWords.length} newWords={dailyWords} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} completedToday={completedToday} placementProfile={placementProfile} activeSession={activeSession} onResume={() => resumeActiveSession()} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id), 'scheduled') : setPage('review')} onSettings={() => setPage('my')} onGoWords={() => setPage('words')} onGoReader={() => setPage('reader')} onGoReview={() => setPage('review')} onGoMy={() => setPage('my')} onStartTyping={startTyping} allWords={words}/>}
+    {page === 'words' && <Vocabulary allWords={words} progress={progress} history={reviewHistory}/>}
+    {page === 'review' && <Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} activeSession={activeSession} onResume={() => resumeActiveSession()} onGoReader={() => setPage('reader')} onGoWords={() => setPage('words')}/>}
     {page === 'reader' && <Reader allWords={words} progress={progress} interactions={readerInteractions} onInteraction={saveReaderInteraction} onSaveWord={saveReaderWord} onGoReview={openReaderReview}/>}
-    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} onCount={updateDailyCount} onReset={resetAll} onStartToday={startDaily} onGoReader={() => setPage('reader')} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState}/>}
+    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={resetAll} onStartToday={startDaily} onGoReader={() => setPage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState}/>}
   </main></div>
 }

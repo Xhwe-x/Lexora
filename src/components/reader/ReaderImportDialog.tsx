@@ -1,27 +1,29 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { FileText, Link2, X } from 'lucide-react'
 import { importRemoteText, parseReaderImport, type ReaderImportResult } from '../../features/reader/importers'
+import { Modal } from '../common/Modal'
 
 export function ReaderImportDialog({ open, serviceUrl, onClose, onImported }: { open: boolean; serviceUrl?: string; onClose: () => void; onImported: (result: ReaderImportResult) => void }) {
-  const [format, setFormat] = useState<'url' | 'plain-text' | 'srt' | 'vtt'>('plain-text')
+  const [format, setFormat] = useState<'url' | 'plain-text' | 'html' | 'srt' | 'vtt'>('plain-text')
   const [title, setTitle] = useState('')
   const [audioUrl, setAudioUrl] = useState('')
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const dialogRef = useRef<HTMLElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKeyDown)
-    window.setTimeout(() => dialogRef.current?.focus(), 0)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  const inputRef = useRef<HTMLTextAreaElement>(null)
   if (!open) return null
 
   const submit = async () => {
     if (!input.trim()) { setError('请先粘贴内容。'); return }
+    if (format !== 'url' && audioUrl.trim()) {
+      try {
+        const parsedAudioUrl = new URL(audioUrl.trim())
+        if (!['http:', 'https:'].includes(parsedAudioUrl.protocol)) throw new Error('unsupported protocol')
+      } catch {
+        setError('音频地址必须是 http(s) URL；也可以留空继续导入文本。')
+        return
+      }
+    }
     setError('')
     setLoading(true)
     try {
@@ -37,5 +39,6 @@ export function ReaderImportDialog({ open, serviceUrl, onClose, onImported }: { 
     }
   }
 
-  return <div className="readerImportBackdrop" onMouseDown={event => event.target === event.currentTarget && onClose()}><section ref={dialogRef} className="readerImportDialog" role="dialog" aria-modal="true" aria-labelledby="reader-import-title" tabIndex={-1}><header><div><span className="eyebrow">LOCAL IMPORT</span><h2 id="reader-import-title">导入阅读内容</h2></div><button className="iconOnly" type="button" onClick={onClose} aria-label="关闭导入"><X size={19}/></button></header><div className="readerImportModes" role="tablist" aria-label="导入格式"><button className={format === 'plain-text' ? 'active' : ''} type="button" onClick={() => setFormat('plain-text')}><FileText size={15}/>纯文本</button><button className={format === 'srt' ? 'active' : ''} type="button" onClick={() => setFormat('srt')}>SRT</button><button className={format === 'vtt' ? 'active' : ''} type="button" onClick={() => setFormat('vtt')}>VTT</button><button className={format === 'url' ? 'active' : ''} type="button" onClick={() => setFormat('url')}><Link2 size={15}/>URL</button></div><label className="readerImportTitle">标题<input value={title} onChange={event => setTitle(event.target.value)} placeholder={format === 'url' ? '远程服务返回标题' : '我的阅读'}/></label>{format !== 'url' && <label className="readerImportTitle">可选音频 URL<input value={audioUrl} onChange={event => setAudioUrl(event.target.value)} placeholder="https://…/audio.mp3" inputMode="url"/></label>}<label className="readerImportInput">{format === 'url' ? '粘贴文章 URL' : format === 'plain-text' ? '粘贴纯文本' : `粘贴 ${format.toUpperCase()} 字幕`}<textarea value={input} onChange={event => setInput(event.target.value)} placeholder={format === 'url' ? 'https://…' : format === 'plain-text' ? '粘贴一段你想读的英文…' : '粘贴字幕内容…'} autoFocus /></label>{format === 'url' && <p className="readerImportNote">URL 只通过已配置的 Lexora 服务处理；服务不可用或被 CORS 拒绝时会明确提示，不抓取任意视频二进制。</p>}{error && <p className="readerImportError" role="alert">{error}</p>}<footer><button className="secondaryButton" type="button" onClick={onClose}>取消</button><button className="primaryButton" type="button" disabled={loading} onClick={submit}>{loading ? '导入中…' : '导入并阅读'}</button></footer></section></div>
+  const selectFormat = (next: typeof format) => { setFormat(next); setError('') }
+  return <Modal open={open} onClose={onClose} initialFocusRef={inputRef} labelledBy="reader-import-title" className="readerImportDialog"><header><div><span className="eyebrow">LOCAL IMPORT</span><h2 id="reader-import-title">导入阅读内容</h2></div><button className="iconOnly" type="button" onClick={onClose} aria-label="关闭导入"><X size={19}/></button></header><div className="readerImportModes" role="group" aria-label="导入格式" style={{ flexWrap: 'wrap' }}>{(['plain-text', 'html', 'srt', 'vtt', 'url'] as const).map(mode => <button key={mode} className={format === mode ? 'active' : ''} type="button" aria-pressed={format === mode} onClick={() => selectFormat(mode)}>{mode === 'plain-text' ? <><FileText size={15}/>纯文本</> : mode === 'html' ? 'HTML' : mode === 'url' ? <><Link2 size={15}/>URL</> : mode.toUpperCase()}</button>)}</div><label className="readerImportTitle">标题<input value={title} onChange={event => setTitle(event.target.value)} placeholder={format === 'url' ? '远程服务返回标题' : '我的阅读'}/></label>{format !== 'url' && <label className="readerImportTitle">可选音频 URL<input value={audioUrl} onChange={event => setAudioUrl(event.target.value)} placeholder="https://…/audio.mp3" inputMode="url"/></label>}<label className="readerImportInput">{format === 'url' ? '粘贴文章 URL' : format === 'plain-text' ? '粘贴纯文本' : format === 'html' ? '粘贴 HTML 文本' : `粘贴 ${format.toUpperCase()} 字幕`}<textarea ref={inputRef} value={input} onChange={event => setInput(event.target.value)} placeholder={format === 'url' ? 'https://…' : format === 'html' ? '<article>…</article>' : format === 'plain-text' ? '粘贴一段你想读的英文…' : '粘贴字幕内容…'} /></label>{format === 'url' && <p className="readerImportNote">URL 仅通过已配置的 Lexora 服务提取文本或字幕；不下载视频，也不处理视频二进制。</p>}{format !== 'url' && <p className="readerImportNote">本地导入只处理文本、HTML 或字幕；音频 URL 为可选项，不会下载或处理视频。</p>}{error && <p className="readerImportError" role="alert">{error} 请检查格式，或改用纯文本 / HTML / SRT / VTT 粘贴。</p>}<footer><button className="secondaryButton" type="button" onClick={onClose}>取消</button><button className="primaryButton" type="button" disabled={loading} onClick={submit}>{loading ? '导入中…' : '导入并阅读'}</button></footer></Modal>
 }

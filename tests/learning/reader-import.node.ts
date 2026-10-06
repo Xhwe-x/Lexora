@@ -129,3 +129,20 @@ test('VTT importer rejects malformed cues explicitly', () => {
 test('VTT importer rejects an invalid WEBVTT header explicitly', () => {
   assertImportError(() => parseVtt('WEBVTTX\n\n00:00:00.000 --> 00:00:01.000\nWrong header.'), 'unsupported')
 })
+
+test('local subtitle import rejects an oversized payload before parsing every cue', () => {
+  assertImportError(() => parseSrt(`1\n00:00:00,000 --> 00:00:01,000\n${'x'.repeat(1_000_001)}`), 'unsupported')
+})
+
+test('remote import rejects malformed cue payloads instead of passing them to the Reader', async () => {
+  const originalFetch = globalThis.fetch
+  try {
+    globalThis.fetch = async () => ({
+      ok: true,
+      text: async () => JSON.stringify({ title: 'Broken cues', text: 'A sentence.', cues: { length: 1 } })
+    }) as Response
+    await assert.rejects(importRemoteText('https://example.test/article', 'http://service.test'), error => error instanceof ReaderImportError && error.code === 'remote-failed')
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
