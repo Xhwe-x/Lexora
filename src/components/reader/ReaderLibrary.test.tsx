@@ -51,6 +51,8 @@ test('desktop reader filters use the custom listbox and preserve the selected va
     importTriggerRef={{ current: null }}
   />)
 
+  const direction = screen.getByRole('radiogroup', { name: '阅读方向' })
+  expect(within(direction).getByRole('radio', { name: '全部' }).getAttribute('aria-checked')).toBe('true')
   const kind = screen.getByRole('button', { name: '类型' })
   await user.click(kind)
   expect(screen.getByRole('listbox', { name: '类型' })).not.toBeNull()

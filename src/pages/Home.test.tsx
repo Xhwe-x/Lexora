@@ -97,7 +97,7 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
   const onStartTyping = vi.fn()
   render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
 
-  await user.click(screen.getByRole('button', { name: '句子' }))
+  await user.click(screen.getByRole('radio', { name: '句子' }))
   expect(screen.queryByRole('button', { name: '练习难度' })).toBeNull()
   expect(screen.queryByRole('button', { name: '练习数量' })).toBeNull()
   await user.click(screen.getByRole('button', { name: '打字练句子' }))

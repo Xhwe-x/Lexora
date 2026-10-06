@@ -1,160 +1,17 @@
-
 * { box-sizing: border-box; }
-
-html { background: var(--canvas); color: var(--ink); }
-
-body { margin: 0; background: var(--canvas); line-height: 1.5; text-rendering: optimizeLegibility; }
-
-button, input, textarea { font: inherit; }
-
+html, body { background: var(--canvas); color: var(--ink); }
+body { margin: 0; min-width: 320px; line-height: 1.5; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
+button, input, textarea, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
-
-button:focus-visible,
-input:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--focus) 68%, transparent);
-  outline-offset: 2px;
-}
-
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: .4; }
 ::selection { background: var(--primary-soft); color: var(--ink); }
+.srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
-button:disabled { cursor: not-allowed; opacity: .48; }
-
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0,0,0,0);
-  white-space: nowrap;
-  border: 0;
-}
+/* Content remains solid. Only explicit navigation, overlay and select hooks use glass. */
+.glassPanel, .glassSurface, .glassControl, .glassDock, .glassPill, .glassDense { background: var(--surface); border: 1px solid var(--line); }
+.modalBackdrop, .editorBackdrop, .readerImportBackdrop { background: var(--overlay); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
-}
-
-/* Neutral foundation shared by both themes. */
-input, textarea { background: var(--surface); color: var(--ink); border-color: var(--line); }
-input:hover, textarea:hover { border-color: var(--line-strong); }
-input:focus-visible, textarea:focus-visible { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
-
-/* Static sky ambience gives depth without a moving or GPU-heavy background. */
-body {
-  background:
-    radial-gradient(760px 560px at 9% -12%, var(--sky-ambient-soft), transparent 68%),
-    radial-gradient(740px 540px at 96% 3%, rgba(185, 221, 255, .20), transparent 72%),
-    linear-gradient(145deg, var(--sky-canvas-0) 0%, var(--sky-canvas-1) 54%, var(--sky-canvas-2) 100%);
-}
-
-.glassPanel, .glassSurface, .glassControl, .glassDock, .glassPill {
-  border: 1px solid var(--glass-border);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-}
-
-.glassPanel { background: var(--glass-bg); border-radius: var(--radius-panel); }
-.glassSurface { background: var(--glass-bg-soft); border-radius: var(--radius-card); }
-.glassControl { background: var(--glass-bg-strong); border-radius: var(--radius-control); }
-.glassPill { background: var(--glass-bg); border-radius: var(--radius-pill); }
-
-.glassDock { background: var(--glass-bg-strong); border-radius: var(--radius-panel); }
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glassPanel, .glassSurface, .glassControl, .glassDock, .glassPill {
-    background: color-mix(in srgb, var(--surface) 94%, var(--sky-canvas-1));
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glassPanel, .glassSurface, .glassControl, .glassDock, .glassPill {
-    background: color-mix(in srgb, var(--surface) 96%, var(--sky-canvas-1));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-/* Modal material remains legible above every ambient layer. */
-.modalBackdrop, .editorBackdrop, .readerImportBackdrop {
-  background: var(--overlay);
-  -webkit-backdrop-filter: blur(8px) saturate(112%);
-  backdrop-filter: blur(8px) saturate(112%);
-}
-
-.modalDialog {
-  border: 1px solid var(--glass-border-strong);
-  border-radius: var(--radius-panel);
-  background: var(--glass-bg-strong);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-  backdrop-filter: blur(var(--glass-blur-md)) saturate(var(--glass-saturate));
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .modalDialog { background: var(--surface); }
-}
-
-/* V8 material levels. Blur belongs to navigation, large panels and overlays;
-   dense cards remain bright, layered surfaces so long lists still scroll well. */
-html, body { background: var(--page); }
-
-body { background: var(--page); }
-
-.appShell {
-  position: relative;
-  isolation: isolate;
-  background:
-    radial-gradient(circle at 74% 4%, var(--ambient-a), transparent 34%),
-    radial-gradient(circle at 15% 78%, var(--ambient-b), transparent 38%),
-    radial-gradient(circle at 54% 50%, var(--ambient-c), transparent 44%),
-    linear-gradient(135deg, #F9FCFF 0%, #F1F7FB 52%, #EDF4F9 100%);
-}
-
-.glassPanel,
-.glassDock {
-  border-color: var(--glass-level-a-border);
-  background: var(--glass-level-a-bg);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
-  -webkit-backdrop-filter: blur(var(--glass-blur-level-a)) saturate(135%);
-  backdrop-filter: blur(var(--glass-blur-level-a)) saturate(135%);
-}
-
-.glassSurface,
-.glassPill {
-  border-color: var(--glass-level-b-border);
-  background: var(--glass-level-b-bg);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-float);
-  -webkit-backdrop-filter: blur(var(--glass-blur-level-b)) saturate(126%);
-  backdrop-filter: blur(var(--glass-blur-level-b)) saturate(126%);
-}
-
-.glassControl {
-  border-color: var(--glass-level-c-border);
-  background: var(--glass-level-c-bg);
-  box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-soft);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.glassDense {
-  border: 1px solid var(--glass-level-c-border);
-  border-radius: var(--glass-radius-lg);
-  background: var(--glass-level-c-bg);
-  box-shadow: 0 6px 20px rgba(65, 101, 138, .045);
-}
-
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glassPanel, .glassDock { background: color-mix(in srgb, var(--surface) 95%, var(--page-accent-faint)); }
-  .glassSurface, .glassPill { background: color-mix(in srgb, var(--surface) 97%, var(--page-accent-faint)); }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glassPanel, .glassDock, .glassSurface, .glassPill, .glassControl, .glassDense {
-    background: color-mix(in srgb, var(--surface) 97%, var(--page-accent-faint));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
 }

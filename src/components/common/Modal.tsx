@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { acquireGlassOverlay } from './glassOverlay'
 
 type ModalProps = {
   open: boolean
@@ -35,6 +36,7 @@ export function Modal({ open, onClose, children, ariaLabel, labelledBy, triggerR
     }
 
     wasOpenRef.current = true
+    const releaseOverlay = acquireGlassOverlay()
     const dialog = dialogRef.current
     const focusTimer = window.setTimeout(() => {
       const first = dialog?.querySelector<HTMLElement>(FOCUSABLE)
@@ -67,11 +69,12 @@ export function Modal({ open, onClose, children, ariaLabel, labelledBy, triggerR
     return () => {
       window.clearTimeout(focusTimer)
       document.removeEventListener('keydown', onKeyDown)
+      releaseOverlay()
     }
   }, [initialFocusRef, open, triggerRef])
 
   if (!open) return null
   return <div className={backdropClassName} onMouseDown={event => backdropClosable && event.target === event.currentTarget && closeRef.current()}>
-    <section ref={dialogRef} style={style} className={`modalDialog glassPanel ${className}`.trim()} role="dialog" aria-modal="true" aria-label={ariaLabel} aria-labelledby={labelledBy} tabIndex={-1}>{children}</section>
+    <section ref={dialogRef} style={style} className={`modalDialog glass glassModal ${className}`.trim()} role="dialog" aria-modal="true" aria-label={ariaLabel} aria-labelledby={labelledBy} tabIndex={-1}>{children}</section>
   </div>
 }

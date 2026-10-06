@@ -66,7 +66,7 @@ export function SegmentedControl<T extends string>({ items, value, onChange, ari
     activateAndFocus(next)
   }
 
-  return <div ref={rootRef} className={`segmentedControl ${className}`.trim()} role="group" aria-label={ariaLabel}>
+  return <div ref={rootRef} className={`segmentedControl ${className}`.trim()} role="radiogroup" aria-label={ariaLabel}>
     <span className="segmentedControlIndicator" aria-hidden="true" style={{ width: indicator.width, height: indicator.height, transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`, opacity: indicator.ready ? 1 : 0 }}/>
     {items.map(item => <button
       key={item.value}
@@ -75,7 +75,8 @@ export function SegmentedControl<T extends string>({ items, value, onChange, ari
       type="button"
       disabled={item.disabled}
       tabIndex={item.value === value ? 0 : -1}
-      aria-pressed={item.value === value}
+      role="radio"
+      aria-checked={item.value === value}
       onClick={() => onChange(item.value)}
       onKeyDown={event => {
         if (event.key === 'ArrowRight' || event.key === 'ArrowDown') { event.preventDefault(); moveFocus(item.value, 1) }

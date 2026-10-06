@@ -27,12 +27,14 @@ test('opens a themed listbox with a selected option and supports keyboard select
 
   const listbox = screen.getByRole('listbox', { name: '状态' })
   expect(listbox).not.toBeNull()
+  expect(document.documentElement.dataset.glassOverlay).toBe('true')
   expect(screen.getByRole('option', { name: '全部' }).getAttribute('aria-selected')).toBe('true')
 
   await user.keyboard('{ArrowDown}{Enter}')
   expect(screen.getByLabelText('当前状态').textContent).toBe('learning')
   expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
   expect(document.activeElement).toBe(trigger)
+  expect(document.documentElement.dataset.glassOverlay).toBeUndefined()
 })
 
 test('supports arrow navigation, Escape focus return, and outside click close', async () => {
@@ -48,10 +50,12 @@ test('supports arrow navigation, Escape focus return, and outside click close', 
   await user.keyboard('{Escape}')
   expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
   expect(document.activeElement).toBe(trigger)
+  expect(document.documentElement.dataset.glassOverlay).toBeUndefined()
 
   await user.click(trigger)
   await user.click(document.body)
   expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
+  expect(document.documentElement.dataset.glassOverlay).toBeUndefined()
 })
 
 test('exposes combobox state and supports Home/End plus Space selection', async () => {
@@ -78,6 +82,7 @@ test('exposes combobox state and supports Home/End plus Space selection', async 
   expect(screen.getByLabelText('当前状态').textContent).toBe('known')
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
   expect(document.activeElement).toBe(trigger)
+  expect(document.documentElement.dataset.glassOverlay).toBeUndefined()
 })
 
 test('collapses the portal before focus leaves on Tab', async () => {

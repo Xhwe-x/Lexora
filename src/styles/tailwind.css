@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
+@theme inline {
+  --color-lexora-primary: var(--primary);
+  --color-lexora-primary-hover: var(--primary-hover);
+  --color-lexora-action: var(--action-color);
+  --color-lexora-surface: var(--surface);
+  --color-lexora-surface-muted: var(--surface-muted);
+  --color-lexora-ink: var(--ink);
+}
+
 @layer base {
   button, input { font: inherit; }
 }

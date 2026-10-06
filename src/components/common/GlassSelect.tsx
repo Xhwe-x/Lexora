@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { acquireGlassOverlay } from './glassOverlay'
 
 export type GlassSelectOption = { value: string; label: string }
 
@@ -146,6 +147,11 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     return () => document.removeEventListener('pointerdown', onPointerDown)
   }, [open])
 
+  useEffect(() => {
+    if (!open) return
+    return acquireGlassOverlay()
+  }, [open])
+
   useEffect(() => { if (!open) setActiveIndex(selectedIndex) }, [open, selectedIndex])
 
   useEffect(() => {
@@ -158,7 +164,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     <div
       ref={listRef}
       id={listboxId}
-      className={`glassSelectPopover glassSelectPopover--${position.placement}`}
+      className={`glass glassSelectPopover glassSelectPopover--${position.placement}`}
       role="listbox"
       tabIndex={-1}
       aria-label={label}
