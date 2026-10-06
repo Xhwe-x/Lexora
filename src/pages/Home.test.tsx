@@ -31,7 +31,7 @@ test('Home exposes the active daily session as the primary resume CTA', async ()
   const user = userEvent.setup()
   const onResume = vi.fn()
   render(<Home dueCount={2} newWords={[]} progress={{}} completedToday={false} placementProfile={placementProfile} activeSession={{ version: 1, id: 'daily', date: '2026-08-30', mode: 'daily', queue: [], coreTotal: 18, completedCore: 6, step: 6, results: {}, startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:10:00.000Z' }} onResume={onResume} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined}/> )
-  const button = screen.getByRole('button', { name: /继续今日学习 · 6 \/ 18/ })
+  const button = screen.getByRole('button', { name: '继续练习' })
   await user.click(button)
   expect(onResume).toHaveBeenCalledTimes(1)
 })
@@ -40,13 +40,12 @@ test('Home starts direct word typing without placement and forwards level and co
   const user = userEvent.setup()
   const onStartTyping = vi.fn()
   const onStart = vi.fn()
-  render(<Home dueCount={2} newWords={[]} progress={{}} completedToday={false} onStart={onStart} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
+  render(<Home dueCount={2} newWords={[]} allWords={[typingWord(1, 'A2')]} progress={{}} completedToday={false} onStart={onStart} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
 
   await user.click(screen.getByRole('button', { name: '练习难度' }))
   await user.click(screen.getByRole('option', { name: 'A2' }))
-  await user.click(screen.getByRole('button', { name: '练习数量' }))
-  await user.click(screen.getByRole('option', { name: '5 个' }))
-  await user.click(screen.getByRole('button', { name: '打字记单词' }))
+  await user.click(screen.getByRole('button', { name: '减少练习数量' }))
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('words', 'A2', 5)
   expect(onStart).not.toHaveBeenCalled()
@@ -57,13 +56,12 @@ test('Home forwards the second group and exposes the final partial group', async
   const onStartTyping = vi.fn()
   render(<Home dueCount={0} newWords={[]} allWords={sixTypingWords} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
 
-  await user.click(screen.getByRole('button', { name: '练习数量' }))
-  await user.click(screen.getByRole('option', { name: '5 个' }))
+  await user.click(screen.getByRole('button', { name: '减少练习数量' }))
   await user.click(screen.getByRole('button', { name: '下一组' }))
 
-  expect(screen.getByText('词6')).toBeTruthy()
-  expect(screen.getByText(/第 2 \/ 2 组 · 本组 1 个/)).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: '打字记单词' }))
+  expect(screen.getByText('第 2 / 2 组')).toBeTruthy()
+  expect(screen.getByText('本组 1 个')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 5, 1)
 })
@@ -73,22 +71,19 @@ test('Home resets the group when count or level changes and reports a small B1 g
   const onStartTyping = vi.fn()
   render(<Home dueCount={0} newWords={[]} allWords={groupedTypingWords} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
 
-  await user.click(screen.getByRole('button', { name: '练习数量' }))
-  await user.click(screen.getByRole('option', { name: '5 个' }))
+  await user.click(screen.getByRole('button', { name: '减少练习数量' }))
   await user.click(screen.getByRole('button', { name: '下一组' }))
-  await user.click(screen.getByRole('button', { name: '练习数量' }))
-  await user.click(screen.getByRole('option', { name: '10 个' }))
-  expect(screen.getByText('词1')).toBeTruthy()
-  expect(screen.getByText(/第 1 \/ 2 组 · 本组 10 个/)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '增加练习数量' }))
+  expect(screen.getByText('第 1 / 2 组')).toBeTruthy()
+  expect(screen.getByText('本组 10 个')).toBeTruthy()
 
   await user.click(screen.getByRole('button', { name: '下一组' }))
-  expect(screen.getByText('词11')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '练习难度' }))
   await user.click(screen.getByRole('option', { name: 'B1' }))
 
-  expect(screen.getByText('词11')).toBeTruthy()
-  expect(screen.getByText(/第 1 \/ 1 组 · 本组 1 个/)).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: '打字记单词' }))
+  expect(screen.getByText('第 1 / 1 组')).toBeTruthy()
+  expect(screen.getByText('本组 1 个')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
   expect(onStartTyping).toHaveBeenCalledWith('words', 'B1', 10)
 })
 
@@ -99,8 +94,8 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
 
   await user.click(screen.getByRole('radio', { name: '句子' }))
   expect(screen.queryByRole('button', { name: '练习难度' })).toBeNull()
-  expect(screen.queryByRole('button', { name: '练习数量' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: '打字练句子' }))
+  expect(screen.queryByRole('group', { name: '练习数量' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 10)
 })
@@ -111,17 +106,16 @@ test('Home resumes an active snapshot instead of replacing it with a new typing 
   const onStartTyping = vi.fn()
   render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} activeSession={{ version: 1, id: 'typing-session', date: '2026-09-08', mode: 'review', queue: [], coreTotal: 2, completedCore: 1, step: 1, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z' }} onResume={onResume} onStartTyping={onStartTyping} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined}/>)
 
-  await user.click(screen.getByRole('button', { name: '继续上次练习' }))
+  await user.click(screen.getByRole('button', { name: '继续练习' }))
 
   expect(onResume).toHaveBeenCalledTimes(1)
   expect(onStartTyping).not.toHaveBeenCalled()
 })
 
-test('Home renders a deterministic date and weekday with a generic greeting', () => {
+test('Home renders the current practice heading without legacy date copy', () => {
   render(<Home now={new Date(2026, 8, 7, 9, 30)} dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} />)
 
-  expect(screen.getByText('9月7日 · 星期一')).toBeTruthy()
-  expect(screen.getByRole('heading', { level: 1, name: '把英语，打进脑海里' })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1, name: '练习' })).toBeTruthy()
   expect(screen.queryByText(/2026/)).toBeNull()
 })
 
@@ -133,10 +127,10 @@ test('Home module controls route to the existing learning pages', async () => {
   const onGoMy = vi.fn()
   render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onGoWords={onGoWords} onGoReader={onGoReader} onGoReview={onGoReview} onGoMy={onGoMy} />)
 
-  await user.click(screen.getByRole('button', { name: '单词学习，管理今天的词汇' }))
-  await user.click(screen.getByRole('button', { name: '阅读练习，在语境中学习' }))
-  await user.click(screen.getByRole('button', { name: '复习巩固，把记忆留得更久' }))
-  await user.click(screen.getByRole('button', { name: '学习统计，看看你的进展' }))
+  await user.click(screen.getByRole('button', { name: '单词学习' }))
+  await user.click(screen.getByRole('button', { name: '阅读练习' }))
+  await user.click(screen.getByRole('button', { name: '复习巩固' }))
+  await user.click(screen.getByRole('button', { name: '学习统计' }))
 
   expect(onGoWords).toHaveBeenCalledTimes(1)
   expect(onGoReader).toHaveBeenCalledTimes(1)
@@ -161,6 +155,25 @@ test('Home offers free review after today is complete', async () => {
   const button = screen.getByRole('button', { name: /自由复习/ })
   await user.click(button)
   expect(onReview).toHaveBeenCalledTimes(1)
+})
+
+test('Home disables an empty word pool and recovers to all levels', async () => {
+  const user = userEvent.setup()
+  const onStartTyping = vi.fn()
+  render(<Home dueCount={0} newWords={[]} allWords={[typingWord(1, 'A1')]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartTyping={onStartTyping}/>)
+
+  await user.click(screen.getByRole('button', { name: '练习难度' }))
+  await user.click(screen.getByRole('option', { name: 'B1' }))
+  const start = screen.getByRole('button', { name: '开始练习' }) as HTMLButtonElement
+  expect(start.disabled).toBe(true)
+  expect(document.querySelector('.typingHomeRecovery')?.textContent).toContain('这个难度暂时没有可练单词。')
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  expect(onStartTyping).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: '查看全部难度' }))
+  expect((screen.getByRole('button', { name: '开始练习' }) as HTMLButtonElement).disabled).toBe(false)
+  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 10)
 })
 
 test('Home marks only days with learning evidence as active in the current week', () => {

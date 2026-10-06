@@ -1,136 +1,39 @@
-.homePage { max-width: 920px; margin: 0 auto; padding-top: 20px; }
-
-.todayFocus { position: relative; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 24px 28px; box-shadow: var(--shadow-soft); }
-
-.todayFocus::after { display: none; }
-
-.todayFocus.completed { background: var(--surface-muted); }
-
-.todayFocusTop, .todayFocusFoot { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-
-.quietPill, .donePill { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-sm); font-size: 12px; }
-
-.quietPill { background: var(--surface-muted); border: 1px solid var(--line); color: var(--ink-muted); }
-
-.donePill { color: var(--success); background: var(--success-bg); border: 1px solid color-mix(in srgb, var(--success) 20%, transparent); }
-
-.todayFocusBody { position: relative; z-index: 1; padding: 30px 0 32px; max-width: 640px; }
-
-.greeting { margin: 0 0 10px; color: var(--ink-muted); font-size: 14px; font-weight: 600; }
-
-.todayFocus h1 { margin: 0; max-width: 560px; font-family: Georgia, "Songti SC", serif; font-weight: 500; font-size: clamp(32px, 4vw, 46px); line-height: 1.2; letter-spacing: -.7px; text-wrap: balance; }
-
-.homePrimary { min-width: 190px; min-height: 50px; font-size: 15px; }
-
-.secondaryHome { background: var(--surface-muted); border: 1px solid var(--line); }
-
-.todayFocusFoot { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 4px; }
-
-.todayFocusFoot p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-
-.todayFocusFoot p span { color: var(--ink); font-weight: 700; margin-right: 7px; }
-
-.todaySummary { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 20px 0; color: var(--ink-muted); }
-
-.todaySummary span { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; }
-
-.todaySummary b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
-
-.placementPendingNote { margin-top: 24px; padding: 18px 20px; border: 1px solid var(--line); border-left: 1px solid var(--tide); border-radius: var(--radius-lg); background: var(--tide-soft); }
-
-.placementPendingNote .eyebrow { display: block; color: var(--tide); font-size: 10px; font-weight: 800; letter-spacing: 1.5px; margin-bottom: 10px; }
-
-.placementPendingNote p { margin: 0; color: var(--ink); font-size: 13px; line-height: 1.6; }
-
-.placementOverview { margin-top: 32px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--surface-muted); }
-
-.placementOverviewTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
-
-.placementOverviewTop > div > .brandEyebrow { display: block; margin-bottom: 8px; }
-
-.placementOverview h2 { margin: 0 0 10px; font-size: 22px; letter-spacing: -.4px; }
-
-.placementOverview p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.6; max-width: 520px; }
-
-.placementLevelPill { padding: 8px 14px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--primary); font-size: 13px; font-weight: 700; white-space: nowrap; }
-
-.placementOverviewMeta { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-top: 16px; font-size: 12px; color: var(--ink-muted); }
-
-.placementOverviewMeta span { display: flex; gap: 6px; }
-
-.placementOverviewMeta b { color: var(--ink); font-weight: 700; }
-
-@media (max-width: 620px) {
-  .homePage { margin-top: 0; padding-top: 0; }
-  .todayFocus { border-radius: var(--radius-lg); padding: 20px 18px; }
-  .todayFocusTop, .todayFocusFoot { align-items: flex-start; flex-wrap: wrap; }
-  .todayFocusBody { padding: 24px 0 28px; }
-  .todayFocus h1 { font-size: clamp(30px, 7vw, 34px); }
-  .homePrimary { width: 100%; }
-  .todayFocusFoot { flex-direction: column; gap: 12px; }
-  .todaySummary { flex-direction: column; gap: 8px; margin: 18px 0; }
-  .placementOverview { margin-top: 18px; }
-  .placementOverviewTop { flex-direction: column; }
-  .placementOverviewMeta { flex-direction: column; gap: 10px; }
-}
-
-/* The day plan is the single glass focus surface; its explanation stays quiet. */
-.todayFocus { border-color: var(--glass-border); border-radius: var(--radius-panel); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); }
-.todayFocus.completed { background: var(--glass-surface-bg); }
-.placementOverview { border-color: var(--glass-border); border-radius: var(--radius-card); background: var(--glass-surface-bg); box-shadow: inset 0 1px 0 var(--glass-highlight); }
-.placementPendingNote { border-color: var(--glass-border); background: var(--glass-surface-bg); }
-@media (max-width: 620px) { .todayFocus { border-radius: var(--radius-card); } }
-
-/* Informational context is structural, not an accent panel. */
-.placementPendingNote { background: var(--surface); border-color: var(--line); border-left-color: var(--line); }
-.placementPendingNote .eyebrow, .placementLevelPill { color: var(--ink-muted); }
-.placementLevelPill { border-color: var(--line); }
-
-/* Linear-inspired home: let the daily task lead, while supporting context recedes. */
-.homePage { max-width: 1040px; padding-top: 4px; }
-.todayFocus { padding: 28px 32px 22px; border-color: var(--line); border-radius: var(--radius-lg); box-shadow: none; }
-.todayFocusBody { max-width: 720px; padding: 36px 0 34px; }
-.brandEyebrow, .eyebrow { color: var(--ink-faint); font-size: 10px; font-weight: 650; letter-spacing: .12em; }
-.quietPill, .donePill { min-height: 28px; padding: 4px 8px; border-radius: var(--radius-sm); font-weight: 500; }
-.quietPill { background: transparent; border-color: var(--line); }
-.greeting { color: var(--ink-muted); font-weight: 500; }
-.todayFocus h1 { max-width: 680px; font-family: inherit; font-size: clamp(34px, 4.2vw, 48px); font-weight: 620; line-height: 1.08; letter-spacing: -.045em; }
-.todaySummary { gap: 10px 22px; margin: 22px 0 24px; }
-.todaySummary span { font-size: 12px; }
-.todaySummary b { font-size: 14px; font-weight: 600; }
-.homePrimary { min-width: 174px; min-height: 42px; font-size: 13px; }
-.todayFocusFoot { padding-top: 15px; }
-.placementPendingNote { margin-top: 16px; padding: 15px 18px; border-left-width: 2px; border-radius: var(--radius-md); background: transparent; }
-.placementPendingNote .eyebrow { margin-bottom: 6px; color: var(--tide); }
-.placementOverview { margin-top: 20px; border-radius: var(--radius-lg); box-shadow: none; }
-
-/* Home follows the global Blue + Slate hierarchy without decorative color. */
-.quietPill { background: var(--surface-muted); color: var(--ink-muted); border-color: var(--line); }
-.donePill { color: var(--success); background: var(--success-bg); border-color: color-mix(in srgb, var(--success) 24%, var(--line)); }
-.placementPendingNote { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 30%, var(--line)); border-left-color: var(--primary); }
-.placementPendingNote .eyebrow, .placementLevelPill { color: var(--primary); }
-.placementLevelPill { background: var(--surface); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
-
-@media (max-width: 620px) {
-  .todayFocus { padding: 20px 18px 18px; }
-  .todayFocusBody { padding: 28px 0; }
-  .todayFocus h1 { font-size: clamp(30px, 8.4vw, 36px); line-height: 1.12; }
-  .homePrimary { min-height: 46px; }
-}
-
-/* The greeting is the Home page title, not a hero display exception. Keep it
-   on the same typographic rhythm as the other top-level destinations. */
-.homeGlassPage .homeGreeting h1 {
-  font-size: var(--page-title-size);
-  line-height: var(--page-title-line-height);
-  letter-spacing: var(--page-title-tracking);
-  writing-mode: horizontal-tb;
-  text-orientation: mixed;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.homeGlassPage .homeGreeting > p:not(.homeDate) {
-  font-size: var(--page-subtitle-size);
-  line-height: var(--page-subtitle-line-height);
-}
+/* Home is a compact practice setup. Glass belongs only to the surrounding app chrome. */
+.appShell--home { background: transparent; }
+.typingHome { width: min(100%, 780px); margin: 0; padding: 0; color: var(--ink); background: transparent; }
+.typingHomeHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.typingHomeHeader h1 { margin: 0; font-size: var(--font-title-size); line-height: var(--font-title-line); letter-spacing: -.025em; font-weight: 650; }
+.typingHomeHeader p { margin: 6px 0 0; color: var(--ink-muted); font-size: var(--font-secondary-size); line-height: var(--font-secondary-line); }
+.typingHomeMain { display: grid; gap: 24px; margin-top: 32px; }
+.typingHomeConfig, .typingActiveSession { display: grid; justify-items: start; gap: 16px; padding: 24px; border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
+.typingHomeConfig h2, .typingActiveSession h2 { margin: 0; font-size: 22px; line-height: 28px; letter-spacing: -.02em; }
+.typingActiveSession p { margin: -8px 0 0; color: var(--ink-muted); font-size: 15px; }
+.typingHomeModes { width: 250px; max-width: 100%; }
+.typingHomeModes button { min-height: 44px; font-size: 15px; }
+.typingHomeControls { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(130px, .7fr); width: min(100%, 460px); gap: 12px; }
+.typingHomeControls label { display: grid; gap: 7px; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingHomeControls .glassSelectTrigger { background: var(--surface-muted); border-color: var(--line); box-shadow: none; }
+.countStepper { display: grid; grid-template-columns: 44px minmax(44px, 1fr) 44px; min-height: 44px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); }
+.countStepper button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
+.countStepper button:hover:not(:disabled) { background: var(--surface-strong); }
+.countStepper button:disabled { color: var(--ink-faint); cursor: not-allowed; }
+.countStepper output { display: grid; place-items: center; border-inline: 1px solid var(--line); color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.typingGroupControl { display: flex; align-items: center; gap: 10px; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingGroupControl button { min-width: 44px; min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--link); font: inherit; cursor: pointer; }
+.typingGroupControl button:disabled { color: var(--ink-faint); cursor: not-allowed; }
+.typingHomeStart { min-width: 136px; }
+.typingHomeNote, .typingHomeRecovery { margin: -5px 0 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingHomeRecovery button { display: inline-flex; align-items: center; min-height: 44px; margin-left: 4px; border: 0; padding: 0; color: var(--link); background: transparent; font: inherit; cursor: pointer; vertical-align: middle; }
+.typingHomeDaily { justify-self: start; min-height: 44px; border: 0; padding: 0; color: var(--link); background: transparent; font-size: 15px; font-weight: 600; line-height: 22px; cursor: pointer; }
+.typingHomeLinks { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.typingHomeLinks button { min-height: 44px; border: 0; padding: 0; background: transparent; color: var(--ink-muted); font-size: 15px; line-height: 22px; cursor: pointer; }
+.typingHomeLinks button:hover, .typingHomeLinks button:focus-visible { color: var(--link); }
+.typingHomeWeek { display: flex; align-items: center; gap: 8px; color: var(--ink-muted); font-size: 13px; }
+.typingHomeWeek > span { margin-right: 4px; }
+.typingWeekDay { display: grid; place-items: center; width: 28px; height: 28px; color: var(--ink-muted); font-size: 13px; }
+.typingWeekDay b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 600; }
+.typingWeekDay.is-active b { color: var(--ink); background: var(--surface-muted); }
+.typingWeekDay.is-today b { color: #fff; background: var(--action-color); }
+@media (max-width: 620px) { .typingHome { width: 100%; } .typingHomeMain { margin-top: 24px; } .typingHomeConfig, .typingActiveSession { padding: 20px; } .typingHomeControls { grid-template-columns: 1fr; } .typingHomeStart { width: 100%; } .typingHomeLinks { gap: 10px 16px; } }
+@media (max-width: 320px) { .typingHomeConfig, .typingActiveSession { padding: 16px; } .typingGroupControl { width: 100%; justify-content: space-between; gap: 6px; } .typingGroupControl span { text-align: center; } }
+@media (prefers-reduced-transparency: reduce) { .typingHomeConfig, .typingActiveSession { background: var(--surface); } }

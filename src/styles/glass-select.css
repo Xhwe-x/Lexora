@@ -67,8 +67,8 @@
 
 .glassSelectOption:hover,
 .glassSelectOption.active { background: color-mix(in srgb, var(--glass-select-accent-soft) 56%, transparent); color: color-mix(in srgb, var(--glass-select-accent) 76%, var(--glass-select-ink)); }
-.glassSelectOption.selected { background: color-mix(in srgb, var(--glass-select-accent-soft) 78%, var(--glass-select-surface)); color: color-mix(in srgb, var(--glass-select-accent) 78%, var(--glass-select-ink)); font-weight: 650; }
-.glassSelectOption.selected svg { color: var(--glass-select-accent); }
+.glassSelectOption.selected { background: color-mix(in srgb, var(--glass-select-accent-soft) 78%, var(--glass-select-surface)); color: var(--glass-select-ink); font-weight: 650; }
+.glassSelectOption.selected svg { color: var(--glass-select-ink); }
 
 @keyframes glassSelectOpen { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes glassSelectOpenUp { from { opacity: 0; transform: translateY(calc(-100% + 4px)); } to { opacity: 1; transform: translateY(-100%); } }
