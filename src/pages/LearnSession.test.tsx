@@ -1,9 +1,19 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LearnSession } from './LearnSession'
 import type { Word } from '../features/words/types'
 import type { ActiveSessionSnapshot } from '../learning/activeSession'
+import { playTypingSound } from '../components/typing/typingSounds'
+
+vi.mock('../components/typing/typingSounds', () => ({
+  playTypingSound: vi.fn(),
+  prepareTypingSounds: vi.fn(),
+  setTypingSoundEnabled: vi.fn(),
+  setTypingSoundVolume: vi.fn()
+}))
+
+const playTypingSoundMock = vi.mocked(playTypingSound)
 
 const word: Word = {
   id: 'ability', en: 'ability', zh: '能力', example: 'Practice improves your ability.', exampleZh: '练习提高你的能力。', level: 'A2', category: '学习'
@@ -31,6 +41,7 @@ function snapshot(): ActiveSessionSnapshot {
 test('restored pending feedback disables a second grading attempt until continue', async () => {
   const user = userEvent.setup()
   const onRate = vi.fn()
+  vi.mocked(playTypingSound).mockClear()
   const onSnapshotChange = vi.fn()
   render(<LearnSession
     mode="review"
@@ -50,7 +61,90 @@ test('restored pending feedback disables a second grading attempt until continue
 
   await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
   expect(onRate.mock.calls.length).toBe(0)
+  expect(playTypingSound).not.toHaveBeenCalled()
   expect(onSnapshotChange.mock.calls.length).toBeGreaterThan(0)
+})
+
+test('real word typing forwards key sounds through LearnSession', async () => {
+  localStorage.clear()
+  vi.mocked(playTypingSound).mockClear()
+  const user = userEvent.setup()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[]}
+    newWords={[]}
+    initialSnapshot={{
+      version: 1, id: 'typing-sound-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+      queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {},
+      startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+    }}
+    onExit={vi.fn()}
+    onRate={vi.fn()}
+  />)
+
+  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'a')
+
+  expect(playTypingSound).toHaveBeenCalledWith('key', expect.any(Number))
+})
+
+test('feedback mute and volume changes do not replay an already displayed result', async () => {
+  localStorage.clear()
+  vi.mocked(playTypingSound).mockClear()
+  const user = userEvent.setup()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[]}
+    newWords={[]}
+    initialSnapshot={{
+      version: 1, id: 'feedback-sound-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+      queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {},
+      startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+    }}
+    onExit={vi.fn()}
+    onRate={vi.fn()}
+  />)
+
+  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('status')).toBeTruthy()
+  const feedbackSounds = () => playTypingSoundMock.mock.calls.filter(([sound]) => sound === 'success' || sound === 'error')
+  expect(playTypingSoundMock.mock.calls.filter(([sound]) => sound === 'key')).not.toHaveLength(0)
+  expect(feedbackSounds()).toHaveLength(1)
+
+  await user.click(screen.getByRole('button', { name: '关闭按键音效' }))
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  fireEvent.change(screen.getByRole('slider', { name: '音量' }), { target: { value: '0.7' } })
+
+  expect(feedbackSounds()).toHaveLength(1)
+})
+
+test('feedback graded while muted does not play later when sound is enabled', async () => {
+  localStorage.setItem('lexora.practice.ui.v1', JSON.stringify({ soundEnabled: false, soundVolume: .32, sentenceInputMode: 'full' }))
+  vi.mocked(playTypingSound).mockClear()
+  const user = userEvent.setup()
+  render(<LearnSession
+    mode="review"
+    allWords={[word]}
+    dueWords={[]}
+    newWords={[]}
+    initialSnapshot={{
+      version: 1, id: 'muted-feedback-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+      queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {},
+      startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+    }}
+    onExit={vi.fn()}
+    onRate={vi.fn()}
+  />)
+
+  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  await user.keyboard('{Enter}')
+  expect(screen.getByRole('status')).toBeTruthy()
+  expect(playTypingSound).not.toHaveBeenCalled()
+
+  await user.click(screen.getByRole('button', { name: '开启按键音效' }))
+  expect(playTypingSound).not.toHaveBeenCalled()
 })
 
 test('reader review grades a context task with reader reason and skill evidence', async () => {

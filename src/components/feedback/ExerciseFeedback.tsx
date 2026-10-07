@@ -3,6 +3,7 @@ import { AlertCircle, Check, ChevronDown, ChevronUp, RotateCcw } from 'lucide-re
 import type { Word } from '../../features/words/types'
 import type { SessionItem } from '../../learning/types'
 import { Button } from '../ui/button'
+import { playTypingSound } from '../typing/typingSounds'
 
 function differenceHint(answer: string, expected: string) {
   if (!answer) return ''
@@ -16,20 +17,31 @@ function differenceHint(answer: string, expected: string) {
   return ''
 }
 
-export function ExerciseFeedback({ result, word, submittedAnswer, item, onContinue }: {
+export function ExerciseFeedback({ result, word, submittedAnswer, item, onContinue, soundEnabled = false, soundVolume = .32, suppressSound = false }: {
   result: 'right' | 'wrong'
   word: Word
   submittedAnswer?: string
   item: SessionItem
   onContinue: () => void
+  soundEnabled?: boolean
+  soundVolume?: number
+  suppressSound?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
   const continueRef = useRef<HTMLButtonElement>(null)
+  const playedFeedbackRef = useRef<string | undefined>(undefined)
   const wrong = result === 'wrong'
   const hint = wrong && item.exerciseType === 'typing' ? differenceHint(submittedAnswer ?? '', word.en) : ''
   const retryMessage = item.source === 'retry' && item.attempt >= 2 ? '系统会在后续复习再次安排这个词' : '稍后会再次练到这个词'
 
   useEffect(() => { continueRef.current?.focus() }, [item.id, result])
+  useEffect(() => {
+    const identity = `${item.id}:${result}`
+    if (playedFeedbackRef.current === identity) return
+    playedFeedbackRef.current = identity
+    if (suppressSound || !soundEnabled || soundVolume <= 0) return
+    playTypingSound(result === 'right' ? 'success' : 'error', soundVolume)
+  }, [item.id, result, soundEnabled, soundVolume, suppressSound])
 
   return <section className={`feedbackDock ${result}`} role="status" aria-live="polite">
     <div className="feedbackDockMain">

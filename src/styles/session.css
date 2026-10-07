@@ -43,10 +43,11 @@
 .sessionFeedback > button { margin-top: 8px; }
 .retryNote { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 4px 0; color: var(--ink); }
 .exerciseWithFeedback { display: flex; flex-direction: column; width: 100%; gap: 24px; }
+.sessionPracticeControls { display: flex; justify-content: flex-end; margin-bottom: -8px; }
 .exerciseWithFeedback.hasFeedback .exerciseFooter, .exerciseWithFeedback.hasFeedback .contextExercise form > .sessionPrimary { display: none; }
 .feedbackDock { width: 100%; border: 0; border-radius: 20px; overflow: hidden; background: var(--surface); color: var(--ink); }
-.feedbackDock.right { background: color-mix(in srgb, var(--success) 14%, var(--surface)); }
-.feedbackDock.wrong { background: color-mix(in srgb, var(--amber) 14%, var(--surface)); }
+.feedbackDock.right { background: color-mix(in srgb, var(--success) 14%, var(--surface)); animation: feedbackSuccessIn 160ms var(--ease-standard) both; }
+.feedbackDock.wrong { background: color-mix(in srgb, var(--amber) 14%, var(--surface)); animation: feedbackMismatchIn 150ms var(--ease-standard) both; }
 .feedbackDockMain { display: grid; grid-template-columns: auto 1fr auto; align-items: start; gap: 16px; padding: 24px; }
 .feedbackStateIcon { width: 32px; height: 32px; display: grid; place-items: center; color: var(--ink); }
 .feedbackDockBody { min-width: 0; }
@@ -155,7 +156,9 @@
 :root[data-typing-compact] .typingExercise .exerciseInstruction { display: none; }
 :root[data-typing-compact] .typingHint { font-size: 13px; line-height: 18px; margin-top: 4px; }
 :root[data-typing-compact] .exerciseWithFeedback { gap: 12px; }
-@media (prefers-reduced-motion: reduce) { .sessionProgress span, .choiceButton, .speechButton { transition: none; } }
+@keyframes feedbackSuccessIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@keyframes feedbackMismatchIn { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .sessionProgress span, .choiceButton, .speechButton, .feedbackDock { transition: none; animation: none; } }
 @media (forced-colors: active) {
   .sessionProgress span { background: Highlight; }
   .choiceButton, .sessionInput, .feedbackDock, .sessionFeedback, .summaryIcon { color: CanvasText; background: Canvas; border: 1px solid ButtonText; }

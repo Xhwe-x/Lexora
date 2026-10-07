@@ -7,6 +7,9 @@ import { TypingExercise } from '../components/exercise/TypingExercise'
 import { ContextChoiceExercise } from '../components/exercise/ContextChoiceExercise'
 import { ClozeExercise } from '../components/exercise/ClozeExercise'
 import { ExerciseFeedback } from '../components/feedback/ExerciseFeedback'
+import { PracticeControls } from '../components/typing/PracticeControls'
+import { usePracticePreferences } from '../components/typing/usePracticePreferences'
+import { playTypingSound, prepareTypingSounds } from '../components/typing/typingSounds'
 import { useTypingViewport } from '../components/typing/useTypingViewport'
 import { Button } from '../components/ui/button'
 import { Modal } from '../components/common/Modal'
@@ -44,6 +47,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   reviewContextByWordId?: ReviewContextByWordId
 }) {
   useTypingViewport()
+  const preferences = usePracticePreferences()
   const completionHandler = onSessionComplete ?? onComplete
   const initial = useMemo(() => initialSnapshot?.queue ?? buildInitialQueue(mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId), [initialSnapshot, mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId])
   const sessionIdRef = useRef(initialSnapshot?.id ?? globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`)
@@ -52,6 +56,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const waitingButtonRef = useRef<HTMLButtonElement>(null)
   const exitButtonRef = useRef<HTMLButtonElement>(null)
   const exitCancelButtonRef = useRef<HTMLButtonElement>(null)
+  const restoredFeedbackIdRef = useRef(initialSnapshot?.pendingFeedback?.itemId)
   const [queue, setQueue] = useState<SessionItem[]>(initial)
   const [coreTotal, setCoreTotal] = useState(() => initialSnapshot?.coreTotal ?? initial.filter(item => item.core).length)
   const [completedCore, setCompletedCore] = useState(() => initialSnapshot?.completedCore ?? 0)
@@ -206,15 +211,17 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
 
   const feedback = pendingFeedback?.itemId === current.id ? pendingFeedback.result : undefined
   const submittedAnswer = feedback ? pendingFeedback?.submittedAnswer : current.exerciseType === 'choice' || current.exerciseType === 'context-choice' ? selected : current.exerciseType === 'typing' || current.exerciseType === 'cloze' ? answer : undefined
+  const playInputSound = (sound: 'key' | 'backspace') => { if (preferences.soundEnabled && preferences.soundVolume > 0) playTypingSound(sound, preferences.soundVolume) }
 
   return <><ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} exitButtonRef={exitButtonRef} progressLabel={progressLabel} progressTitle={progressLabel}>
-    <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}`}>
+    <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}`} onPointerDownCapture={() => { if (preferences.soundEnabled) prepareTypingSounds() }}>
+      <div className="sessionPracticeControls"><PracticeControls soundEnabled={preferences.soundEnabled} soundVolume={preferences.soundVolume} onSoundEnabledChange={preferences.setSoundEnabled} onSoundVolumeChange={preferences.setSoundVolume} showInputMode={false}/></div>
       {current.exerciseType === 'intro' && <IntroExercise word={word} onContinue={() => advance()}/>}
       {current.exerciseType === 'choice' && <ChoiceExercise word={word} options={options} selected={selected} disabled={Boolean(feedback)} onSelect={choose} onSubmit={submitChoice}/>}
-      {current.exerciseType === 'typing' && <TypingExercise word={word} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping}/>}
+      {current.exerciseType === 'typing' && <TypingExercise word={word} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping} onSound={playInputSound}/>}
       {current.exerciseType === 'context-choice' && current.context && <ContextChoiceExercise word={word} context={current.context} options={options} selected={selected} disabled={Boolean(feedback)} onSelect={choose} onSubmit={submitChoice}/>}
-      {current.exerciseType === 'cloze' && current.context && <ClozeExercise word={word} context={current.context} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping}/>}
-      {feedback && <ExerciseFeedback result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} onContinue={() => advance(feedback === 'right')}/>}
+      {current.exerciseType === 'cloze' && current.context && <ClozeExercise word={word} context={current.context} value={answer} disabled={Boolean(feedback)} onChange={setAnswer} onSubmit={submitTyping} onSound={playInputSound}/>}
+      {feedback && <ExerciseFeedback result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} onContinue={() => advance(feedback === 'right')} soundEnabled={preferences.soundEnabled} soundVolume={preferences.soundVolume} suppressSound={restoredFeedbackIdRef.current === current.id}/>}
     </div>
   </ExerciseShell>
   <Modal open={exitConfirmOpen} onClose={() => setExitConfirmOpen(false)} triggerRef={exitButtonRef} initialFocusRef={exitCancelButtonRef} ariaLabel="确认退出学习" className="sessionExitDialog">

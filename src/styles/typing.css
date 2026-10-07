@@ -6,8 +6,9 @@
   background: var(--page);
 }
 .typingSentences header, .typingSentenceProgress { width: min(100%, 920px); margin-inline: auto; }
-.typingSentences header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.typingSentences header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 16px; }
 .typingSentences header > div { display: flex; flex-wrap: wrap; gap: 12px; color: var(--ink-muted); font-size: 15px; }
+.typingSentences header > div:not(.practiceControls) { justify-self: center; }
 .typingSentences header b { color: var(--ink); }
 .typingSentenceProgress { height: 4px; overflow: hidden; border-radius: var(--radius-pill); background: var(--surface-strong); margin-top: 16px; }
 .typingSentenceProgress i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--primary); transform-origin: left center; transition: transform 200ms var(--ease-standard); }
@@ -22,6 +23,20 @@
 .typingHint { margin: 6px auto 0; }
 /* Material and accessibility fallbacks come from the canonical .glass class. */
 .typingSurface { width: min(100%, 640px); margin: 28px auto 0; padding: 20px; border-radius: 26px; }
+.practiceControls { display: flex; align-items: center; gap: 8px; justify-self: end; }
+.practiceControls [data-slot='button'] { width: 44px; min-width: 44px; height: 44px; }
+.practicePreferencesDialog { width: min(100% - 32px, 420px); }
+.practicePreferencesDialog h2 { margin: 0; color: var(--ink); font-size: 22px; }
+.practicePreferencesDialog > p { margin: 8px 0 20px; color: var(--ink-muted); font-size: 15px; line-height: 22px; }
+.practiceVolume, .practiceInputMode { display: grid; gap: 10px; color: var(--ink); font-size: 15px; font-weight: 600; }
+.practiceVolume input { width: 100%; accent-color: var(--primary); }
+.practiceInputMode { margin-top: 20px; }
+.guidedSentenceInput { min-width: 0; }
+.guidedSentenceAssist { margin: 0 0 10px; color: var(--ink-muted); font-size: 13px; line-height: 18px; text-align: left; }
+.guidedSentenceFields { display: flex; flex-wrap: wrap; gap: 10px; }
+.guidedSentenceField { box-sizing: border-box; min-width: min(100%, 122px); flex: 1 1 122px; height: 52px; border: 0; border-bottom: 2px solid var(--line-strong); border-radius: 0; background: var(--surface-muted); color: var(--ink); padding: 10px 12px; font: inherit; text-align: center; }
+.guidedSentenceField:focus { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring); animation: typingSlotPulse 150ms var(--ease-standard); }
+.guidedSentenceField::placeholder { color: var(--ink-muted); }
 .typingSlots { display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; gap: 8px 12px; min-height: 64px; margin-bottom: 16px; }
 .typingSlotWord { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
 .typingSlot { display: grid; width: 28px; height: 42px; place-items: center; border-bottom: 2px solid var(--line-strong); color: var(--ink); font-size: 22px; font-weight: 650; }
@@ -35,9 +50,16 @@
 .typingKeyboardHelp { margin: 9px 0 0; color: var(--ink); font-size: 13px; line-height: 18px; }
 .typingSentenceReveal { box-sizing: border-box; width: min(100%, 640px); margin: 28px auto 0; padding: 20px; border-radius: 26px; background: color-mix(in srgb, var(--amber) 14%, var(--surface)); text-align: left; animation: typingFeedbackIn 200ms var(--ease-standard) both; }
 .typingSentenceReveal.right { background: color-mix(in srgb, var(--success) 14%, var(--surface)); }
+.typingSentenceReveal.wrong { animation-name: typingMismatchIn; }
 .typingSentenceResult { display: flex; align-items: center; gap: 8px; color: var(--ink); }
 .typingSentenceResultIcon { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; color: var(--ink); }
 .typingSentenceComparison { display: grid; gap: 12px; margin-block: 16px; }
+.typingRevealTabs { margin-top: 16px; }
+.sentenceAnalysis { display: grid; gap: 8px; padding: 0; margin: 16px 0; list-style: none; }
+.sentenceAnalysis li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.sentenceAnalysis b { overflow-wrap: anywhere; }
+.sentenceAnalysis span, .sentenceAnalysis em { color: var(--ink-muted); font-size: 13px; font-style: normal; line-height: 18px; }
+.sentenceAnalysis em { grid-column: 1 / -1; }
 .typingSentenceComparison > div { padding: 0; }
 .typingSentenceComparison > div > span { color: var(--ink-muted); font-size: 13px; line-height: 18px; }
 .typingSentenceReveal p { margin: 6px 0 0; color: var(--ink); font-size: clamp(18px, 2.5vw, 23px); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
@@ -49,8 +71,13 @@
 .typingSentenceSummary p { color: var(--ink-muted); line-height: 26px; }
 .typingSentenceSummary [data-slot='button'] { margin: 4px; }
 @keyframes typingFeedbackIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@keyframes typingMismatchIn { from { opacity: 0; transform: translateX(-3px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes typingSlotPulse { from { transform: scale(.98); opacity: .8; } to { transform: scale(1); opacity: 1; } }
 @media (max-width: 620px) {
   .typingSentences { padding-top: 14px; }
+  .typingSentences header { grid-template-columns: auto 1fr auto; gap: 8px; }
+  .typingSentences header > div:not(.practiceControls) { justify-self: end; }
+  .typingSentences header > div:not(.practiceControls) span { display: none; }
   .typingSentenceStage, .typingSentenceSummary { margin-top: clamp(22px, 6vh, 48px); }
   .typingSurface { padding: 16px; border-radius: 24px; }
   .typingSentenceRevealActions { align-items: stretch; flex-wrap: wrap; }
@@ -67,7 +94,7 @@
 :root[data-typing-compact] .typingSentenceReveal { margin-top: 12px; padding: 16px; }
 :root[data-typing-compact] .typingSentenceComparison { margin-block: 12px; }
 @media (max-width: 320px) { .typingSurface { padding: 14px; } .typingSlot { width: 22px; } }
-@media (prefers-reduced-motion: reduce) { .typingSentenceProgress i, .typingSentenceReveal { transition: none; animation: none; } }
+@media (prefers-reduced-motion: reduce) { .typingSentenceProgress i, .typingSentenceReveal, .guidedSentenceField { transition: none; animation: none; } }
 @media (forced-colors: active) {
   .typingSurfaceInput, .typingSentenceReveal, .typingSentenceComparison > div { color: CanvasText; background: Canvas; border: 1px solid ButtonText; }
   .typingSurfaceInput:focus { outline-color: Highlight; }
