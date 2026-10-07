@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { GlassSelect } from './GlassSelect'
 
 function Harness() {
@@ -16,6 +16,12 @@ function Harness() {
     />
     <output aria-label="当前状态">{value}</output>
   </>
+}
+
+function ManyOptionHarness() {
+  const [value, setValue] = useState('option-0')
+  const options = Array.from({ length: 8 }, (_, index) => ({ value: `option-${index}`, label: `选项 ${index + 1}` }))
+  return <GlassSelect id="geometry-select" label="几何状态" value={value} onChange={setValue} options={options}/>
 }
 
 test('opens a themed listbox with a selected option and supports keyboard selection', async () => {
@@ -127,4 +133,36 @@ test('uses the custom listbox only and does not render native select options', a
   expect(container.querySelector('select')).toBeNull()
   expect(document.body.querySelectorAll('select')).toHaveLength(0)
   expect(screen.getAllByRole('option')).toHaveLength(3)
+})
+
+test('keeps a narrow viewport menu inside the document client width', () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 320 })
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 320 })
+  render(<Harness />)
+  const trigger = screen.getByRole('button', { name: '状态' })
+  vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ left: 280, top: 24, right: 320, bottom: 68, width: 40, height: 44, x: 280, y: 24, toJSON: () => ({}) } as DOMRect)
+
+  fireEvent.click(trigger)
+  const listbox = screen.getByRole('listbox', { name: '状态' })
+  const right = Number.parseFloat(listbox.style.left) + Number.parseFloat(listbox.style.width)
+  expect(right).toBeLessThanOrEqual(document.documentElement.clientWidth - 8)
+})
+
+test('short viewport limits menu height while retaining every option and closes cleanly after resize', () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 640 })
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: 260 })
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 640 })
+  render(<ManyOptionHarness />)
+  const trigger = screen.getByRole('button', { name: '几何状态' })
+  vi.spyOn(trigger, 'getBoundingClientRect').mockReturnValue({ left: 80, top: 200, right: 240, bottom: 244, width: 160, height: 44, x: 80, y: 200, toJSON: () => ({}) } as DOMRect)
+
+  fireEvent.click(trigger)
+  const listbox = screen.getByRole('listbox', { name: '几何状态' })
+  expect(Number.parseFloat(listbox.style.maxHeight)).toBeLessThanOrEqual(185)
+  expect(within(listbox).getAllByRole('option')).toHaveLength(8)
+
+  fireEvent(window, new Event('resize'))
+  fireEvent.keyDown(listbox, { key: 'Escape' })
+  expect(screen.queryByRole('listbox', { name: '几何状态' })).toBeNull()
+  expect(document.activeElement).toBe(trigger)
 })

@@ -15,7 +15,7 @@ type GlassSelectProps = {
   disabled?: boolean
 }
 
-type PopoverPosition = { left: number; top: number; width: number; placement: 'top' | 'bottom' }
+type PopoverPosition = { left: number; top: number; width: number; maxHeight: number; placement: 'top' | 'bottom' }
 
 const PANEL_GAP = 7
 
@@ -40,11 +40,14 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     const estimatedHeight = Math.min(300, options.length * 44 + Math.max(0, options.length - 1) * 2 + 14)
     const availableBelow = window.innerHeight - rect.bottom
     const placement = availableBelow < estimatedHeight + PANEL_GAP && rect.top > availableBelow ? 'top' : 'bottom'
-    const width = Math.max(rect.width, 176)
+    const viewportWidth = document.documentElement.clientWidth || window.innerWidth
+    const width = Math.min(Math.max(rect.width, 176), viewportWidth - 16)
+    const availableHeight = (placement === 'bottom' ? availableBelow : rect.top) - PANEL_GAP - 8
     setPosition({
-      left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      left: Math.max(8, Math.min(rect.left, viewportWidth - width - 8)),
       top: placement === 'bottom' ? rect.bottom + PANEL_GAP : Math.max(8, rect.top - PANEL_GAP),
       width,
+      maxHeight: Math.max(44, Math.min(300, availableHeight)),
       placement
     })
     const styles = getComputedStyle(trigger)
@@ -185,7 +188,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
       aria-label={label}
       aria-activedescendant={`${listboxId}-option-${activeIndex}`}
       onKeyDown={onListKeyDown}
-      style={{ ...portalTheme, left: position.left, top: position.top, width: position.width }}
+      style={{ ...portalTheme, left: position.left, top: position.top, width: position.width, maxHeight: position.maxHeight }}
     >
       {options.map((option, index) => {
         const selected = option.value === value
