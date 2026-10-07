@@ -5,6 +5,7 @@ import type { ReaderCue } from '../../features/reader/state'
 import { getActiveCue, getAudioProgress } from '../../features/reader/audioSync'
 import { shouldPersistAudio } from '../../features/reader/audioPersistence'
 import { SpeechButton } from '../audio/SpeechButton'
+import { Button } from '../ui/button'
 
 export function ReaderAudioControls({ audioUrl, cues = [], fallbackText, initialTimeMs = 0, onCueChange, onProgress, onPersist }: {
   audioUrl?: string
@@ -85,5 +86,5 @@ export function ReaderAudioControls({ audioUrl, cues = [], fallbackText, initial
     reportProgress()
   }
 
-  return <div className="readerAudioControls"><audio ref={audioRef} src={audioUrl} preload="metadata" onTimeUpdate={updateTime} onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); updateTime(); reportProgress(true) }} onEnded={() => { const currentTimeMs = Math.round((audioRef.current?.duration ?? 0) * 1000); latestProgressRef.current = { progress: 100, currentTimeMs }; setPlaying(false); onCueChange(undefined); onProgress(100, currentTimeMs); reportProgress(true) }} onError={() => { setError(true); setPlaying(false) }} aria-label="文章音频"/><button className="readerAudioPlay" type="button" onClick={togglePlayback} aria-label={playing ? '暂停文章音频' : '播放文章音频'}>{playing ? <Pause size={15}/> : <Play size={15}/>}<span>{playing ? '暂停' : '播放'}</span></button><div className="readerAudioRate"><span>速度</span><GlassSelect label="播放速度" value={String(rate)} onChange={value => setRate(Number(value))} options={[{ value: '0.8', label: '0.8×' }, { value: '1', label: '1.0×' }, { value: '1.2', label: '1.2×' }]}/></div>{error && <span className="readerAudioError" role="alert">音频无法加载或播放，请检查音频地址后重试。</span>}<Volume2 size={15} aria-hidden="true"/></div>
+  return <div className="readerAudioControls"><audio ref={audioRef} src={audioUrl} preload="metadata" onTimeUpdate={updateTime} onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); updateTime(); reportProgress(true) }} onEnded={() => { const currentTimeMs = Math.round((audioRef.current?.duration ?? 0) * 1000); latestProgressRef.current = { progress: 100, currentTimeMs }; setPlaying(false); onCueChange(undefined); onProgress(100, currentTimeMs); reportProgress(true) }} onError={() => { setError(true); setPlaying(false) }} aria-label="文章音频"/><Button className="readerAudioPlay" variant="secondary" type="button" onClick={togglePlayback} aria-label={playing ? '暂停文章音频' : '播放文章音频'}>{playing ? <Pause size={15}/> : <Play size={15}/>}<span>{playing ? '暂停' : '播放'}</span></Button><div className="readerAudioRate"><span>速度</span><GlassSelect label="播放速度" value={String(rate)} onChange={value => setRate(Number(value))} options={[{ value: '0.8', label: '0.8×' }, { value: '1', label: '1.0×' }, { value: '1.2', label: '1.2×' }]}/></div>{error && <span className="readerAudioError" role="alert">音频无法加载或播放，请检查音频地址后重试。</span>}<Volume2 size={15} aria-hidden="true"/></div>
 }

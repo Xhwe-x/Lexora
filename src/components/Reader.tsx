@@ -19,6 +19,7 @@ import { ReaderLibrary } from './reader/ReaderLibrary'
 import { ReaderToolbar } from './reader/ReaderToolbar'
 import { Modal } from './common/Modal'
 import { GlassSelect } from './common/GlassSelect'
+import { Button } from './ui/button'
 import type { ReviewContextByWordId } from '../learning/sessionQueue'
 
 const READER_DOCUMENT_KEY = STORAGE_KEYS.readerDocument
@@ -40,6 +41,7 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
   const [document, setDocument] = useState<ReaderDocument>(() => loadJson(READER_DOCUMENT_KEY, makeReaderDocument(defaultReaderContent.text, defaultReaderContent.title)))
   const documentRef = useRef(document)
   const [view, setView] = useState<'library' | 'reading'>('library')
+  const [isCompactReader, setIsCompactReader] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 1100px)').matches)
   const [importOpen, setImportOpen] = useState(false)
   const [reviewPack, setReviewPack] = useState<ArticleReviewPack | null>(() => {
     const stored = loadJson<unknown>(READER_REVIEW_PACK_KEY, null)
@@ -71,6 +73,15 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
   const [audioTimeMs, setAudioTimeMs] = useState<number>(() => document.audioTimeMs ?? 0)
 
   useEffect(() => { documentRef.current = document }, [document])
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(max-width: 1100px)')
+    if (!media) return
+    const update = () => setIsCompactReader(media.matches)
+    update()
+    media.addEventListener?.('change', update)
+    return () => media.removeEventListener?.('change', update)
+  }, [])
 
   const normalizedSelected = normalizeReaderToken(selectedToken)
   const selectedWord = useMemo(() => allWords.find(word => word.en.toLowerCase() === normalizedSelected), [allWords, normalizedSelected])
@@ -369,24 +380,24 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
 
   const readingView = <>
     <ReaderToolbar content={currentContent} progress={readerProgress} audioProgress={audioEnabled ? audioProgress : undefined} currentSentence={currentSentence} audioControls={audioControls} examRouteLabel={currentContent.examId ? getExamRouteLabel(currentContent.examId) : undefined} settingsOpen={settingsOpen} onToggleSettings={() => setSettingsOpen(value => !value)} onEdit={openEditor} onLibrary={() => { setSettingsOpen(false); setSelectedToken(''); setSelectedOccurrenceStart(undefined); clearReviewPack(); setView('library') }} editorTriggerRef={editorTriggerRef} settingsPanel={settingsPanel}/>
-    {!document.text.trim() ? <section className="readerEmpty"><div className="readerEmptyIcon"><BookOpen size={28}/></div><h2>开始一段英语阅读</h2><p>粘贴一篇你真正想读的英文。Lexora 会在需要时帮助处理生词，但不会打断阅读。</p><button className="primaryButton" type="button" onClick={openEditor}>粘贴 / 编辑文本</button><button className="textButton" type="button" onClick={() => openContent(defaultReaderContent)}>使用示例文章：A Small Habit</button></section> : <div className="readerWorkspace">
+    {!document.text.trim() ? <section className="readerEmpty"><div className="readerEmptyIcon"><BookOpen size={28}/></div><h2>开始一段英语阅读</h2><p>粘贴一篇你真正想读的英文。Lexora 会在需要时帮助处理生词，但不会打断阅读。</p><Button type="button" onClick={openEditor}>粘贴 / 编辑文本</Button><Button variant="ghost" type="button" onClick={() => openContent(defaultReaderContent)}>使用示例文章：A Small Habit</Button></section> : <div className="readerWorkspace">
       <section className="readerCanvasPanel">
         <div ref={canvasRef} className={`readingCanvas ${document.settings.font}`} style={readingStyle} onScroll={onScroll}>
-          <div className="readingText">{renderedReaderText}</div>
+          <div className="readingText" lang="en">{renderedReaderText}</div>
         </div>
         <div className="readerProgressBar" aria-label={`阅读进度 ${readerProgress}%`}><span style={{ width: `${readerProgress}%` }}/></div>
         <div className="readerProgressMeta"><span>开头</span><strong>{readerProgress}%</strong><span>结尾</span></div>
       </section>
       <aside className={`readerInspector desktopInspector ${selectedToken ? 'visible' : ''}`} aria-live="polite">{selectedToken ? <WordInspector word={selectedWord} token={normalizedSelected} context={selectedContext} saved={isSaved} progress={selectedWord ? progress[selectedWord.id] : undefined} onSave={saveSelectedWord} onClose={closeInspector}/> : <div className="inspectorPlaceholder"><span className="eyebrow">WORD INSPECTOR</span><h2>点一个词，继续阅读。</h2><p>查词、发音与加入学习都放在这里，不占用正文空间。</p></div>}</aside>
     </div>}
-    {document.text.trim() && completionProgress < 100 && canvasSize.scrollHeight > 0 && canvasSize.clientHeight > 0 && canvasSize.scrollHeight <= canvasSize.clientHeight && <section className="readerCompletionPrompt" aria-label="完成阅读操作"><div><span className="eyebrow">SHORT READING</span><p>这篇内容已经完整显示，可以在读完后手动标记完成。</p></div><button className="primaryButton" type="button" onClick={completeReading}>完成阅读</button></section>}
+    {document.text.trim() && completionProgress < 100 && canvasSize.scrollHeight > 0 && canvasSize.clientHeight > 0 && canvasSize.scrollHeight <= canvasSize.clientHeight && <section className="readerCompletionPrompt" aria-label="完成阅读操作"><div><p>这篇内容已经完整显示，可以在读完后手动标记完成。</p></div><Button type="button" onClick={completeReading}>完成阅读</Button></section>}
     {document.text.trim() && completionProgress >= 100 && <ReaderCompletion content={currentContent} progress={completionProgress} elapsedSeconds={elapsedSeconds} encounteredCount={readerStats.encounteredCount} savedCount={readerStats.savedCount} reviewWordCount={currentSavedWordIds.length} onReview={onGoReview ? openArticleReview : undefined} onContinue={openNextContent} hasNext={hasNextContent}/>}
   </>
 
   return <div className="readerPage pageEnter">
     {reviewPack ? <ArticleReviewPackView pack={reviewPack} savedWords={allWords.filter(word => reviewPack.savedWordIds.includes(word.id))} onBack={() => setReviewPack(null)} onOpenReview={handoffArticleReview}/> : view === 'library' ? <ReaderLibrary contents={readerContents} currentContent={currentContent} document={document} onContinue={() => setView('reading')} onSelectContent={openContent} onOpenEditor={openEditor} onOpenImport={() => setImportOpen(true)} importTriggerRef={importTriggerRef} onUseExample={() => openContent(defaultReaderContent)}/> : readingView}
-    {selectedToken && view === 'reading' && <Modal open onClose={closeInspector} dialogRef={sheetRef} style={{ transform: `translateY(${sheetDrag}px)` }} className="readerSheet" backdropClassName="readerSheetBackdrop" ariaLabel={`${normalizedSelected} 词汇信息`}><div className="sheetHandle" onPointerDown={beginSheetDrag} onPointerMove={moveSheetDrag} onPointerUp={endSheetDrag} onPointerCancel={() => { sheetDragStart.current = null; setSheetDrag(0) }}/><WordInspector word={selectedWord} token={normalizedSelected} context={selectedContext} saved={isSaved} progress={selectedWord ? progress[selectedWord.id] : undefined} onSave={saveSelectedWord} onClose={closeInspector}/></Modal>}
-    {editorOpen && <Modal open onClose={closeEditor} triggerRef={editorTriggerRef} initialFocusRef={editorInputRef} className="readerEditor" backdropClassName="editorBackdrop" ariaLabel="编辑阅读文本"><header><div><span className="eyebrow">EDIT TEXT</span><h2>编辑阅读文本</h2></div><button className="iconOnly" type="button" onClick={closeEditor} aria-label="关闭编辑器"><X size={20}/></button></header><label className="readerEditorTitle">标题<input value={editorTitle} onChange={event => setEditorTitle(event.target.value)} placeholder="我的阅读" /></label><textarea ref={editorInputRef} value={draft} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setDraft(event.target.value)} placeholder="粘贴你想阅读的英文文本…"/><footer><span>{draft.trim().split(/\s+/).filter(Boolean).length} words</span><button className="primaryButton" type="button" onClick={saveEditor}>保存并阅读</button></footer></Modal>}
+    {selectedToken && view === 'reading' && isCompactReader && <Modal open onClose={closeInspector} dialogRef={sheetRef} style={{ transform: `translateY(${sheetDrag}px)` }} className="readerSheet" backdropClassName="readerSheetBackdrop" ariaLabel={`${normalizedSelected} 词汇信息`}><div className="sheetHandle" onPointerDown={beginSheetDrag} onPointerMove={moveSheetDrag} onPointerUp={endSheetDrag} onPointerCancel={() => { sheetDragStart.current = null; setSheetDrag(0) }}/><WordInspector word={selectedWord} token={normalizedSelected} context={selectedContext} saved={isSaved} progress={selectedWord ? progress[selectedWord.id] : undefined} onSave={saveSelectedWord} onClose={closeInspector}/></Modal>}
+    {editorOpen && <Modal open onClose={closeEditor} triggerRef={editorTriggerRef} initialFocusRef={editorInputRef} className="readerEditor" backdropClassName="editorBackdrop" ariaLabel="编辑阅读文本"><header><div><h2>编辑阅读文本</h2></div><button className="iconOnly" type="button" onClick={closeEditor} aria-label="关闭编辑器"><X size={20}/></button></header><label className="readerEditorTitle">标题<input value={editorTitle} onChange={event => setEditorTitle(event.target.value)} placeholder="我的阅读" /></label><textarea ref={editorInputRef} value={draft} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setDraft(event.target.value)} placeholder="粘贴你想阅读的英文文本…"/><footer><span>{draft.trim().split(/\s+/).filter(Boolean).length} words</span><Button type="button" onClick={saveEditor}>保存并阅读</Button></footer></Modal>}
     <ReaderImportDialog open={importOpen} serviceUrl={readerServiceUrl} onClose={() => { setImportOpen(false); window.setTimeout(() => importTriggerRef.current?.focus(), 0) }} onImported={openImportedContent}/>
   </div>
 }
@@ -394,8 +405,8 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
 function WordInspector({ word, token, context, saved, progress, onSave, onClose }: { word?: Word; token: string; context: string; saved: boolean; progress?: WordProgress; onSave: () => void; onClose: () => void }) {
   const state = progress?.status === 'known' ? '较稳定' : progress?.status === 'learning' || saved ? '学习中' : '未加入'
   return <div className="wordInspectorContent">
-    <div className="inspectorTop"><span className="eyebrow">WORD</span><button className="iconOnly inspectorClose" onClick={onClose} aria-label="关闭词卡"><X size={18}/></button></div>
-    <div className="inspectorWordRow"><div><h2>{token}</h2>{word && <span>{word.level} · {word.category}{word.meanings?.[0]?.partOfSpeech ? ` · ${word.meanings[0].partOfSpeech}` : ''}</span>}</div><SpeechButton text={token}/></div>
-    {word ? <><div className="inspectorMeaningBlock"><p className="inspectorMeaning">{word.zh}</p>{word.meanings?.[0]?.usageNote && <span>{word.meanings[0].usageNote}</span>}</div>{word.meanings && word.meanings.length > 1 && <details className="inspectorMoreMeanings"><summary>更多释义</summary><ol>{word.meanings.slice(1).map(meaning => <li key={meaning.text}><strong>{meaning.text}</strong>{meaning.partOfSpeech && <span>{meaning.partOfSpeech}</span>}{meaning.usageNote && <small>{meaning.usageNote}</small>}</li>)}</ol></details>}{word.collocations?.length ? <p className="inspectorCollocations"><span>常见搭配</span>{word.collocations.slice(0, 2).join(' · ')}</p> : null}<div className="contextBlock"><span>当前语境</span><p>{context || word.example}</p>{word.exampleZh && <small>{word.exampleZh}</small>}</div>{word.examExample && <details className="inspectorMoreContext"><summary>更多考试语境</summary><p>{word.examExample}</p><small>{word.examExampleZh}</small></details>}{!saved && (!progress || progress.status === 'new') ? <button className="primaryButton inspectorSave" onClick={onSave}><Plus size={17}/> 加入学习</button> : <div className="savedLearningState"><Check size={17}/><span>{state}</span></div>}<div className="inspectorStatus"><span>学习状态</span><strong>{state}</strong></div></> : <div className="dictionaryUnavailable"><p>当前本地词库尚未收录这个词。</p><span>Lexora 不会假装已经有完整词典能力；你仍然可以继续阅读和播放发音。</span></div>}
+    <div className="inspectorTop"><span>词汇</span><button className="iconOnly inspectorClose" onClick={onClose} aria-label="关闭词卡"><X size={18}/></button></div>
+    <div className="inspectorWordRow"><div><h2 lang="en">{token}</h2>{word && <span>{word.level} · {word.category}{word.meanings?.[0]?.partOfSpeech ? ` · ${word.meanings[0].partOfSpeech}` : ''}</span>}</div><SpeechButton text={token}/></div>
+    {word ? <><div className="inspectorMeaningBlock"><p className="inspectorMeaning">{word.zh}</p>{word.meanings?.[0]?.usageNote && <span>{word.meanings[0].usageNote}</span>}</div>{word.meanings && word.meanings.length > 1 && <details className="inspectorMoreMeanings"><summary>更多释义</summary><ol>{word.meanings.slice(1).map(meaning => <li key={meaning.text}><strong>{meaning.text}</strong>{meaning.partOfSpeech && <span>{meaning.partOfSpeech}</span>}{meaning.usageNote && <small>{meaning.usageNote}</small>}</li>)}</ol></details>}{word.collocations?.length ? <p className="inspectorCollocations"><span>常见搭配</span>{word.collocations.slice(0, 2).join(' · ')}</p> : null}<div className="contextBlock"><span>当前语境</span><p lang="en">{context || word.example}</p>{word.exampleZh && <small>{word.exampleZh}</small>}</div>{word.examExample && <details className="inspectorMoreContext"><summary>更多考试语境</summary><p lang="en">{word.examExample}</p><small>{word.examExampleZh}</small></details>}{!saved && (!progress || progress.status === 'new') ? <Button className="inspectorSave" onClick={onSave}><Plus size={17}/> 加入学习</Button> : <div className="savedLearningState"><Check size={17}/><span>{state}</span></div>}<div className="inspectorStatus"><span>学习状态</span><strong>{state}</strong></div></> : <div className="dictionaryUnavailable"><p>当前本地词库尚未收录这个词。</p><span>当前本地词库尚未收录完整释义；你仍然可以继续阅读和播放发音。</span></div>}
   </div>
 }

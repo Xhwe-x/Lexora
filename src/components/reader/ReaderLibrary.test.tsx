@@ -56,6 +56,8 @@ test('desktop reader filters use the custom listbox and preserve the selected va
   const kind = screen.getByRole('button', { name: '类型' })
   await user.click(kind)
   expect(screen.getByRole('listbox', { name: '类型' })).not.toBeNull()
+  expect(document.querySelector('select')).toBeNull()
+  expect(document.querySelector('option')).toBeNull()
   await user.click(screen.getByRole('option', { name: '故事' }))
 
   expect(kind.textContent).toContain('故事')
