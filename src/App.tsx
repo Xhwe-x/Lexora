@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Sidebar, type Page } from './components/Sidebar'
 import { Vocabulary } from './pages/Vocabulary'
 import { Review } from './components/Review'
@@ -24,6 +24,8 @@ import { parseSyncState } from './features/sync/schema'
 import { reconcileDailyState, type DailyCompletion, type DailyPlan } from './learning/dailyState'
 import { clearActiveSession, restoreActiveSession, saveActiveSession, type ActiveSessionSnapshot } from './learning/activeSession'
 import { getTypingPool, type TypingLevel } from './features/typing/pool'
+import { Modal } from './components/common/Modal'
+import { Button } from './components/ui/button'
 
 const LEGACY_PROGRESS_KEY = 'english-garden:word-progress'
 const LEGACY_SETTINGS_KEY = 'english-garden:settings'
@@ -37,6 +39,9 @@ const KNOWN_WORD_IDS = new Set(words.map(word => word.id))
 export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [session, setSession] = useState<SessionState>(null)
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const resetTriggerRef = useRef<HTMLButtonElement>(null)
+  const resetCancelRef = useRef<HTMLButtonElement>(null)
   const [clockNow, setClockNow] = useState(() => new Date())
   const [placementProfile, setPlacementProfile] = useState<PlacementProfile | null>(() => {
     const stored = loadJson<unknown>(STORAGE_KEYS.placementProfile, null)
@@ -322,9 +327,13 @@ export default function App() {
   }
 
   const resetAll = () => {
-    if (!confirm('确定清除所有本地学习记录吗？')) return
     ;[...Object.values(STORAGE_KEYS), LEGACY_PROGRESS_KEY, LEGACY_SETTINGS_KEY, LEGACY_DAILY_PLAN_KEY].forEach(key => localStorage.removeItem(key))
     location.reload()
+  }
+
+  const requestReset = (trigger: HTMLButtonElement) => {
+    resetTriggerRef.current = trigger
+    setResetConfirmOpen(true)
   }
 
   if (session?.mode === 'placement') return <PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => setSession(null)}/>
@@ -347,11 +356,11 @@ export default function App() {
     reviewContextByWordId={session.reviewContextByWordId}
   />
 
-  return <div className={`appShell${page === 'home' ? ' appShell--home' : ''}`} data-page-theme={page}><Sidebar page={page} onChange={setPage} placementProfile={placementProfile}/><main className="mainArea">
+  return <><div className={`appShell${page === 'home' ? ' appShell--home' : ''}`} data-page-theme={page}><Sidebar page={page} onChange={setPage} placementProfile={placementProfile}/><main className="mainArea">
     {page === 'home' && <Home now={clockNow} dueCount={dueWords.length} newWords={dailyWords} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} completedToday={completedToday} placementProfile={placementProfile} activeSession={activeSession} onResume={() => resumeActiveSession()} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id), 'scheduled') : setPage('review')} onSettings={() => setPage('my')} onGoWords={() => setPage('words')} onGoReader={() => setPage('reader')} onGoReview={() => setPage('review')} onGoMy={() => setPage('my')} onStartTyping={startTyping} allWords={words}/>}
     {page === 'words' && <Vocabulary allWords={words} progress={progress} history={reviewHistory}/>}
     {page === 'review' && <Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} activeSession={activeSession} onResume={() => resumeActiveSession()} onGoReader={() => setPage('reader')} onGoWords={() => setPage('words')}/>}
     {page === 'reader' && <Reader allWords={words} progress={progress} interactions={readerInteractions} onInteraction={saveReaderInteraction} onSaveWord={saveReaderWord} onGoReview={openReaderReview}/>}
-    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={resetAll} onStartToday={startDaily} onGoReader={() => setPage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState}/>}
-  </main></div>
+    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={requestReset} onStartToday={startDaily} onGoReader={() => setPage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState}/>}
+  </main></div><Modal open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} triggerRef={resetTriggerRef} initialFocusRef={resetCancelRef} labelledBy="reset-learning-title" className="confirmationDialog"><h2 id="reset-learning-title">重置学习记录？</h2><p>这会清除 Lexora 与旧版本 English Garden 保存在此浏览器中的学习记录和设置。此操作无法撤销。</p><div className="confirmationActions"><Button ref={resetCancelRef} variant="secondary" type="button" onClick={() => setResetConfirmOpen(false)}>取消</Button><Button variant="destructive" type="button" onClick={resetAll}>重置学习记录</Button></div></Modal></>
 }
