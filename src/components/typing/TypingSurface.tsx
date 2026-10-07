@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
 import { Button } from '../ui/button'
 import { GuidedSentenceInput } from './GuidedSentenceInput'
+import { prepareTypingSounds } from './typingSounds'
 
 type TypingSurfaceProps = { value: string; expected: string; disabled?: boolean; label: string; placeholder?: string; mode?: 'word' | 'sentence'; sentenceInputMode?: 'full' | 'guided'; onChange: (value: string) => void; onSubmit: () => void; onSound?: (sound: 'key' | 'backspace') => void }
 
@@ -13,7 +14,7 @@ export function TypingSurface({ value, expected, disabled = false, label, placeh
   let characterIndex = 0
   const words = expected.split(' ')
   const setComposition = (next: boolean) => { composingRef.current = next; setComposing(next) }
-  const submit = () => { if (!composingRef.current && value.trim() && !disabled) onSubmit() }
+  const submit = () => { if (!composingRef.current && value.trim() && !disabled) { prepareTypingSounds(); onSubmit() } }
   const playKeySound = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing || composing || event.key === 'Process' || event.ctrlKey || event.metaKey || event.altKey) return
     const sound = event.key === 'Backspace' ? 'backspace' : event.key.length === 1 ? 'key' : undefined
@@ -31,11 +32,11 @@ export function TypingSurface({ value, expected, disabled = false, label, placeh
         characterIndex += word.length + 1
         return <span className="typingSlotWord" key={`${word}-${wordIndex}`}>{word.split('').map((letter, index) => {
           const typed = value[start + index] ?? ''
-          return <span className="typingSlot" key={index}>{typed}</span>
+          return <span className={`typingSlot${typed ? ' isFilled' : ''}`} key={`${index}-${typed}`}>{typed}</span>
         })}</span>
       })}
     </div>}
-    <label className="srOnly" htmlFor="typing-surface-input">{label}</label>
+    {!(mode === 'sentence' && sentenceInputMode === 'guided') && <label className="srOnly" htmlFor="typing-surface-input">{label}</label>}
     {mode === 'sentence'
       ? sentenceInputMode === 'guided'
         ? <GuidedSentenceInput value={value} expected={expected} disabled={disabled} label={label} onChange={onChange} onSubmit={submit} onComposingChange={setComposition} onSound={onSound}/>

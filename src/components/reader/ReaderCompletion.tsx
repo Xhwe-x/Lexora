@@ -23,7 +23,7 @@ export function ReaderCompletion({ content, progress, elapsedSeconds, encountere
 }) {
   return <section className="readerCompletion" aria-labelledby="reader-completion-title">
     <div className="readerCompletionIcon"><BookOpenCheck size={23}/></div>
-    <div className="readerCompletionCopy"><span className="eyebrow">READING COMPLETE</span><h2 id="reader-completion-title">这篇读完了</h2><p>{readerLevelLabel(content.level)} · {readerTrackLabel(content.track)} · {content.title}</p></div>
+    <div className="readerCompletionCopy"><h2 id="reader-completion-title">这篇读完了</h2><p>{readerLevelLabel(content.level)} · {readerTrackLabel(content.track)} · {content.title}</p></div>
     <div className="readerCompletionStats" aria-label="阅读完成统计"><div><strong>{progress}%</strong><span>阅读进度</span></div><div><strong>{encounteredCount}</strong><span>遇到的词</span></div><div><strong>{savedCount}</strong><span>已保存</span></div>{elapsedSeconds !== undefined && <div><strong>{formatElapsed(elapsedSeconds)}</strong><span>本次用时</span></div>}</div>
     <div className="readerCompletionActions">{onReview && <Button variant="secondary" type="button" onClick={onReview}><RotateCcw size={16}/>{reviewWordCount ? `复习本文已保存词（${reviewWordCount}）` : '打开复习中心'}</Button>}<Button type="button" onClick={onContinue}>{hasNext ? '继续下一篇' : '继续浏览'}</Button></div>
   </section>

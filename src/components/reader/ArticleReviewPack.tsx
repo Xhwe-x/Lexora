@@ -24,6 +24,7 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<'idle' | 'correct' | 'incorrect'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
+  const composingRef = useRef(false)
   const prompt = pack.prompts[index]
   const finalPrompt = index >= pack.prompts.length
   const gradedPrompt = Boolean(prompt?.answer) && (prompt?.type === 'cloze' || prompt?.type === 'recall')
@@ -47,7 +48,7 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
   }
 
   const submit = () => {
-    if (!prompt?.answer || !answer.trim()) return
+    if (composingRef.current || !prompt?.answer || !answer.trim()) return
     setResult(normalizeAnswer(answer) === normalizeAnswer(prompt.answer) ? 'correct' : 'incorrect')
   }
 
@@ -55,12 +56,12 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
     <Button className="articleReviewBack" variant="ghost" type="button" onClick={onBack}><ArrowLeft size={16}/> 返回文章</Button>
     <section className="articleReviewHero">
       <div className="readerCompletionIcon"><BookOpenCheck size={23}/></div>
-      <span className="eyebrow">ARTICLE REVIEW</span><h1 lang="en">{pack.title}</h1>
+      <h1 lang="en">{pack.title}</h1>
       <p>用几道简短练习回到文章语境；完成后，已保存的词会进入统一复习。</p>
       <div className="articleReviewMeta"><span>{Math.min(index + 1, pack.prompts.length)} / {pack.prompts.length} 提示</span>{pack.elapsedSeconds !== undefined && <span>本次用时 {pack.elapsedSeconds} 秒</span>}</div>
     </section>
     {!finalPrompt && prompt ? <section className="articleReviewSection" aria-live="polite">
-      <div className="sectionHeading"><div><span className="eyebrow">{labelFor(prompt.type)}</span><h2>{gradedPrompt ? '回到这句语境' : '先想一想文章内容'}</h2></div><span>{index + 1} / {pack.prompts.length}</span></div>
+      <div className="sectionHeading"><div><h2>{labelFor(prompt.type)}：{gradedPrompt ? '回到这句语境' : '先想一想文章内容'}</h2></div><span>{index + 1} / {pack.prompts.length}</span></div>
       {!gradedPrompt ? <>
         <p className="articleReviewPrompt">{prompt.prompt}</p>
         <p className="articleReviewUngraded">这是一条非评分回顾提示。你可以在心里回答，或直接继续。</p>
@@ -68,12 +69,12 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
       </> : <>
         <p className="articleReviewPrompt">{prompt.prompt}</p>
         <label className="articleReviewAnswer">你的答案
-          <input ref={inputRef} value={answer} onChange={event => { setAnswer(event.target.value); setResult('idle') }} onKeyDown={event => { if (event.key === 'Enter') submit() }} placeholder="输入英文答案" autoComplete="off" />
+          <input ref={inputRef} value={answer} onCompositionStart={() => { composingRef.current = true }} onCompositionEnd={() => { composingRef.current = false }} onChange={event => { setAnswer(event.target.value); setResult('idle') }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!event.nativeEvent.isComposing && !composingRef.current) submit() } }} placeholder="输入英文答案" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" />
         </label>
         {result === 'idle' ? <Button type="button" onClick={submit} disabled={!answer.trim()}>检查答案</Button> : <div className={`feedback ${result === 'correct' ? 'good' : 'bad'}`}><span>{result === 'correct' ? <CheckCircle2 size={17}/> : <XCircle size={17}/>}</span><div><strong>{result === 'correct' ? '正确。' : '再看一次原句。'}</strong>{result === 'incorrect' && prompt.answer && <p>答案：{prompt.answer}</p>}</div><Button variant="secondary" type="button" onClick={next}>继续</Button></div>}
       </>}
     </section> : <section className="articleReviewSection">
-      <div className="sectionHeading"><div><span className="eyebrow">READY FOR REVIEW</span><h2>把这些词带回复习</h2></div></div>
+      <div className="sectionHeading"><div><h2>把这些词带回复习</h2></div></div>
       <p className="articleReviewPrompt">本页不会另存一套学习进度。进入复习后，答题结果会由 Lexora 的统一复习流程记录。</p>
       {savedWords.length > 0 && <div className="articleReviewWords">{savedWords.map(word => <span key={word.id}>{word.en}</span>)}</div>}
       <Button type="button" disabled={!canOpenReview} onClick={() => onOpenReview(buildReviewContextByWordId(pack, savedWords))}><RotateCcw size={16}/>完成并进入复习</Button>

@@ -25,6 +25,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   const triggerRef = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const restoreFocusRef = useRef(false)
   const [open, setOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(() => Math.max(0, options.findIndex(option => option.value === value)))
   const [position, setPosition] = useState<PopoverPosition | null>(null)
@@ -36,7 +37,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     const trigger = triggerRef.current
     if (!trigger) return
     const rect = trigger.getBoundingClientRect()
-    const estimatedHeight = Math.min(300, options.length * 42 + 12)
+    const estimatedHeight = Math.min(300, options.length * 44 + Math.max(0, options.length - 1) * 2 + 14)
     const availableBelow = window.innerHeight - rect.bottom
     const placement = availableBelow < estimatedHeight + PANEL_GAP && rect.top > availableBelow ? 'top' : 'bottom'
     const width = Math.max(rect.width, 176)
@@ -60,8 +61,8 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   }
 
   const close = (restoreFocus = false) => {
+    restoreFocusRef.current = restoreFocus
     setOpen(false)
-    if (restoreFocus) window.setTimeout(() => triggerRef.current?.focus(), 0)
   }
 
   const openListbox = (index = selectedIndex) => {
@@ -81,6 +82,12 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   const moveActive = (nextIndex: number) => setActiveIndex(Math.max(0, Math.min(options.length - 1, nextIndex)))
 
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === 'Tab' && open) {
+      event.preventDefault()
+      event.stopPropagation()
+      close(true)
+      return
+    }
     if (event.key === 'Escape' && open) {
       event.preventDefault()
       event.stopPropagation()
@@ -125,16 +132,23 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   useLayoutEffect(() => {
     if (!open) return
     updatePosition()
-    const frame = window.requestAnimationFrame(() => listRef.current?.focus())
     const refresh = () => updatePosition()
     window.addEventListener('resize', refresh)
     window.addEventListener('scroll', refresh, true)
     return () => {
-      window.cancelAnimationFrame(frame)
       window.removeEventListener('resize', refresh)
       window.removeEventListener('scroll', refresh, true)
     }
   }, [open])
+
+  const mounted = open && position !== null
+  useLayoutEffect(() => {
+    if (mounted) listRef.current?.focus()
+    else if (restoreFocusRef.current) {
+      restoreFocusRef.current = false
+      triggerRef.current?.focus()
+    }
+  }, [mounted])
 
   useEffect(() => {
     if (!open) return

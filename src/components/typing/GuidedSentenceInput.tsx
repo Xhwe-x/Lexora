@@ -50,9 +50,9 @@ export function GuidedSentenceInput({ value, expected, disabled, label, onChange
     if (event.key.length === 1) onSound?.('key')
   }
   return <div className="guidedSentenceInput" role="group" aria-label={label}>
-    <p className="guidedSentenceAssist">逐词辅助：每个空格对应一个单词。</p>
+    <p className="guidedSentenceAssist">空格进入下一个单词，Enter 检查答案。</p>
     <div className="guidedSentenceFields">
-      {Array.from({ length: Math.max(words.length, parts.length) }, (_, index) => <input key={index} ref={element => { fields.current[index] = element }} className="guidedSentenceField" value={parts[index] ?? ''} disabled={disabled} aria-label={`第 ${index + 1} 个单词`} onChange={(event: ChangeEvent<HTMLInputElement>) => update(index, event.target.value)} onKeyDown={event => keyDown(event, index)} onCompositionStart={() => setComposition(true)} onCompositionEnd={() => setComposition(false)} onBlur={() => emit(parts)} placeholder="输入单词" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" />)}
+      {Array.from({ length: Math.max(words.length, parts.length) }, (_, index) => <input key={index} ref={element => { fields.current[index] = element }} className="guidedSentenceField" value={parts[index] ?? ''} disabled={disabled} aria-label={`第 ${index + 1} 个单词`} onChange={(event: ChangeEvent<HTMLInputElement>) => update(index, event.target.value)} onKeyDown={event => keyDown(event, index)} onCompositionStart={() => setComposition(true)} onCompositionEnd={() => setComposition(false)} onBlur={() => emit(parts)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" />)}
     </div>
   </div>
 }

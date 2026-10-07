@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { useState } from 'react'
 import { ChoiceExercise } from './ChoiceExercise'
 import { IntroExercise } from './IntroExercise'
 import { TypingExercise } from './TypingExercise'
+import { ClozeExercise } from './ClozeExercise'
 import { ExerciseFeedback } from '../feedback/ExerciseFeedback'
 import { PlacementOnboarding } from '../PlacementOnboarding'
 import type { Word } from '../../features/words/types'
@@ -64,6 +65,24 @@ test('Typing shows the Chinese word prompt and normalized context without changi
   expect(onSubmit).toHaveBeenCalledTimes(1)
 })
 
+test('Cloze blocks IME Enter, form submit, and button submit until composition ends', async () => {
+  const user = userEvent.setup()
+  const onSubmit = vi.fn()
+  const context = { sentence: 'Practice improves your ability.', answer: 'ability', type: 'cloze' as const }
+  render(<ClozeExercise word={word} context={context} value="ability" disabled={false} onChange={() => undefined} onSubmit={onSubmit}/>)
+  const input = screen.getByRole('textbox', { name: '' })
+  const form = input.closest('form')!
+  fireEvent.compositionStart(input)
+  await user.keyboard('{Enter}')
+  fireEvent.submit(form)
+  await user.click(screen.getByRole('button', { name: '检查答案' }))
+
+  expect(onSubmit).not.toHaveBeenCalled()
+  fireEvent.compositionEnd(input)
+  fireEvent.submit(form)
+  expect(onSubmit).toHaveBeenCalledTimes(1)
+})
+
 test('Feedback continues once from its focused Enter action', async () => {
   const user = userEvent.setup()
   const onContinue = vi.fn()
@@ -84,6 +103,25 @@ test('Placement records an answer without revealing context feedback mid-assessm
   await user.click(screen.getByRole('button', { name: /确认答案/ }))
   expect(screen.getByText('答案已记录')).not.toBeNull()
   expect(screen.queryByText(/完整句子|正确句子|错误原因/)).toBeNull()
+})
+
+test('Placement blocks composing English answers but submits normally after composition ends', () => {
+  installMatchMedia()
+  const onComplete = vi.fn()
+  const questions = [{ id: 'meaning-ability', level: 'A2' as const, skill: 'meaning' as const, prompt: '能力', contextHint: '', feedback: 'ability', explanation: '能力', options: [], answer: 'ability', wordId: 'ability', track: 'shared' as const }]
+  render(<PlacementOnboarding questions={questions} onComplete={onComplete}/>)
+  fireEvent.click(screen.getByRole('button', { name: /开始 A2/ }))
+  const input = screen.getByRole('textbox')
+  fireEvent.change(input, { target: { value: 'ability' } })
+  fireEvent.compositionStart(input)
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  fireEvent.submit(input.closest('form')!)
+  expect(screen.queryByText('答案已记录')).toBeNull()
+
+  fireEvent.compositionEnd(input)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.getByText('答案已记录')).toBeTruthy()
+  expect(onComplete).not.toHaveBeenCalled()
 })
 
 test('a new learner completing Placement receives a valid profile that generates today\'s learning content', async () => {

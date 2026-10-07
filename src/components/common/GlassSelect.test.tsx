@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { GlassSelect } from './GlassSelect'
@@ -86,12 +86,31 @@ test('exposes combobox state and supports Home/End plus Space selection', async 
 })
 
 test('collapses the portal before focus leaves on Tab', async () => {
-  const user = userEvent.setup()
   render(<Harness />)
   const trigger = screen.getByRole('button', { name: '状态' })
 
-  await user.click(trigger)
-  await user.keyboard('{Tab}')
+  fireEvent.click(trigger)
+  fireEvent.keyDown(trigger, { key: 'Tab' })
+  expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+})
+
+test('focuses the portal synchronously after opening before a frame can run', () => {
+  render(<Harness />)
+  const trigger = screen.getByRole('button', { name: '状态' })
+
+  fireEvent.click(trigger)
+
+  expect(document.activeElement).toBe(screen.getByRole('listbox', { name: '状态' }))
+})
+
+test('closes and restores focus on an immediate trigger Tab without waiting for a frame', () => {
+  render(<Harness />)
+  const trigger = screen.getByRole('button', { name: '状态' })
+
+  fireEvent.click(trigger)
+  fireEvent.keyDown(trigger, { key: 'Tab' })
+
   expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
   expect(document.activeElement).toBe(trigger)
 })

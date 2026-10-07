@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CheckCircle2, CircleHelp, Target, X } from 'lucide-react'
+import { Button } from './ui/button'
 import {
   getPlacementBand,
   getPlacementQuestions,
@@ -45,6 +46,7 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
   const inputRef = useRef<HTMLInputElement>(null)
   const firstChoiceRef = useRef<HTMLButtonElement>(null)
   const continueButtonRef = useRef<HTMLButtonElement>(null)
+  const composingRef = useRef(false)
 
   const currentQuestion = questions[questionIndex]
   const submittedAnswer = currentQuestion ? answers[currentQuestion.id] : undefined
@@ -117,7 +119,6 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
         <div className="placementTopBar"><div className="placementBrand"><span className="placementBrandMark">L</span><span>Lexora</span></div>{onExit && <button className="placementExitButton" type="button" onClick={onExit} aria-label="退出起点测评"><X size={18}/><span>退出测评</span></button>}</div>
         <section className="placementCard placementResultCard" aria-labelledby="placement-result-title">
           <div className="placementResultIcon"><CheckCircle2 size={25}/></div>
-          <span className="placementEyebrow">你的学习起点</span>
           <h1 id="placement-result-title">{profile.level === 'B1' ? '以 A2 主线开始' : `从 ${profile.level} 开始`}</h1>
           <p className="placementBand">{getPlacementBand(profile.overallScore)}</p>
           <p className="placementRecommendation">{profile.recommendation}</p>
@@ -127,7 +128,7 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
             <div><span>学习比例</span><strong>日常 {profile.dailyRatio}% · 考试 {profile.examRatio}%</strong></div>
             <div><span>最需要巩固</span><strong>{getSkillLabel(weakestSkill)}</strong></div>
           </div>
-          <button ref={continueButtonRef} className="primaryButton placementStartButton" type="button" aria-keyshortcuts="Enter" onClick={() => onComplete(profile)}>继续今日学习 · Enter <ArrowRight size={18}/></button>
+          <Button ref={continueButtonRef} className="placementStartButton" type="button" aria-keyshortcuts="Enter" onClick={() => onComplete(profile)}>继续今日学习 · Enter <ArrowRight size={18}/></Button>
           <p className="placementFinePrint">这是根据本次短测给出的起始推荐，之后可以再调整学习比例，不代表 CEFR 认证。</p>
         </section>
       </div>
@@ -147,14 +148,14 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
         <section className="placementCard placementQuestionCard" aria-labelledby="placement-question-title">
           <div className="placementQuestionMeta"><span className="placementSkillPill"><CircleHelp size={14}/>{getSkillLabel(currentQuestion.skill)}</span><span>{currentQuestion.level} · {currentQuestion.track === 'shared' ? '共同能力' : currentQuestion.track === 'daily' ? '日常场景' : '考试场景'}</span></div>
           {currentQuestion.skill === 'context' ? <div className="placementContextQuestion"><p className="placementQuestionInstruction">选择最适合当前句子的表达</p><h1 id="placement-question-title">{currentQuestion.prompt}</h1>{currentQuestion.contextHint && <p className="placementContextHint">语境提示：{currentQuestion.contextHint}</p>}</div> : <h1 id="placement-question-title">{currentQuestion.prompt}</h1>}
-          <form onSubmit={event => { event.preventDefault(); submitAnswer() }}>
+          <form onSubmit={event => { event.preventDefault(); if (!composingRef.current) submitAnswer() }}>
             {currentQuestion.options.length ? <div className="placementChoiceGrid" role="group" aria-label="测评选项">
               {currentQuestion.options.map((option, index) => <button key={option} ref={index === 0 ? firstChoiceRef : undefined} className={`placementChoice ${draftAnswer === option ? 'selected' : ''}`} type="button" aria-pressed={draftAnswer === option} disabled={Boolean(submittedAnswer)} onClick={() => setDraftAnswer(option)} onKeyDown={event => { if (event.key === 'Enter' && draftAnswer === option && !submittedAnswer) { event.preventDefault(); submitAnswer() } }}><span>{String.fromCharCode(65 + index)}</span>{option}</button>)}
-            </div> : <label className="placementInputLabel" htmlFor="placement-answer"><span>请输入英文答案</span><input ref={inputRef} id="placement-answer" className="placementInput" value={draftAnswer} disabled={Boolean(submittedAnswer)} autoComplete="off" autoCapitalize="none" spellCheck={false} onChange={event => setDraftAnswer(event.target.value)} onKeyDown={event => { if (event.key !== 'Enter') return; event.preventDefault(); if (draftAnswer.trim() && !submittedAnswer) submitAnswer() }} /></label>}
+            </div> : <label className="placementInputLabel" htmlFor="placement-answer"><span>请输入英文答案</span><input ref={inputRef} id="placement-answer" className="placementInput" value={draftAnswer} disabled={Boolean(submittedAnswer)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" onCompositionStart={() => { composingRef.current = true }} onCompositionEnd={() => { composingRef.current = false }} onChange={event => setDraftAnswer(event.target.value)} onKeyDown={event => { if (event.key !== 'Enter') return; event.preventDefault(); if (!event.nativeEvent.isComposing && !composingRef.current && draftAnswer.trim() && !submittedAnswer) submitAnswer() }} /></label>}
             {submittedAnswer && <p className="placementRecorded" role="status" aria-live="polite"><CheckCircle2 size={17}/> 答案已记录</p>}
             <div className="placementQuestionActions">
               {!submittedAnswer && <button className="ghostButton" type="button" disabled={questionIndex === 0} onClick={goToPreviousQuestion}>上一题</button>}
-              {!submittedAnswer ? <button className="primaryButton" type="submit" aria-keyshortcuts="Enter" disabled={!draftAnswer.trim()}>确认答案 · Enter <ArrowRight size={17}/></button> : <button ref={continueButtonRef} className="primaryButton" type="button" aria-keyshortcuts="Enter" onClick={goToNextQuestion}>{questionIndex === questions.length - 1 ? '查看结果' : '下一题'} · Enter <ArrowRight size={17}/></button>}
+              {!submittedAnswer ? <Button type="submit" aria-keyshortcuts="Enter" disabled={!draftAnswer.trim()}>确认答案 · Enter <ArrowRight size={17}/></Button> : <Button ref={continueButtonRef} type="button" aria-keyshortcuts="Enter" onClick={goToNextQuestion}>{questionIndex === questions.length - 1 ? '查看结果' : '下一题'} · Enter <ArrowRight size={17}/></Button>}
             </div>
           </form>
         </section>
@@ -167,13 +168,12 @@ export function PlacementOnboarding({ questions = getPlacementQuestions(), onCom
     <div className="placementFrame placementGoalFrame">
       <div className="placementTopBar"><div className="placementBrand"><span className="placementBrandMark">L</span><span>Lexora</span></div>{onExit && <button className="placementExitButton" type="button" onClick={onExit} aria-label="退出起点测评"><X size={18}/><span>退出测评</span></button>}</div>
       <section className="placementCard placementGoalCard" aria-labelledby="placement-goal-title">
-        <span className="placementEyebrow">WELCOME TO LEXORA</span>
         <h1 id="placement-goal-title">先选一个想去的方向。</h1>
         <p className="placementIntro">我们会用一组 24 题的 A2 起点测评，帮你决定今天先学什么、哪些能力值得多练一点。</p>
         <div className="placementGoalGrid" role="group" aria-label="选择学习目标">
           {goalOptions.map(option => <button key={option.id} className={`placementGoalChoice ${goal === option.id ? 'selected' : ''}`} type="button" aria-pressed={goal === option.id} onClick={() => setGoal(option.id)}><span className="placementGoalChoiceTop"><strong>{option.label}</strong>{goal === option.id && <CheckCircle2 size={18}/>}</span><span>{option.description}</span></button>)}
         </div>
-        <button className="primaryButton placementStartButton" type="button" onClick={startAssessment}>开始 A2 起点测评 <ArrowRight size={18}/></button>
+        <Button className="placementStartButton" type="button" onClick={startAssessment}>开始 A2 起点测评 <ArrowRight size={18}/></Button>
         <p className="placementFinePrint">大约 6–10 分钟完成。测评是学习建议，不是英语等级认证。</p>
       </section>
     </div>

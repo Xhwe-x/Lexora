@@ -1,290 +1,32 @@
-/* Placement onboarding and dual-track summary */
-.sidebarProfile { margin-top: 24px; padding: 13px 12px; border: 1px solid #e3e9e2; border-radius: 14px; background: rgba(255,255,255,.66); }
-
-.placementShell { min-height: 100dvh; width: 100%; padding: 32px 20px 48px; display: grid; place-items: center; background: var(--page); }
-
-.placementFrame { width: min(760px, 100%); display: flex; flex-direction: column; gap: 18px; }
-
-.placementGoalFrame { width: min(900px, 100%); }
-
-.placementResultFrame { width: min(700px, 100%); }
-
-.placementBrand { display: flex; align-items: center; justify-content: center; gap: 9px; color: #3e5145; font-size: 17px; font-weight: 800; letter-spacing: -.25px; }
-
-.placementBrandMark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 12px; background: var(--green); color: #fff; box-shadow: 0 6px 18px rgba(32,95,69,.14); }
-
-.placementCard { border: 1px solid #dfe6de; border-radius: 25px; background: rgba(255,255,255,.94); box-shadow: 0 20px 65px rgba(35,54,41,.075); }
-
-.placementGoalCard { padding: clamp(28px, 6vw, 58px); text-align: center; }
-
-.placementEyebrow { color: #6d7c71; font-size: 11px; font-weight: 800; letter-spacing: 1.65px; }
-
-.placementGoalCard h1 { margin: 16px 0 12px; color: var(--ink); font-family: Georgia, "Songti SC", serif; font-size: clamp(36px, 6vw, 54px); font-weight: 500; letter-spacing: -1.2px; line-height: 1.15; }
-
-.placementIntro { max-width: 610px; margin: 0 auto; color: var(--muted); line-height: 1.75; }
-
-.placementGoalGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 31px 0 25px; text-align: left; }
-
-.placementGoalChoice { min-height: 142px; border: 1px solid #e0e6de; border-radius: 16px; padding: 17px; background: #fbfcfa; color: #4f5a52; cursor: pointer; text-align: left; transition: border-color var(--motion-fast), background var(--motion-fast), transform var(--motion-fast); }
-
-.placementGoalChoice:hover { border-color: #b5cabb; background: #f5f9f5; }
-
-.placementGoalChoice:active { transform: scale(.99); }
-
-.placementGoalChoice.selected { border-color: #6f9a7d; background: #eff6f0; box-shadow: 0 0 0 2px rgba(76,132,96,.1); }
-
-.placementGoalChoiceTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #304839; }
-
-.placementGoalChoiceTop strong { font-size: 16px; }
-
-.placementGoalChoiceTop svg { color: var(--green); flex: 0 0 auto; }
-
-.placementGoalChoice > span:last-child { display: block; margin-top: 12px; color: var(--muted); font-size: 12px; line-height: 1.65; }
-
-.placementStartButton { min-width: 190px; align-self: center; }
-
-.placementFinePrint { margin: 17px 0 0; color: #8a938b; font-size: 11px; line-height: 1.6; }
-
-.placementAssessmentFrame { width: min(800px, 100%); }
-
-.placementAssessmentHeader { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(250px, 360px); align-items: end; gap: 28px; padding: 0 8px; }
-
-.placementAssessmentHeader .placementBrand { justify-content: flex-start; }
-
-.placementProgressInfo > div:first-child { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 8px; color: #6c786f; font-size: 12px; }
-
-.placementProgressInfo strong { color: #3e5145; }
-
-.placementProgress { height: 7px; overflow: hidden; border-radius: 999px; background: #e0e6de; }
-
-.placementProgress span { display: block; height: 100%; border-radius: inherit; background: var(--green); transition: width var(--motion-normal) ease-out; }
-
-.placementQuestionCard { padding: clamp(25px, 5vw, 46px); }
-
-.placementQuestionMeta { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: #88918a; font-size: 11px; }
-
-.placementSkillPill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 999px; background: var(--soft); color: var(--green); font-weight: 700; }
-
-.placementQuestionCard h1 { max-width: 680px; margin: 34px auto 31px; color: #27362c; font-family: Georgia, "Songti SC", serif; font-size: clamp(28px, 5vw, 42px); font-weight: 500; line-height: 1.35; text-align: center; }
-
-.placementChoiceGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
-
-.placementChoice { min-height: 60px; display: flex; align-items: center; gap: 12px; border: 1px solid #dfe5dd; border-radius: 14px; padding: 13px 15px; background: #fbfcfa; color: #3f4d43; cursor: pointer; text-align: left; transition: border-color var(--motion-fast), background var(--motion-fast), transform var(--motion-fast); }
-
-.placementChoice:hover:not(:disabled), .placementChoice.selected { border-color: #91b19d; background: #f0f6f1; }
-
-.placementChoice:active:not(:disabled) { transform: scale(.99); }
-
-.placementChoice > span { width: 27px; height: 27px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 8px; background: #edf1ec; color: #79837b; font-size: 12px; font-weight: 700; }
-
-.placementChoice.selected > span { background: #dcece0; color: var(--green); }
-
-.placementInputLabel { display: block; color: #69766d; font-size: 12px; }
-
-.placementInput { width: 100%; margin-top: 9px; border: 1px solid #d8e0d7; border-radius: 13px; padding: 15px 16px; background: #fcfdfb; color: #26352b; font-size: 21px; outline: 0; }
-
-.placementInput:focus { border-color: #77a088; box-shadow: 0 0 0 4px rgba(54,119,83,.08); }
-
-.placementRecorded { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 21px 0 0; color: var(--success); font-size: 13px; }
-
-.placementQuestionActions { display: flex; justify-content: space-between; gap: 10px; margin-top: 32px; }
-
-.placementQuestionActions .primaryButton { min-width: 145px; }
-
-.placementAssessmentNote { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; color: #89938b; font-size: 11px; }
-
-.placementResultCard { display: flex; flex-direction: column; align-items: center; padding: clamp(27px, 6vw, 52px); text-align: center; }
-
-.placementResultIcon { width: 58px; height: 58px; display: grid; place-items: center; margin-bottom: 23px; border-radius: 19px; background: var(--success-bg); color: var(--success); }
-
-.placementResultCard h1 { margin: 14px 0 7px; color: #28392e; font-family: Georgia, "Songti SC", serif; font-size: clamp(38px, 7vw, 56px); font-weight: 500; letter-spacing: -1.2px; }
-
-.placementBand { margin: 0; color: var(--green); font-size: 14px; font-weight: 800; }
-
-.placementRecommendation { max-width: 570px; margin: 19px auto 0; color: var(--muted); line-height: 1.75; }
-
-.placementResultStats { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; margin: 29px 0 27px; overflow: hidden; border: 1px solid #e4e9e2; border-radius: 15px; background: #e4e9e2; text-align: left; }
-
-.placementResultStats > div { min-height: 72px; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 13px 15px; background: #fbfcfa; }
-
-.placementResultStats span { color: #8a938b; font-size: 11px; }
-
-.placementResultStats strong { color: #3e5145; font-size: 14px; }
-
-.placementOverview { margin-top: 18px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface-muted); box-shadow: var(--shadow-soft); }
-
-.placementOverviewTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; }
-
-.placementOverviewTop h2 { margin: 7px 0 7px; color: #304437; font-size: 22px; letter-spacing: -.35px; }
-
-.placementOverviewTop p { max-width: 700px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
-
-.placementLevelPill { min-width: 54px; padding: 10px 12px; border-radius: 13px; background: var(--green); color: #fff; font-family: Georgia, serif; font-size: 19px; text-align: center; }
-
-.placementOverviewMeta { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 20px; padding-top: 15px; border-top: 1px solid rgba(87,109,93,.14); color: #59675d; font-size: 12px; }
-
-.placementOverviewMeta span { display: inline-flex; align-items: center; gap: 6px; }
-
-.placementOverviewMeta b { color: #34463a; }
-
-@media (prefers-reduced-motion: reduce) {
-  .placementGoalChoice, .placementChoice, .placementProgress span { transition: none; }
-}
-
-.placementShell { background: var(--page); }
-
-.placementTopBar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 4px; }
-
-.placementExitButton { min-height: 38px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 8px 11px; background: var(--surface); color: var(--ink-muted); cursor: pointer; }
-
-.placementExitButton:hover { border-color: var(--primary); color: var(--primary); background: var(--surface-muted); }
-
-.placementAssessmentBrand { display: flex; align-items: center; gap: 16px; }
-
-.placementAssessmentBrand .placementBrand { justify-content: flex-start; }
-
-.placementBrandMark { border-radius: var(--radius-sm); background: var(--primary); box-shadow: none; }
-
-.placementCard { border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-soft); }
-
-/* Onboarding keeps the assessment prompt in focus. */
-.placementShell { background: var(--page); }
-.placementCard { border-radius: var(--radius-lg); box-shadow: none; }
-.placementGoalCard h1, .placementQuestionCard h1, .placementResultCard h1 { font-family: inherit; font-weight: 630; letter-spacing: -.045em; line-height: 1.12; }
-.placementGoalChoice, .placementChoice { border-radius: var(--radius-md); background: var(--surface); }
-.placementGoalChoice:hover, .placementChoice:hover:not(:disabled) { border-color: var(--line-strong); background: var(--surface-muted); transform: translateY(-1px); }
-.placementGoalChoice.selected, .placementChoice.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
-.placementSkillPill, .placementLevelPill { border-radius: var(--radius-sm); }
-.placementProgress { height: 5px; }
-.placementExitButton { border-radius: var(--radius-sm); }
-
-.placementGoalChoice { border-radius: var(--radius-md); background: var(--surface-muted); }
-
-.placementGoalChoice.selected { border-color: var(--primary); background: #e9f3ed; box-shadow: none; }
-
-.placementSkillPill { border-radius: var(--radius-sm); background: var(--tide-soft); color: var(--tide); }
-
-.placementChoice { border-radius: var(--radius-md); background: var(--surface-muted); }
-
-.placementChoice:hover:not(:disabled), .placementChoice.selected { border-color: #8db9ad; background: var(--tide-soft); }
-
-.placementInput { border-radius: var(--radius-md); background: var(--surface); }
-
-.placementResultIcon { border-radius: var(--radius-md); background: #e5f0eb; }
-
-.placementResultStats { border-radius: var(--radius-md); }
-
-.placementOverview { border-radius: var(--radius-lg); background: var(--surface-muted); box-shadow: none; }
-
-.placementLevelPill { border-radius: var(--radius-md); background: var(--primary); }
-
-.placementPendingNote { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 15px 17px; border: 1px solid var(--line); border-left: 3px solid var(--tide); border-radius: var(--radius-md); background: var(--surface-muted); }
-
-.placementPendingNote p { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 1.6; }
-
-.placementContextQuestion { text-align: center; }
-
-.placementQuestionInstruction { margin: 29px 0 0; color: var(--ink-muted); font-size: 13px; font-weight: 700; }
-
-.placementContextQuestion h1 { margin: 12px auto 18px; font-size: clamp(31px, 5.5vw, 48px); letter-spacing: -.5px; }
-
-.placementContextHint { max-width: 560px; margin: 0 auto 28px; padding: 10px 13px; border-left: 3px solid var(--tide); background: var(--tide-soft); color: var(--tide); font-size: 13px; line-height: 1.6; text-align: left; }
-
-.placementAnswerFeedback { margin-top: 20px; padding: 13px 15px; border: 1px solid var(--line); border-left: 3px solid var(--primary); border-radius: var(--radius-md); background: #f1f8f3; color: var(--ink); text-align: left; }
-
-.placementAnswerFeedback.incorrect { border-color: #e0c7b5; border-left-color: var(--amber); background: var(--amber-soft); }
-
-.placementAnswerFeedback strong { display: block; color: var(--primary); font-size: 13px; }
-
-.placementAnswerFeedback.incorrect strong { color: var(--amber); }
-
-.placementAnswerFeedback p { margin: 8px 0 4px; font-family: Georgia, serif; font-size: 15px; line-height: 1.55; }
-
-.placementAnswerFeedback span, .placementAnswerFeedback small { display: block; color: var(--ink-muted); font-size: 11px; line-height: 1.55; }
-
-.placementAnswerFeedback small { margin-top: 5px; color: var(--amber); }
-
-/* Assessment controls use the global Blue + Slate interaction language. */
-.sidebarProfile, .placementCard, .placementGoalChoice, .placementChoice, .placementInput, .placementResultStats, .placementResultStats > div { background: var(--surface); border-color: var(--line); color: var(--ink); box-shadow: none; }
-.placementBrand, .placementGoalChoiceTop, .placementQuestionCard h1, .placementResultCard h1, .placementOverviewTop h2, .placementResultStats strong, .placementOverviewMeta b { color: var(--ink); }
-.placementEyebrow, .placementFinePrint, .placementProgressInfo > div:first-child, .placementQuestionMeta, .placementInputLabel, .placementAssessmentNote, .placementResultStats span, .placementOverviewMeta { color: var(--ink-muted); }
-.placementGoalChoice:hover, .placementGoalChoice.selected, .placementChoice:hover:not(:disabled), .placementChoice.selected { background: var(--primary-soft); border-color: var(--primary); }
-.placementGoalChoice.selected { box-shadow: 0 0 0 2px var(--focus-ring); }
-.placementChoice > span { background: var(--surface-muted); color: var(--ink-muted); }
-.placementChoice.selected > span, .placementResultIcon { background: var(--primary-soft); color: var(--primary); }
-.placementInput:focus { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
-.placementProgress { background: var(--surface-strong); }
-.placementOverviewMeta { border-color: var(--line); }
-.placementAnswerFeedback { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 30%, var(--line)); border-left-color: var(--primary); }
-.placementAnswerFeedback.incorrect { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 35%, var(--line)); border-left-color: var(--amber); }
-
-.placementQuestionActions .primaryButton { min-width: 170px; }
-
-@media (prefers-reduced-motion: reduce) {
-  .placementProgress span, .choiceButton, .placementChoice, .placementGoalChoice { transition: none; }
-}
-
-@media (max-width: 900px) {
-.placementAssessmentHeader { grid-template-columns: 1fr; gap: 17px; }
-  .placementAssessmentHeader .placementBrand { justify-content: center; }
-}
-
-@media (max-width: 620px) {
-.placementShell { padding: 20px 14px calc(28px + env(safe-area-inset-bottom)); }
-  .placementFrame { gap: 14px; }
-  .placementCard { border-radius: 21px; }
-  .placementGoalCard, .placementResultCard { padding: 26px 19px; }
-  .placementGoalCard h1 { font-size: 37px; }
-  .placementGoalGrid { grid-template-columns: 1fr; margin: 25px 0 21px; }
-  .placementGoalChoice { min-height: 0; padding: 15px; }
-  .placementGoalCard .placementStartButton, .placementResultCard .placementStartButton { width: 100%; }
-  .placementAssessmentHeader { padding: 0 3px; }
-  .placementAssessmentHeader .placementBrand { display: none; }
-  .placementQuestionCard { padding: 24px 18px; }
-  .placementQuestionMeta { align-items: flex-start; flex-direction: column; gap: 9px; }
-  .placementQuestionCard h1 { margin: 27px auto 24px; font-size: 29px; }
-  .placementChoiceGrid { grid-template-columns: 1fr; }
-  .placementQuestionActions { flex-direction: column; margin-top: 26px; }
-  .placementQuestionActions button { width: 100%; }
-  .placementOverview { padding: 18px 16px; }
-  .placementOverviewTop { gap: 12px; }
-  .placementOverviewTop h2 { font-size: 20px; }
-  .placementOverviewTop p { font-size: 12px; }
-  .placementOverviewMeta { flex-direction: column; align-items: flex-start; gap: 8px; }
-.placementTopBar { align-items: flex-start; }
-  .placementExitButton span { display: none; }
-  .placementAssessmentBrand { justify-content: space-between; }
-  .placementAssessmentBrand .placementBrand { display: flex; }
-  .placementAssessmentBrand .placementBrand > span:last-child { display: none; }
-  .placementQuestionActions .primaryButton { min-width: 0; }
-  .placementPendingNote { align-items: flex-start; flex-direction: column; gap: 7px; }
-}
-
-/* Onboarding uses the same quiet editorial palette as the learning workspace. */
-.placementCard { border-color: var(--line); background: color-mix(in srgb, var(--surface) 96%, var(--page)); box-shadow: var(--shadow-float); }
-.placementGoalChoice, .placementChoice, .placementInput, .placementResultStats > div { border-color: var(--line); background: var(--surface); color: var(--ink); }
-.placementGoalChoice:hover, .placementChoice:hover:not(:disabled), .placementChoice.selected { border-color: color-mix(in srgb, var(--primary) 38%, var(--line)); background: var(--primary-soft); }
-.placementGoalChoice.selected { box-shadow: none; }
-.placementChoice > span { background: var(--surface-muted); color: var(--ink-muted); }
-.placementChoice.selected > span { background: color-mix(in srgb, var(--primary-soft) 72%, var(--surface)); color: var(--primary); }
-.placementInput:focus { border-color: var(--focus); box-shadow: 0 0 0 4px color-mix(in srgb, var(--focus) 14%, transparent); }
-.placementProgress, .placementResultStats { background: var(--surface-strong); border-color: var(--line); }
-
-/* Onboarding uses neutral panels; selected answers receive the single blue cue. */
-.placementShell { background: var(--page); }
-.sidebarProfile, .placementCard { background: var(--surface); border-color: var(--line); }
-.placementBrand, .placementGoalChoice, .placementChoice, .placementInput, .placementQuestionCard h1, .placementResultCard h1, .placementOverviewTop h2 { color: var(--ink); }
-.placementBrandMark, .placementLevelPill { background: var(--primary); box-shadow: none; }
-.placementGoalChoice, .placementChoice, .placementInput, .placementResultStats > div { background: var(--surface); border-color: var(--line); }
-.placementGoalChoice:hover, .placementGoalChoice.selected, .placementChoice:hover:not(:disabled), .placementChoice.selected { border-color: color-mix(in srgb, var(--primary) 40%, var(--line)); background: var(--primary-soft); }
-.placementChoice > span { background: var(--surface-muted); color: var(--ink-muted); }
-.placementChoice.selected > span, .placementResultIcon { background: var(--primary-soft); color: var(--primary); }
-.placementProgress, .placementResultStats { background: var(--surface-strong); border-color: var(--line); }
-.placementAnswerFeedback { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); }
-.placementAnswerFeedback.incorrect { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
-.placementAnswerFeedback small { color: var(--amber); }
-
-/* Onboarding stays neutral until a choice is made. */
-.placementGoalChoice:hover, .placementChoice:hover:not(:disabled) { background: var(--surface-muted); border-color: var(--line-strong); }
-.placementGoalChoice.selected, .placementChoice.selected { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 38%, var(--line)); }
-.placementContextHint, .placementAnswerFeedback { background: var(--surface); border-color: var(--line); border-left-color: var(--line); color: var(--ink-muted); }
+/* Placement owns only the assessment experience. */
+.placementShell { display:grid; min-height:100dvh; width:100%; place-items:center; padding:32px 20px 48px; background:var(--page); }
+.placementFrame { display:flex; width:min(760px,100%); flex-direction:column; gap:18px; }
+.placementGoalFrame { width:min(900px,100%); } .placementResultFrame { width:min(700px,100%); } .placementAssessmentFrame { width:min(800px,100%); }
+.placementTopBar,.placementBrand,.placementAssessmentBrand,.placementQuestionActions { display:flex; align-items:center; }
+.placementTopBar { justify-content:space-between; gap:16px; padding:0 4px; }
+.placementBrand { gap:9px; color:var(--ink); font-size:17px; font-weight:700; } .placementBrandMark { display:grid; width:34px; height:34px; place-items:center; border-radius:var(--radius-md); background:var(--primary); color:#fff; font-weight:800; }
+.placementExitButton { display:inline-flex; min-height:44px; align-items:center; gap:7px; padding:8px 11px; border:1px solid var(--line); border-radius:var(--radius-control); background:var(--surface); color:var(--ink-muted); cursor:pointer; }
+.placementExitButton:hover { border-color:var(--line-strong); color:var(--ink); background:var(--surface-muted); }
+.placementExitButton:focus-visible,.placementGoalChoice:focus-visible,.placementChoice:focus-visible,.placementInput:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }
+.placementCard { border:1px solid var(--line); border-radius:var(--radius-panel); background:var(--surface); color:var(--ink); box-shadow:var(--shadow-soft); }
+.placementGoalCard { padding:clamp(28px,6vw,58px); text-align:center; }
+.placementGoalCard h1,.placementQuestionCard h1,.placementResultCard h1 { margin:0; color:var(--ink); font-size:34px; font-weight:650; letter-spacing:-.035em; line-height:40px; }
+.placementGoalCard h1 { margin-bottom:12px; } .placementIntro,.placementRecommendation { max-width:610px; margin:0 auto; color:var(--ink-muted); font-size:17px; line-height:26px; }
+.placementGoalGrid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:31px 0 25px; text-align:left; }
+.placementGoalChoice,.placementChoice { border:1px solid var(--line); border-radius:var(--radius-card); background:var(--surface); color:var(--ink); cursor:pointer; text-align:left; transition:border-color var(--motion-control) var(--ease-standard),background var(--motion-control) var(--ease-standard),transform var(--motion-press) var(--ease-standard); }
+.placementGoalChoice { min-height:142px; padding:17px; } .placementGoalChoice:hover,.placementChoice:hover:not(:disabled) { border-color:var(--line-strong); background:var(--surface-muted); } .placementGoalChoice:active,.placementChoice:active:not(:disabled) { transform:scale(.99); } .placementGoalChoice.selected,.placementChoice.selected { border-color:var(--primary); background:var(--primary-soft); }
+.placementGoalChoiceTop { display:flex; align-items:center; justify-content:space-between; gap:12px; } .placementGoalChoiceTop strong { font-size:16px; } .placementGoalChoiceTop svg { color:var(--primary); } .placementGoalChoice>span:last-child { display:block; margin-top:12px; color:var(--ink-muted); font-size:13px; line-height:18px; }
+.placementStartButton { min-width:190px; align-self:center; } .placementFinePrint { margin:17px 0 0; color:var(--ink-muted); font-size:13px; line-height:18px; }
+.placementAssessmentHeader { display:grid; grid-template-columns:minmax(160px,1fr) minmax(250px,360px); align-items:end; gap:28px; padding:0 8px; } .placementAssessmentBrand { gap:16px; } .placementAssessmentBrand .placementBrand { justify-content:flex-start; }
+.placementProgressInfo>div:first-child { display:flex; justify-content:space-between; gap:16px; margin-bottom:8px; color:var(--ink-muted); font-size:13px; } .placementProgressInfo strong { color:var(--ink); } .placementProgress { height:6px; overflow:hidden; border-radius:var(--radius-pill); background:var(--surface-strong); } .placementProgress span { display:block; height:100%; border-radius:inherit; background:var(--primary); }
+.placementQuestionCard { padding:clamp(25px,5vw,46px); } .placementQuestionMeta { display:flex; align-items:center; justify-content:space-between; gap:14px; color:var(--ink-muted); font-size:13px; } .placementSkillPill { display:inline-flex; align-items:center; gap:6px; padding:7px 10px; border-radius:var(--radius-pill); background:var(--surface-muted); color:var(--ink); font-size:13px; font-weight:700; } .placementQuestionCard h1 { max-width:680px; margin:34px auto 31px; text-align:center; }
+.placementChoiceGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; } .placementChoice { display:flex; min-height:60px; align-items:center; gap:12px; padding:13px 15px; } .placementChoice>span { display:grid; width:27px; height:27px; flex:0 0 auto; place-items:center; border-radius:var(--radius-sm); background:var(--surface-muted); color:var(--ink-muted); font-size:13px; font-weight:700; } .placementChoice.selected>span { background:var(--primary); color:#fff; }
+.placementInputLabel { display:block; color:var(--ink-muted); font-size:13px; } .placementInput { width:100%; min-height:52px; margin-top:9px; padding:12px 16px; border:1px solid var(--line); border-radius:var(--radius-control); outline:0; background:var(--surface); color:var(--ink); font-size:17px; } .placementRecorded { display:flex; align-items:center; justify-content:center; gap:7px; margin:21px 0 0; color:var(--ink); font-size:13px; } .placementQuestionActions { justify-content:space-between; gap:10px; margin-top:32px; } .placementQuestionActions .primaryButton { min-width:170px; } .placementAssessmentNote { display:flex; align-items:center; justify-content:center; gap:6px; margin:0; color:var(--ink-muted); font-size:13px; }
+.placementResultCard { display:flex; flex-direction:column; align-items:center; padding:clamp(27px,6vw,52px); text-align:center; } .placementResultIcon { display:grid; width:58px; height:58px; place-items:center; margin-bottom:23px; border-radius:var(--radius-card); background:var(--success-bg); color:var(--success); } .placementResultCard h1 { margin:14px 0 7px; } .placementBand { margin:0; color:var(--ink); font-size:15px; font-weight:700; } .placementRecommendation { max-width:570px; margin-top:19px; }
+.placementResultStats { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px; margin:29px 0 27px; overflow:hidden; border:1px solid var(--line); border-radius:var(--radius-card); background:var(--line); text-align:left; } .placementResultStats>div { display:flex; min-height:72px; flex-direction:column; justify-content:center; gap:6px; padding:13px 15px; background:var(--surface); } .placementResultStats span { color:var(--ink-muted); font-size:13px; } .placementResultStats strong { color:var(--ink); font-size:15px; }
+.placementContextQuestion { text-align:center; } .placementQuestionInstruction { margin:29px 0 0; color:var(--ink-muted); font-size:13px; font-weight:700; } .placementContextQuestion h1 { margin:12px auto 18px; } .placementContextHint,.placementPendingNote { margin:0 auto 28px; padding:10px 13px; border-left:3px solid var(--primary); background:var(--surface-muted); color:var(--ink); font-size:13px; line-height:18px; text-align:left; }
+.placementPendingNote { display:flex; align-items:center; gap:14px; margin-top:18px; margin-bottom:0; border:1px solid var(--line); border-left-color:var(--line-strong); border-radius:var(--radius-control); } .placementPendingNote p { margin:0; color:var(--ink-muted); }
+.placementAnswerFeedback { margin-top:20px; padding:13px 15px; border:1px solid var(--line); border-left:3px solid var(--primary); border-radius:var(--radius-control); background:var(--surface-muted); color:var(--ink); text-align:left; } .placementAnswerFeedback.incorrect { border-left-color:var(--amber); } .placementAnswerFeedback strong { display:block; color:var(--ink); font-size:13px; } .placementAnswerFeedback p { margin:8px 0 4px; color:var(--ink); font-size:15px; line-height:22px; } .placementAnswerFeedback span,.placementAnswerFeedback small { display:block; color:var(--ink-muted); font-size:13px; line-height:18px; } .placementAnswerFeedback small { margin-top:5px; }
+@media (max-width:900px) { .placementAssessmentHeader { grid-template-columns:1fr; gap:17px; } .placementAssessmentHeader .placementBrand { justify-content:center; } }
+@media (max-width:620px) { .placementShell { padding:20px 14px calc(28px + env(safe-area-inset-bottom)); } .placementFrame { gap:14px; } .placementCard { border-radius:var(--radius-card); } .placementGoalCard,.placementResultCard { padding:26px 19px; } .placementGoalGrid,.placementChoiceGrid,.placementResultStats { grid-template-columns:1fr; } .placementGoalGrid { margin:25px 0 21px; } .placementGoalChoice { min-height:0; padding:15px; } .placementGoalCard .placementStartButton,.placementResultCard .placementStartButton,.placementQuestionActions button { width:100%; } .placementAssessmentHeader { padding:0 3px; } .placementAssessmentHeader .placementBrand { display:none; } .placementQuestionCard { padding:24px 18px; } .placementQuestionMeta { align-items:flex-start; flex-direction:column; gap:9px; } .placementQuestionCard h1,.placementGoalCard h1,.placementResultCard h1 { font-size:30px; line-height:36px; } .placementQuestionActions { flex-direction:column; margin-top:26px; } .placementTopBar { align-items:flex-start; } .placementExitButton span { display:none; } .placementAssessmentBrand { justify-content:space-between; } .placementAssessmentBrand .placementBrand { display:flex; } .placementAssessmentBrand .placementBrand>span:last-child { display:none; } .placementPendingNote { align-items:flex-start; flex-direction:column; gap:7px; } }
+@media (prefers-reduced-motion:reduce) { .placementGoalChoice,.placementChoice { transition:none; } } @media (prefers-contrast:more) { .placementCard,.placementGoalChoice,.placementChoice,.placementInput { border-width:2px; } } @media (forced-colors:active) { .placementCard,.placementGoalChoice,.placementChoice,.placementInput,.placementExitButton { color:CanvasText; border-color:ButtonText; background:Canvas; } .placementGoalChoice.selected,.placementChoice.selected { outline:2px solid Highlight; } .placementBrandMark,.placementChoice.selected>span,.placementProgress span { background:Highlight; color:HighlightText; } }

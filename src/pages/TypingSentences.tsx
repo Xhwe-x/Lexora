@@ -59,7 +59,7 @@ export function TypingSentences({ onExit }: { onExit: () => void }) {
   const playInputSound = (sound: 'key' | 'backspace') => { if (preferences.soundEnabled) playTypingSound(sound, preferences.soundVolume) }
 
   return <main className="typingSentences">
-    <header><Button type="button" variant="secondary" onClick={onExit}><X size={18}/>退出</Button><div><span>句子打字</span><b>{completedCore} / {sentenceLessons.length}</b></div><PracticeControls soundEnabled={preferences.soundEnabled} soundVolume={preferences.soundVolume} onSoundEnabledChange={preferences.setSoundEnabled} onSoundVolumeChange={preferences.setSoundVolume} sentenceInputMode={preferences.sentenceInputMode} onSentenceInputModeChange={preferences.setSentenceInputMode}/></header>
+    <header><Button type="button" variant="secondary" onClick={onExit}><X size={18}/>退出</Button><div className="typingSentenceLegend"><span>句子打字</span><b>{completedCore} / {sentenceLessons.length}</b></div><PracticeControls soundEnabled={preferences.soundEnabled} soundVolume={preferences.soundVolume} onSoundEnabledChange={preferences.setSoundEnabled} onSoundVolumeChange={preferences.setSoundVolume} sentenceInputMode={preferences.sentenceInputMode} onSentenceInputModeChange={preferences.setSentenceInputMode}/></header>
     <div className="typingSentenceProgress" aria-label={`已完成 ${completedCore} / ${sentenceLessons.length}`}><i style={{ transform: `scaleX(${completedCore / sentenceLessons.length})` }}/></div>
     <section className={`typingSentenceStage${result ? ` is-${result}` : ''}`}>
       {attempt.retry && <p className="typingSentenceKicker">再试一次</p>}

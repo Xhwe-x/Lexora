@@ -9,6 +9,7 @@ import { buildSkillInsights } from '../learning/skillInsights'
 import { SkillInsights } from './common/SkillInsights'
 import { makeContextExercise } from '../learning/contextExercises'
 import type { ReviewContextByWordId } from '../learning/sessionQueue'
+import { Button } from './ui/button'
 
 export type ReviewReason = SessionReviewReason
 
@@ -61,13 +62,13 @@ export function Review({ allWords, progress, history, dueWords, readerInteractio
     {activeReview ? <section className="reviewHero">
       <div className="reviewHeroIcon"><Brain size={25}/></div>
       <div className="reviewHeroCopy"><h2>上次复习还没有结束</h2><p>已完成 {activeReview.completedCore} / {activeReview.coreTotal} 个核心步骤</p></div>
-      <button className="primaryButton reviewPrimary reviewAction" onClick={onResume ?? (() => undefined)}>继续复习 <ArrowRight size={18}/></button>
+      <Button className="reviewPrimary reviewAction" onClick={onResume ?? (() => undefined)}>继续复习 <ArrowRight size={18}/></Button>
     </section> : suggestedWords.length > 0 ? <section className="reviewHero">
       <div className="reviewHeroIcon"><Brain size={25}/></div>
       <div className="reviewHeroCopy"><h2>{suggestedWords.length} 个词现在值得复习</h2><p>约 {estimate} 分钟 · {dueWords.length ? `${dueWords.length} 个到期` : '最近错词优先'}{recentErrorExtra > 0 ? ` · ${recentErrorExtra} 个最近易错` : ''}</p></div>
-      <button className="primaryButton reviewPrimary reviewAction" onClick={() => onStart(suggestedWords.map(word => word.id), suggestedReason)}>开始复习 <ArrowRight size={18}/></button>
+      <Button className="reviewPrimary reviewAction" onClick={() => onStart(suggestedWords.map(word => word.id), suggestedReason)}>开始复习 <ArrowRight size={18}/></Button>
     </section> : <section className="reviewEmpty">
-      <div className="emptyIcon"><CheckCircle2 size={23}/></div><h2>今天没有到期复习</h2><p>说明你的复习队列现在很干净。不需要为了完成数字继续刷旧词。</p><button className="primaryButton reviewEmptyAction" onClick={onGoReader}><BookOpen size={17}/> 去阅读一会儿</button><button className="textButton" onClick={onGoWords}>看看最近学过的词 <ArrowRight size={15}/></button>
+      <div className="emptyIcon"><CheckCircle2 size={23}/></div><h2>今天没有到期复习</h2><p>说明你的复习队列现在很干净。不需要为了完成数字继续刷旧词。</p><Button className="reviewEmptyAction" onClick={onGoReader}><BookOpen size={17}/> 去阅读一会儿</Button><Button variant="ghost" onClick={onGoWords}>看看最近学过的词 <ArrowRight size={15}/></Button>
     </section>}
 
     <section className="reviewSection"><div className="sectionHeading"><div><h2>记忆状态</h2></div><span>只展示可解释的分组，不给出伪精确百分比。</span></div>

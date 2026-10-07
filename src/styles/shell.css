@@ -75,16 +75,7 @@
 }
 .collapsedPageTitle.is-visible { opacity: 1; transform: translateY(0); }
 
-.primaryButton, .secondaryButton, .ghostButton, .switchButton, .textButton, .dangerOutline { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius-md); cursor: pointer; transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
-
-.primaryButton { border: 0; background: var(--primary); color: #fff; padding: 9px 15px; font-size: 13px; font-weight: 600; }
-
-.primaryButton:hover { background: var(--primary-hover); transform: translateY(-1px); }
-
-.primaryButton:active, .secondaryButton:active { transform: scale(.98); }
-
-.secondaryButton, .ghostButton, .switchButton { border: 1px solid var(--line); background: var(--surface); color: var(--ink-muted); padding: 9px 13px; font-size: 13px; }
-.secondaryButton:hover, .ghostButton:hover, .switchButton:hover { border-color: var(--line-strong); background: var(--surface-muted); color: var(--ink); }
+/* Shared Button component owns primary, secondary, ghost, and switch CTAs. */
 
 .textButton { min-height: auto; border: 0; padding: 4px 0; background: transparent; color: var(--primary); font-size: 13px; font-weight: 600; }
 
@@ -139,7 +130,7 @@
 
 .toolButton:hover, .toolButton.active { background: #eef3ee; color: var(--green); border-color: #cedbd2; }
 
-.iconOnly { width: 40px; height: 40px; border-radius: 10px; }
+.iconOnly { min-width: 44px; min-height: 44px; width: 44px; height: 44px; border-radius: 10px; }
 
 .iconOnly:hover { background: #eef1ec; }
 
@@ -250,11 +241,7 @@ html, body { background: var(--page); color: var(--ink); }
 
 .mainArea { padding-top: 42px; }
 
-.primaryButton { border-radius: var(--radius-sm); background: var(--primary); }
-
-.primaryButton:hover { background: var(--primary-hover); }
-
-.secondaryButton, .ghostButton, .switchButton { border-radius: var(--radius-sm); border-color: var(--line-strong); background: var(--surface); }
+.ghostButton, .switchButton { border-radius: var(--radius-sm); border-color: var(--line-strong); background: var(--surface); }
 
 .textButton { border-radius: var(--radius-sm); color: var(--primary); }
 
@@ -348,7 +335,7 @@ html, body { background: var(--page); color: var(--ink); }
 }
 
 /* Palette normalization: app chrome stays neutral; blue only communicates action. */
-.brandMark, .primaryButton, .quickCounts button.selected { background: var(--primary); }
+.brandMark, .quickCounts button.selected { background: var(--primary); }
 .countControl button, .quickCounts button, .sentenceCard, .trackCard { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .emptyState { border-color: var(--line); background: var(--surface); }
 .sentenceInput { color: var(--ink); border-color: var(--line); background: transparent; }
@@ -373,8 +360,8 @@ html, body { background: var(--page); color: var(--ink); }
 /* Blue + Slate component normalization. */
 .sidebar nav button.active, .quickCounts button.selected { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
 .quickCounts button.selected { background: var(--primary); color: #fff; }
-.secondaryButton, .ghostButton, .switchButton, .countControl button, .quickCounts button, .toolButton { background: var(--surface); border-color: var(--line); color: var(--ink-muted); }
-.secondaryButton:hover, .ghostButton:hover, .switchButton:hover, .countControl button:hover, .quickCounts button:hover, .toolButton:hover, .toolButton.active { background: var(--surface-muted); border-color: var(--line-strong); color: var(--ink); }
+.ghostButton, .switchButton, .countControl button, .quickCounts button, .toolButton { background: var(--surface); border-color: var(--line); color: var(--ink-muted); }
+.ghostButton:hover, .switchButton:hover, .countControl button:hover, .quickCounts button:hover, .toolButton:hover, .toolButton.active { background: var(--surface-muted); border-color: var(--line-strong); color: var(--ink); }
 .toolButton.active { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
 .sentenceCard, .trackCard { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-soft); }
 .trackCard.isPrimary { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 36%, var(--line)); }
@@ -404,10 +391,9 @@ html, body { background: var(--page); color: var(--ink); }
 .sidebarNote { border-color: var(--glass-border); }
 .mainArea { padding: 36px 44px 76px; }
 
-.primaryButton, .secondaryButton, .ghostButton, .switchButton { min-height: 42px; border-radius: var(--radius-control); }
-.primaryButton { padding-inline: 18px; box-shadow: inset 0 1px 0 rgba(255,255,255,.24), 0 8px 18px color-mix(in srgb, var(--primary) 22%, transparent); }
-.secondaryButton, .ghostButton, .switchButton { border-color: var(--glass-border-strong); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
-.secondaryButton:hover, .ghostButton:hover, .switchButton:hover { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); }
+.ghostButton, .switchButton { min-height: 42px; border-radius: var(--radius-control); }
+.ghostButton, .switchButton { border-color: var(--glass-border-strong); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
+.ghostButton:hover, .switchButton:hover { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); }
 .toolButton { border-color: var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
 .toolButton:hover, .toolButton.active { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); color: var(--primary); }
 .iconButton { border-radius: var(--radius-control); }
@@ -458,7 +444,7 @@ html, body { background: var(--page); color: var(--ink); }
 .sidebar { box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); }
 .sidebar nav button.active, .sidebar nav button.active:hover { background: transparent; color: var(--primary); }
 .sidebar nav button:hover { background: color-mix(in srgb, var(--glass-surface-bg) 78%, transparent); color: var(--ink); }
-.secondaryButton, .ghostButton, .switchButton, .toolButton {
+.ghostButton, .switchButton, .toolButton {
   border-color: var(--glass-border);
   background: var(--glass-panel-bg-strong);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
@@ -530,7 +516,6 @@ html, body { background: var(--page); color: var(--ink); }
   transition: transform 240ms cubic-bezier(.22, .8, .24, 1), opacity 180ms ease-out;
 }
 
-.secondaryButton,
 .ghostButton,
 .switchButton,
 .toolButton,
@@ -541,7 +526,6 @@ html, body { background: var(--page); color: var(--ink); }
   background: var(--glass-level-c-bg);
 }
 
-.secondaryButton:hover,
 .ghostButton:hover,
 .switchButton:hover,
 .toolButton:hover,
@@ -551,14 +535,6 @@ html, body { background: var(--page); color: var(--ink); }
   border-color: var(--glass-level-b-border);
   background: color-mix(in srgb, var(--surface) 82%, var(--page-accent-faint));
 }
-
-.primaryButton {
-  background: var(--action-color);
-  color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 8px 18px color-mix(in srgb, var(--page-accent) 20%, transparent);
-}
-
-.primaryButton:hover { background: var(--action-hover); }
 
 /* The segmented indicator is measured against the root, including its padding.
    Keeping its anchor at the root avoids the former three-pixel double offset,
@@ -573,7 +549,6 @@ html, body { background: var(--page); color: var(--ink); }
 
 .segmentedControl button.active { color: var(--ink); font-weight: 650; }
 
-.primaryButton:focus-visible,
 .sidebar nav button:focus-visible,
 .segmentedControl button:focus-visible {
   outline-color: color-mix(in srgb, var(--page-accent) 70%, transparent);
@@ -591,8 +566,6 @@ html, body { background: var(--page); color: var(--ink); }
 /* V8.1 HIG control refinement. This final layer intentionally owns shared
    interaction surfaces so legacy V1/V7 declarations above cannot split the
    current page's accent or motion language. */
-.primaryButton,
-.secondaryButton,
 .ghostButton,
 .switchButton,
 .iconButton,
@@ -603,19 +576,6 @@ html, body { background: var(--page); color: var(--ink); }
   transition-timing-function: var(--ease-standard);
 }
 
-.primaryButton {
-  border: 1px solid var(--action-color);
-  background: var(--action-color);
-  color: #fff;
-  box-shadow: none;
-}
-
-.primaryButton:hover {
-  background: var(--action-hover);
-}
-
-.primaryButton:active,
-.secondaryButton:active,
 .ghostButton:active,
 .switchButton:active,
 .toolButton:active,
@@ -624,7 +584,6 @@ html, body { background: var(--page); color: var(--ink); }
   transform: scale(.98);
 }
 
-.secondaryButton,
 .switchButton,
 .iconButton,
 .soundButton,
@@ -643,7 +602,6 @@ html, body { background: var(--page); color: var(--ink); }
   box-shadow: none;
 }
 
-.secondaryButton:hover,
 .switchButton:hover,
 .iconButton:hover,
 .soundButton:hover,
@@ -668,8 +626,6 @@ html, body { background: var(--page); color: var(--ink); }
 
 .brandMark { background: var(--action-color); }
 
-.primaryButton:focus-visible,
-.secondaryButton:focus-visible,
 .ghostButton:focus-visible,
 .switchButton:focus-visible,
 .toolButton:focus-visible,
@@ -686,8 +642,6 @@ html, body { background: var(--page); color: var(--ink); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .primaryButton,
-  .secondaryButton,
   .ghostButton,
   .switchButton,
   .iconButton,
