@@ -1,84 +1,75 @@
-/* Sentence and exercise surfaces are independent from the Home setup page. */
-.typingSentences { min-height: 100%; color: var(--home-ink); background: radial-gradient(circle at 12% 5%, rgba(209, 239, 255, .76), transparent 30%), radial-gradient(circle at 88% 88%, rgba(207, 245, 232, .42), transparent 31%), linear-gradient(135deg, #f8fcff, #eef8fb 52%, #eef7f3); }
-.typingSentences header { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-.typingSentenceKicker { margin: 0; color: #63738d; font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
-.typingSentenceStage, .typingSentenceSummary { position: relative; overflow: hidden; border: 1px solid rgba(255, 255, 255, .75); border-radius: 28px; background: rgba(255, 255, 255, .31); box-shadow: inset 1px 1px 0 rgba(255, 255, 255, .86), inset -1px -1px 0 rgba(126, 178, 203, .10), 0 22px 64px rgba(65, 124, 181, .12); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); }
-.typingSentenceStage::before { position: absolute; inset: 0; z-index: -1; content: ''; background: radial-gradient(ellipse at 3% 0%, rgba(255,255,255,.78), transparent 43%); }
-
-.typingExercise { max-width: 860px; margin-inline: auto; border-radius: 28px; }
-.typingExercise .exercisePrompt { margin: 14px 0 12px; color: #13233b; font-size: clamp(34px, 5vw, 56px); letter-spacing: -.055em; }
-.typingHint { color: #63758e; font-size: 14px; }
-.typingSurface { max-width: 720px; margin: 28px auto 0; }
-.typingSlots { display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; gap: 8px 12px; min-height: 72px; margin-bottom: 16px; }
-.typingSlotWord { display: inline-flex; flex: 0 0 auto; gap: 4px; white-space: nowrap; }
-.typingSlot { display: grid; width: 30px; height: 45px; place-items: center; border-bottom: 2px solid #b8c8d8; color: #203b58; font-size: 25px; font-weight: 720; }
-.typingSlot.right { border-color: #27a479; color: #168061; }
-.typingSlot.wrong { border-color: #d65e65; color: #bd3e49; }
-.typingSurfaceInput { box-sizing: border-box; width: 100%; min-height: 56px; border: 1px solid #b8c9da; border-radius: 15px; background: #fff; color: #132c49; padding: 13px 16px; font-size: 18px; text-align: center; box-shadow: inset 0 1px 2px rgba(30,65,94,.05); }
-.typingSurfaceInput:focus { outline: 3px solid rgba(87,161,242,.26); border-color: #3b82f6; }
-.typingSubmit, .typingSentenceReveal > button, .typingSentenceSummary button { min-height: 48px; border: 1px solid rgba(255,255,255,.36); border-radius: 15px; background: #2563eb; color: #fff; padding: 0 18px; font-weight: 750; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 8px 20px rgba(37,99,235,.18); transition: transform 220ms ease-out, background 220ms ease-out; }
-.typingSubmit { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; }
-.typingSubmit:disabled { cursor: not-allowed; opacity: .48; }
-.typingSubmit kbd { border-radius: 5px; background: rgba(255,255,255,.18); padding: 3px 6px; font: inherit; font-size: 11px; }
-.typingKeyboardHelp { margin: 10px 0 0; color: #6e8096; font-size: 12px; }
-
-.typingSentences { min-height: 100dvh; padding: clamp(18px, 4vw, 54px); }
-.typingSentences header, .typingSentenceProgress { max-width: 920px; margin-inline: auto; }
-.typingSentences header > button { display: inline-flex; min-height: 44px; align-items: center; gap: 7px; border: 1px solid rgba(255,255,255,.70); border-radius: 14px; background: rgba(255,255,255,.28); color: #29435e; padding: 0 13px; cursor: pointer; backdrop-filter: blur(16px); }
-.typingSentences header > div { display: flex; gap: 16px; color: #64768c; font-size: 13px; }
-.typingSentences header b { color: #263f5a; }
-.typingSentenceProgress { height: 5px; overflow: hidden; border-radius: 999px; background: rgba(108,141,170,.22); margin-top: 18px; }
-.typingSentenceProgress i { display: block; width: 100%; height: 100%; border-radius: inherit; background: #2563eb; transform-origin: left center; transition: transform 240ms ease-out; }
-.typingSentenceStage, .typingSentenceSummary { max-width: 860px; margin: clamp(38px, 8vw, 92px) auto; padding: clamp(28px, 5vw, 58px); text-align: center; }
-.typingSentenceStage h1 { margin: 18px 0 12px; color: #14243b; font-size: clamp(30px, 4.6vw, 52px); letter-spacing: -.055em; }
-.typingSentenceInstruction { color: #64758d; }
-.typingSentenceReveal { margin-top: 25px; border: 1px solid rgba(255,255,255,.75); border-radius: 18px; background: rgba(255,255,255,.58); padding: 20px; box-shadow: inset 1px 1px 0 rgba(255,255,255,.8); }
-.typingSentenceStage.is-right .typingSentenceReveal { background: rgba(235,250,243,.68); }
-.typingSentenceReveal strong { color: #244560; }
-.typingSentenceReveal p { margin: 12px 0; color: #173754; font-size: clamp(20px, 2.7vw, 29px); font-weight: 780; }
-.typingSentenceReveal small, .typingSentenceReveal em { display: block; color: #65788f; font-size: 12px; font-style: normal; }
-.typingSentenceReveal .speechButton { margin: 14px 12px 0 0; vertical-align: middle; }
-.typingSentenceReveal > button { margin-top: 14px; }
-.typingSentenceReveal em { margin-top: 11px; }
-.typingSentenceSummary h1 { color: #14243b; font-size: clamp(32px, 4vw, 44px); letter-spacing: -.05em; }
-.typingSentenceSummary p { color: #677990; }
-.typingSentenceSummary span { color: #63738d; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
-.typingSummaryExit { margin-left: 10px; background: rgba(255,255,255,.7) !important; color: #2458a5 !important; }
-
-.typingSentences, .typingExercise { --typing-text: #172b45; --typing-muted: #596f88; --typing-surface: #ffffff; --typing-subtle-surface: #eef6fb; --typing-success: #097957; --typing-error: #b42334; --typing-slot-line: #8ba4bc; }
-.typingSentenceStage h1, .typingSentenceSummary h1, .typingExercise .exercisePrompt, .typingSentenceReveal p { color: var(--typing-text); }
-.typingHint, .typingSentenceKicker, .typingSentenceInstruction, .typingSentenceReveal small, .typingSentenceReveal em, .typingKeyboardHelp { color: var(--typing-muted); }
-.typingSentenceReveal strong, .typingSlot { color: var(--typing-text); border-color: var(--typing-slot-line); }
-.typingSlot.right { color: var(--typing-success); border-color: var(--typing-success); }
-.typingSlot.wrong { color: var(--typing-error); border-color: var(--typing-error); }
-.typingSentenceStage, .typingExercise { background: var(--typing-surface); color: var(--typing-text); -webkit-backdrop-filter: none; backdrop-filter: none; }
-.typingSentenceStage::before { display: none; }
-.typingExercise { border: 1px solid rgba(147, 173, 198, .34); box-shadow: 0 18px 44px rgba(47, 85, 119, .10); }
-.typingSurfaceInput { background: var(--typing-surface); color: var(--typing-text); }
-.typingSentenceReveal { background: var(--typing-subtle-surface); border-color: #d5e5ef; }
-.typingSentenceStage.is-right .typingSentenceReveal { background: #edf8f2; }
-
-:root[data-theme='dark'] .typingSentences { color: #e7f2ff; background: radial-gradient(circle at 8% 5%, rgba(67,128,170,.26), transparent 31%), linear-gradient(135deg, #0c1725, #101d2a 55%, #0d2221); }
-:root[data-theme='dark'] .typingSentenceStage h1, :root[data-theme='dark'] .typingSentenceSummary h1 { color: #eff7ff; }
-:root[data-theme='dark'] .typingSentenceStage, :root[data-theme='dark'] .typingSentenceSummary { background: rgba(15,29,44,.66); border-color: rgba(226,241,255,.16); }
-:root[data-theme='dark'] .typingSurfaceInput { border-color: #405b75; background: #0b1725; color: #f1f7ff; }
-:root[data-theme='dark'] .typingSentenceReveal { background: rgba(15,29,44,.64); border-color: rgba(226,241,255,.15); color: #e7f2ff; }
-:root[data-theme='dark'] .typingSentences header > button { color: #d8e9fa; }
-:root[data-theme='dark'] .typingSentences header > div, :root[data-theme='dark'] .typingSentences header b { color: var(--typing-muted); }
-:root[data-theme='dark'] .typingExercise, :root[data-theme='dark'] .typingSentenceStage { background: var(--typing-surface); border-color: rgba(226,241,255,.16); box-shadow: 0 18px 44px rgba(0,0,0,.25); }
-:root[data-theme='dark'] .typingSentenceReveal, :root[data-theme='dark'] .typingSentenceStage.is-right .typingSentenceReveal { background: var(--typing-subtle-surface); border-color: #38536d; }
-
-@media (max-width: 680px) {
-  .typingSentences { padding: 18px 14px; }
-  .typingSlot { width: 25px; height: 39px; font-size: 21px; }
-  .typingSlots { gap: 7px 10px; }
-  .typingSentenceReveal > button { width: 100%; }
-  .typingSentenceReveal .speechButton { margin-right: 8px; }
-  .typingSummaryExit { margin: 10px 0 0; }
+.typingSentences {
+  min-height: var(--typing-viewport-height, 100dvh);
+  padding: clamp(16px, 4vw, 48px) clamp(14px, 4vw, 32px) calc(32px + env(safe-area-inset-bottom));
+  color: var(--ink);
+  font-size: 17px;
+  background: var(--page);
 }
-@media (max-width: 360px) { .typingSurfaceInput { font-size: 16px; } }
-@media (max-width: 390px) { .typingSlot { height: 35px; } .typingSlots { gap: 6px 8px; } }
-@media (max-width: 320px) { .typingSlot { height: 33px; } .typingSlots { gap: 5px 6px; } }
-@media (prefers-reduced-motion: reduce) { .typingSentences *, .typingExercise * { animation: none !important; transition: none !important; } }
-@media (prefers-reduced-transparency: reduce) { .typingSentenceStage, .typingSentenceSummary { background: #fff; backdrop-filter: none; } :root[data-theme='dark'] .typingSentenceStage, :root[data-theme='dark'] .typingSentenceSummary { background: #13233b; } }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { :root[data-theme='dark'] .typingSentenceStage, :root[data-theme='dark'] .typingSentenceSummary { background: #13233b; } }
+.typingSentences header, .typingSentenceProgress { width: min(100%, 920px); margin-inline: auto; }
+.typingSentences header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.typingSentences header > div { display: flex; flex-wrap: wrap; gap: 12px; color: var(--ink-muted); font-size: 15px; }
+.typingSentences header b { color: var(--ink); }
+.typingSentenceProgress { height: 4px; overflow: hidden; border-radius: var(--radius-pill); background: var(--surface-strong); margin-top: 16px; }
+.typingSentenceProgress i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--primary); transform-origin: left center; transition: transform 200ms var(--ease-standard); }
+.typingSentenceStage, .typingSentenceSummary { width: min(100%, 760px); margin: clamp(36px, 9vh, 92px) auto 0; text-align: center; }
+.typingSentenceKicker { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingSentenceStage h1, .typingExercise:not(.contextExercise) .exercisePrompt { margin: 16px auto 12px; max-width: 20ch; color: var(--ink); font-family: var(--font-sans); font-size: clamp(28px, 4vw, 34px); font-weight: 650; line-height: 1.22; letter-spacing: -.03em; overflow-wrap: anywhere; }
+.typingSentenceInstruction, .typingHint { color: var(--ink-muted); font-size: 15px; line-height: 22px; }
+.typingSentenceInstruction { margin: 0; }
+.typingExercise { width: min(100%, 720px); margin: auto; text-align: center; }
+.typingExercise .exerciseKicker { margin: 0; color: var(--ink-muted); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0; }
+.typingExercise .exerciseInstruction { margin: 6px 0 0; color: var(--ink-muted); }
+.typingHint { margin: 6px auto 0; }
+/* Material and accessibility fallbacks come from the canonical .glass class. */
+.typingSurface { width: min(100%, 640px); margin: 28px auto 0; padding: 20px; border-radius: 26px; }
+.typingSlots { display: flex; align-items: flex-end; justify-content: center; flex-wrap: wrap; gap: 8px 12px; min-height: 64px; margin-bottom: 16px; }
+.typingSlotWord { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; max-width: 100%; }
+.typingSlot { display: grid; width: 28px; height: 42px; place-items: center; border-bottom: 2px solid var(--line-strong); color: var(--ink); font-size: 22px; font-weight: 650; }
+.typingSurfaceInput { box-sizing: border-box; display: block; width: 100%; min-height: 56px; border: 0; border-radius: 14px; background: var(--surface-muted); color: var(--ink); padding: 14px 16px; font: inherit; font-size: 17px; line-height: 24px; text-align: center; resize: none; scroll-margin-block-start: max(16px, var(--typing-viewport-offset, 0px)); }
+.typingSurfaceInput::placeholder { color: var(--ink-muted); opacity: 1; }
+.typingSurfaceInput:focus { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 3px var(--focus-ring); }
+.typingSurfaceInput:disabled { opacity: 1; -webkit-text-fill-color: var(--ink); }
+.typingSurfaceTextarea { min-height: 72px; text-align: left; }
+.typingSubmit { width: 100%; margin-top: 12px; }
+.typingSubmit kbd { border-radius: 6px; background: rgb(255 255 255 / .18); padding: 2px 6px; font: inherit; font-size: 13px; }
+.typingKeyboardHelp { margin: 9px 0 0; color: var(--ink); font-size: 13px; line-height: 18px; }
+.typingSentenceReveal { box-sizing: border-box; width: min(100%, 640px); margin: 28px auto 0; padding: 20px; border-radius: 26px; background: color-mix(in srgb, var(--amber) 14%, var(--surface)); text-align: left; animation: typingFeedbackIn 200ms var(--ease-standard) both; }
+.typingSentenceReveal.right { background: color-mix(in srgb, var(--success) 14%, var(--surface)); }
+.typingSentenceResult { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+.typingSentenceResultIcon { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; color: var(--ink); }
+.typingSentenceComparison { display: grid; gap: 12px; margin-block: 16px; }
+.typingSentenceComparison > div { padding: 0; }
+.typingSentenceComparison > div > span { color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingSentenceReveal p { margin: 6px 0 0; color: var(--ink); font-size: clamp(18px, 2.5vw, 23px); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.typingWordDifference { color: inherit; background: var(--amber-soft); border-radius: 3px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.typingSentenceReveal small { display: block; color: var(--ink); font-size: 13px; line-height: 18px; }
+.typingSentenceRevealActions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 16px; }
+.typingSentenceRevealActions .speechButton { margin-right: auto; }
+.typingSentenceSummary h1 { margin: 0; color: var(--ink); font-size: clamp(28px, 4vw, 34px); letter-spacing: -.03em; }
+.typingSentenceSummary p { color: var(--ink-muted); line-height: 26px; }
+.typingSentenceSummary [data-slot='button'] { margin: 4px; }
+@keyframes typingFeedbackIn { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: scale(1); } }
+@media (max-width: 620px) {
+  .typingSentences { padding-top: 14px; }
+  .typingSentenceStage, .typingSentenceSummary { margin-top: clamp(22px, 6vh, 48px); }
+  .typingSurface { padding: 16px; border-radius: 24px; }
+  .typingSentenceRevealActions { align-items: stretch; flex-wrap: wrap; }
+  .typingSentenceRevealActions [data-slot='button'] { flex: 1 1 180px; }
+}
+/* visualViewport can shrink for the keyboard without changing CSS media height. */
+:root[data-typing-compact] .typingSentences { padding-top: 8px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+:root[data-typing-compact] .typingSentenceProgress { margin-top: 8px; }
+:root[data-typing-compact] .typingSentenceStage, :root[data-typing-compact] .typingSentenceSummary { margin-top: 12px; }
+:root[data-typing-compact] .typingSentenceStage h1 { margin: 8px auto; }
+:root[data-typing-compact] .typingSentenceInstruction, :root[data-typing-compact] .typingKeyboardHelp { display: none; }
+:root[data-typing-compact] .typingSurface { margin-top: 12px; padding: 12px; }
+:root[data-typing-compact] .typingSlots { display: none; }
+:root[data-typing-compact] .typingSentenceReveal { margin-top: 12px; padding: 16px; }
+:root[data-typing-compact] .typingSentenceComparison { margin-block: 12px; }
+@media (max-width: 320px) { .typingSurface { padding: 14px; } .typingSlot { width: 22px; } }
+@media (prefers-reduced-motion: reduce) { .typingSentenceProgress i, .typingSentenceReveal { transition: none; animation: none; } }
+@media (forced-colors: active) {
+  .typingSurfaceInput, .typingSentenceReveal, .typingSentenceComparison > div { color: CanvasText; background: Canvas; border: 1px solid ButtonText; }
+  .typingSurfaceInput:focus { outline-color: Highlight; }
+  .typingWordDifference { color: CanvasText; background: Canvas; }
+}

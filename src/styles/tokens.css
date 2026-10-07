@@ -1,5 +1,6 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", system-ui, "Segoe UI", "Noto Sans CJK SC", sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Hiragino Sans GB", system-ui, "Segoe UI", "Noto Sans CJK SC", sans-serif;
+  font-family: var(--font-sans);
   font-synthesis: none;
   color: #1D1D1F;
   background: #F5F5F7;

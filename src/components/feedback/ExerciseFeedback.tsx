@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, ChevronDown, ChevronUp, RotateCcw, X } from 'lucide-react'
+import { AlertCircle, Check, ChevronDown, ChevronUp, RotateCcw } from 'lucide-react'
 import type { Word } from '../../features/words/types'
 import type { SessionItem } from '../../learning/types'
+import { Button } from '../ui/button'
 
 function differenceHint(answer: string, expected: string) {
   if (!answer) return ''
@@ -32,24 +33,23 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, onContin
 
   return <section className={`feedbackDock ${result}`} role="status" aria-live="polite">
     <div className="feedbackDockMain">
-      <div className="feedbackStateIcon" aria-hidden="true">{wrong ? <X size={20}/> : <Check size={20}/>}</div>
+      <div className="feedbackStateIcon" aria-hidden="true">{wrong ? <AlertCircle size={20}/> : <Check size={20}/>}</div>
       <div className="feedbackDockBody">
-        <span className="feedbackEyebrow">{wrong ? '继续纠正' : '保持节奏'}</span>
-        <h2>{wrong ? '这次差一点' : '回忆正确'}</h2>
-        {!wrong ? <p className="feedbackWordLine"><b>{word.en}</b><span>·</span>{word.zh}</p> : <>
+        <h2>{wrong ? '与参考表达不同' : '回忆正确'}</h2>
+        {!wrong ? <p className="feedbackWordLine"><b lang="en">{word.en}</b><span>{word.zh}</span></p> : <>
           <div className="answerCompare">
-            <div><span>你的答案</span><strong className="answerWrong">{submittedAnswer || '未选择正确答案'}</strong></div>
-            <div><span>正确答案</span><strong>{word.en}</strong></div>
+            <div><span>你的答案</span><strong lang="en" className="answerWrong">{submittedAnswer || '未选择正确答案'}</strong></div>
+            <div><span>参考表达</span><strong lang="en" className={item.exerciseType === 'typing' ? 'answerReferenceDifference' : undefined}>{word.en}</strong></div>
           </div>
           {hint && <p className="differenceHint">{hint}</p>}
           <p className="retryPromise"><RotateCcw size={15}/>{retryMessage}</p>
         </>}
       </div>
-      <button ref={continueRef} className="primaryButton feedbackContinue" type="button" aria-keyshortcuts="Enter" onClick={onContinue} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); onContinue() } }}>继续 · Enter <ArrowRight size={17}/></button>
+      <Button ref={continueRef} className="feedbackContinue" type="button" aria-keyshortcuts="Enter" onClick={onContinue} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); onContinue() } }}>继续 <kbd>Enter</kbd></Button>
     </div>
     {wrong && <div className="feedbackExplain">
       <button type="button" className="feedbackExplainToggle" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>为什么？ {expanded ? <ChevronUp size={16}/> : <ChevronDown size={16}/>}</button>
-      {expanded && <div className="feedbackExplainBody"><div><b>{word.en}</b><span>{word.level} · {word.category}{word.meanings?.[0]?.partOfSpeech ? ` · ${word.meanings[0].partOfSpeech}` : ''}</span></div><p>{word.zh}</p>{word.meanings?.[0]?.usageNote && <p className="feedbackUsage">{word.meanings[0].usageNote}</p>}{word.meanings && word.meanings.length > 1 && <details className="feedbackMeanings"><summary>更多释义</summary><ol>{word.meanings.slice(1).map(meaning => <li key={meaning.text}>{meaning.text}{meaning.usageNote && <small>{meaning.usageNote}</small>}</li>)}</ol></details>}{word.collocations?.length ? <p className="feedbackUsage">常见搭配：{word.collocations.slice(0, 2).join(' · ')}</p> : null}<blockquote>{word.example}<span>{word.exampleZh}</span></blockquote></div>}
+      {expanded && <div className="feedbackExplainBody"><div><b lang="en">{word.en}</b><span>{word.level}</span><span>{word.category}</span>{word.meanings?.[0]?.partOfSpeech && <span>{word.meanings[0].partOfSpeech}</span>}</div><p>{word.zh}</p>{word.meanings?.[0]?.usageNote && <p className="feedbackUsage">{word.meanings[0].usageNote}</p>}{word.meanings && word.meanings.length > 1 && <details className="feedbackMeanings"><summary>更多释义</summary><ol>{word.meanings.slice(1).map(meaning => <li key={meaning.text}>{meaning.text}{meaning.usageNote && <small>{meaning.usageNote}</small>}</li>)}</ol></details>}{word.collocations?.length ? <p className="feedbackUsage">常见搭配：{word.collocations.slice(0, 2).join('、')}</p> : null}<blockquote><span lang="en">{word.example}</span><span>{word.exampleZh}</span></blockquote></div>}
     </div>}
   </section>
 }

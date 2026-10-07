@@ -36,7 +36,7 @@ test('sentence retries each wrong core lesson at most once without exceeding cor
   }
 
   expect(screen.getByLabelText('已完成 6 / 6')).toBeTruthy()
-  expect(screen.getByText('FIXED TARGET · 再试一次')).toBeTruthy()
+  expect(screen.getByText('再试一次')).toBeTruthy()
   input = screen.getByRole('textbox', { name: '输入英文目标句' })
   await user.type(input, 'still not the target')
   await user.keyboard('{Enter}')

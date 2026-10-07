@@ -3,7 +3,7 @@ import { TypingSurface } from '../typing/TypingSurface'
 import { stripTrailingChineseFullStops } from '../../lib/text'
 
 export function TypingExercise({ word, value, disabled, onChange, onSubmit }: { word: Word; value: string; disabled?: boolean; onChange: (value: string) => void; onSubmit: () => void }) {
-  return <section className="exerciseCard typingExercise">
+  return <section className="typingExercise">
     <div className="exerciseKicker">主动回忆</div>
     <p className="exerciseInstruction">输入单词。英文答案会在提交后显示。</p>
     <h1 className="exercisePrompt">{word.zh}</h1>

@@ -1,4 +1,4 @@
-import { ArrowRight, Check, RotateCcw } from 'lucide-react'
+import { Check, RotateCcw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChoiceExercise } from '../components/exercise/ChoiceExercise'
 import { ExerciseShell } from '../components/exercise/ExerciseShell'
@@ -7,6 +7,9 @@ import { TypingExercise } from '../components/exercise/TypingExercise'
 import { ContextChoiceExercise } from '../components/exercise/ContextChoiceExercise'
 import { ClozeExercise } from '../components/exercise/ClozeExercise'
 import { ExerciseFeedback } from '../components/feedback/ExerciseFeedback'
+import { useTypingViewport } from '../components/typing/useTypingViewport'
+import { Button } from '../components/ui/button'
+import { Modal } from '../components/common/Modal'
 import type { Word } from '../features/words/types'
 import { createChoiceOptions, isTypingCorrect } from '../learning/exercises'
 import type { ActiveSessionSnapshot } from '../learning/activeSession'
@@ -40,12 +43,15 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   reviewHistory?: ReviewEvent[]
   reviewContextByWordId?: ReviewContextByWordId
 }) {
+  useTypingViewport()
   const completionHandler = onSessionComplete ?? onComplete
   const initial = useMemo(() => initialSnapshot?.queue ?? buildInitialQueue(mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId), [initialSnapshot, mode, dueWords, newWords, reviewReason, reviewHistory, reviewContextByWordId])
   const sessionIdRef = useRef(initialSnapshot?.id ?? globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`)
   const startedAtRef = useRef(initialSnapshot?.startedAt ?? new Date().toISOString())
   const completionNotifiedRef = useRef(false)
   const waitingButtonRef = useRef<HTMLButtonElement>(null)
+  const exitButtonRef = useRef<HTMLButtonElement>(null)
+  const exitCancelButtonRef = useRef<HTMLButtonElement>(null)
   const [queue, setQueue] = useState<SessionItem[]>(initial)
   const [coreTotal, setCoreTotal] = useState(() => initialSnapshot?.coreTotal ?? initial.filter(item => item.core).length)
   const [completedCore, setCompletedCore] = useState(() => initialSnapshot?.completedCore ?? 0)
@@ -57,6 +63,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const [results, setResults] = useState<SessionResults>(() => initialSnapshot?.results ?? {})
   const [finished, setFinished] = useState(false)
   const [focusedRetry, setFocusedRetry] = useState(false)
+  const [exitConfirmOpen, setExitConfirmOpen] = useState(false)
 
   const current = useMemo(() => selectNextItem(queue, step, lastWordId), [queue, step, lastWordId])
   const word = current ? allWords.find(item => item.id === current.wordId) : undefined
@@ -149,7 +156,8 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   }
 
   const requestExit = () => {
-    if (step === 0 || confirm('退出当前学习？已提交的学习记录会保留。')) onExit()
+    if (step === 0) onExit()
+    else setExitConfirmOpen(true)
   }
 
   const retryWeakWords = () => {
@@ -171,7 +179,6 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   if (finished || (!current && queue.length === 0)) return <ExerciseShell completed={coreTotal} total={coreTotal} onExit={onExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <section className="sessionSummary exerciseCard">
       <div className="summaryIcon"><Check size={28}/></div>
-      <span className="exerciseKicker">SESSION COMPLETE</span>
       <h1>{focusedRetry ? '错词加练完成了' : mode === 'daily' ? '今天这一组完成了' : '本轮复习完成了'}</h1>
       <p className="summaryLead">{completedCore} 个核心步骤已经完成。错误也已经进入后续复习记录，不需要为了数字继续反复刷题。</p>
       <div className="summaryMetrics" aria-label="本轮学习总结">
@@ -179,8 +186,8 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
         <div><strong>{summary.wordsWithErrors}</strong><span>曾答错</span></div>
         <div><strong>{summary.retryAttempts}</strong><span>已重试</span></div>
       </div>
-      {weakWords.length > 0 && <div className="summaryWeak"><span>需要再留意</span><p>{weakWords.slice(0, 5).map(item => item.en).join(' · ')}</p></div>}
-      <div className="summaryActions"><button className="primaryButton sessionPrimary" onClick={onExit}>返回今日 <ArrowRight size={18}/></button>{weakWords.length > 0 && <button className="textButton summaryRetry" onClick={retryWeakWords}><RotateCcw size={16}/> 再练错词</button>}</div>
+      {weakWords.length > 0 && <div className="summaryWeak"><span>需要再留意</span><p lang="en">{weakWords.slice(0, 5).map(item => item.en).join('、')}</p></div>}
+      <div className="summaryActions"><Button className="sessionPrimary" onClick={onExit}>返回今日</Button>{weakWords.length > 0 && <Button variant="secondary" className="summaryRetry" onClick={retryWeakWords}><RotateCcw size={16}/>再练错词</Button>}</div>
     </section>
   </ExerciseShell>
 
@@ -189,18 +196,18 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
       <span className="exerciseKicker">稍后再练</span>
       <h1>下一步正在准备。</h1>
       <p>错词会在合适的步骤再次出现。</p>
-      <button ref={waitingButtonRef} className="primaryButton sessionPrimary" type="button" aria-keyshortcuts="Enter" onClick={() => { setStep(value => value + 1); setLastWordId(undefined) }}>继续 · Enter <ArrowRight size={18}/></button>
+      <Button ref={waitingButtonRef} className="sessionPrimary" type="button" aria-keyshortcuts="Enter" onClick={() => { setStep(value => value + 1); setLastWordId(undefined) }}>继续 <kbd>Enter</kbd></Button>
     </section>
   </ExerciseShell>
 
   if (!word) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
-    <section className="sessionWaiting exerciseCard" aria-live="polite"><span className="exerciseKicker">内容不可用</span><h1>这组内容已更新。</h1><p>当前词条暂时无法加载，请返回后重新开始。</p><button className="primaryButton sessionPrimary" type="button" onClick={onExit}>返回今日 <ArrowRight size={18}/></button></section>
+    <section className="sessionWaiting exerciseCard" aria-live="polite"><span className="exerciseKicker">内容不可用</span><h1>这组内容已更新。</h1><p>当前词条暂时无法加载，请返回后重新开始。</p><Button className="sessionPrimary" type="button" onClick={onExit}>返回今日</Button></section>
   </ExerciseShell>
 
   const feedback = pendingFeedback?.itemId === current.id ? pendingFeedback.result : undefined
   const submittedAnswer = feedback ? pendingFeedback?.submittedAnswer : current.exerciseType === 'choice' || current.exerciseType === 'context-choice' ? selected : current.exerciseType === 'typing' || current.exerciseType === 'cloze' ? answer : undefined
 
-  return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
+  return <><ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} exitButtonRef={exitButtonRef} progressLabel={progressLabel} progressTitle={progressLabel}>
     <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}`}>
       {current.exerciseType === 'intro' && <IntroExercise word={word} onContinue={() => advance()}/>}
       {current.exerciseType === 'choice' && <ChoiceExercise word={word} options={options} selected={selected} disabled={Boolean(feedback)} onSelect={choose} onSubmit={submitChoice}/>}
@@ -210,4 +217,9 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
       {feedback && <ExerciseFeedback result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} onContinue={() => advance(feedback === 'right')}/>}
     </div>
   </ExerciseShell>
+  <Modal open={exitConfirmOpen} onClose={() => setExitConfirmOpen(false)} triggerRef={exitButtonRef} initialFocusRef={exitCancelButtonRef} ariaLabel="确认退出学习" className="sessionExitDialog">
+    <h2>退出当前学习？</h2>
+    <p>已提交的学习记录会保留。</p>
+    <div className="sessionExitDialogActions"><Button ref={exitCancelButtonRef} variant="secondary" type="button" onClick={() => setExitConfirmOpen(false)}>继续学习</Button><Button type="button" onClick={onExit}>退出学习</Button></div>
+  </Modal></>
 }
