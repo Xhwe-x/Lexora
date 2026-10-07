@@ -23,6 +23,8 @@ Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习�
 - 单词练习可按 All / A1 / A2 / B1 筛选，并以 5、10 或 20 个为一组浏览完整的 76 词目录。
 - 手动单词练习沿用现有会话、错题回队和可恢复的活动会话；如果已有未完成会话，会先恢复该会话。
 - 句子练习使用 6 条固定目标句，以规范化匹配判定是否与目标一致。其他自然表达会作为与参考表达不同来呈现，而不会被诊断为“错误英语”。
+- 打字支持可关闭的轻按键音效与音量调整；声音由 Web Audio 本地合成，不下载参考视频或第三方声音资源。
+- 句子默认使用整句输入；可在“练习偏好”切换逐词引导，用空格换词、Enter 检查。提交后可切换词级对照与六条固定课程的人工句子拆解。
 
 ### 学习闭环
 
@@ -33,9 +35,11 @@ Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习�
 
 ## 界面预览
 
-| 首页 | 深色单词练习 | 移动端句子练习 |
+| 首页 | 深色单词库 | 移动端句子拆解 |
 | --- | --- | --- |
-| [![首页桌面版](docs/screenshots/typing-primary/final/desktop.jpg)](docs/screenshots/typing-primary/final/desktop.jpg) | [![深色单词练习](docs/screenshots/typing-primary/final/word-dark.jpg)](docs/screenshots/typing-primary/final/word-dark.jpg) | [![移动端句子练习](docs/screenshots/typing-primary/final/sentence-mobile.jpg)](docs/screenshots/typing-primary/final/sentence-mobile.jpg) |
+| [![首页桌面浅色](docs/screenshots/apple-glass/home-desktop-light.jpg)](docs/screenshots/apple-glass/home-desktop-light.jpg) | [![深色单词库](docs/screenshots/apple-glass/words-desktop-dark.jpg)](docs/screenshots/apple-glass/words-desktop-dark.jpg) | [![移动端句子拆解](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg)](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg) |
+
+上表为当前本地 Apple Glass 实现的实际截图。历史公开基线截图见[打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)；本轮五页、菜单展开与打字状态的完整证据及验收边界见[本轮实施与验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。这些本地提交尚未上传 GitHub。
 
 ## 开始使用
 
@@ -63,6 +67,7 @@ Lexora 将学习记录保存在当前浏览器 origin 的 `localStorage` 中；�
 - 句子练习不标记 Daily 完成，也不写入单词 SRS 事件；它仅在内存中保存，刷新页面会重新开始。
 - 单词会话快照可恢复，保证刷新或返回后不会静默丢失当前会话。
 - 外观切换仅作用于当前页面会话；刷新后回到系统外观偏好。
+- 打字声音、音量和句子输入方式单独保存在 `lexora.practice.ui.v1`，不进入学习记录、活动会话或同步 schema。重置学习记录不清除这项个人界面偏好。
 
 ## 可选同步与安全边界
 
@@ -79,11 +84,11 @@ Lexora 将学习记录保存在当前浏览器 origin 的 `localStorage` 中；�
 - 本地维护的 shadcn 风格 Button（Radix Slot、CVA、`clsx`、`tailwind-merge`）
 - Vitest、Node test runner、ESLint
 
-界面以 Apple-like Liquid Glass 为导航和设置控制的材质边界，题面与输入框保持实色以保证专注和可读性；深色模式、响应式布局与 reduced-motion 回退均在当前实现范围内。
+界面以 Apple-like Liquid Glass 为控制层材质：导航、工具条、弹窗、下拉面板与打字输入面板外壳使用玻璃；题面、原生输入主体、反馈、单词卡和阅读正文保持实色。未启用 Tailwind Preflight，也未增加 UI 或动画依赖。代码包含无 blur、减少透明度、高对比、强制系统色和减少动态效果的回退；真实设备与偏好模式的未验证项见验收报告。
 
 ## 验证
 
-当前上传前的完整验证运行：
+项目现有完整验证命令：
 
 ```bash
 npm run lint
@@ -94,7 +99,7 @@ npm test
 npm run build
 ```
 
-也可以用 `npm run verify` 顺序执行以上检查。最后一次完整验证通过：145 个领域测试、9 个服务端测试、12 个模块测试、15 个文件中的 53 个 Vitest 测试，以及 TypeScript/Vite 生产构建。详细范围、已验证内容和未验证边界见 [docs/TYPING_PRIMARY_IMPLEMENTATION.md](docs/TYPING_PRIMARY_IMPLEMENTATION.md)。
+也可以用 `npm run verify` 顺序执行以上检查。2026-10-07 的本地更新验证通过：145 个领域测试、9 个服务端测试、12 个模块测试、28 个文件中的 113 个 Vitest 测试，以及 TypeScript/Vite 生产构建。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。
 
 ## 许可
 

@@ -1,6 +1,6 @@
 # Lexora File Manifest — v1.0.0
 
-此清单描述当前公开代码库的主要职责，而非逐文件 API 参考。
+此清单描述当前工作树的主要职责，而非逐文件 API 参考；本地分支更新不代表已经公开上传。
 
 ## 应用与界面
 
@@ -22,7 +22,8 @@
 - `src/features/sync/` — 可选同步状态的客户端与校验。
 - `src/learning/` — 每日计划、会话队列、测评、历史、复习与活动会话领域逻辑。
 - `src/lib/` — 存储、文本、语音和通用工具。
-- `src/components/typing/` — 单词与句子练习共用的输入界面。
+- `src/components/typing/` — 共用输入、逐词辅助、视口适配、独立界面偏好、本地按键音效、词级对照与人工固定句子拆解。
+- `src/components/common/` — 自定义 GlassSelect/Listbox、滑动分段控件、Modal 焦点边界、离散数量步进器、收缩标题与玻璃弹层协调。
 
 ## 服务与可复用模块
 
@@ -42,5 +43,6 @@
 - `README.md` — 使用入口、行为边界、开发命令与公开说明。
 - `CHANGELOG.md` — 当前发布记录。
 - `docs/TYPING_PRIMARY_IMPLEMENTATION.md` — 打字优先改动的实现、验证与限制。
+- `docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md`、`docs/screenshots/apple-glass/` — 本地 Apple Glass 更新的代码、实际截图、测试、兼容性与未验证项。
 - `docs/` — 架构、设计与历史实施记录。
 - `LICENSE`、`LICENSES/`、`SOURCES.md`、`docs/LICENSE-NOTES.md` — 许可与来源边界。
