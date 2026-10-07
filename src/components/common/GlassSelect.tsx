@@ -68,6 +68,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   const openListbox = (index = selectedIndex) => {
     if (disabled || options.length === 0) return
     setActiveIndex(index)
+    setPosition(null)
     setOpen(true)
   }
 
@@ -143,10 +144,10 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
 
   const mounted = open && position !== null
   useLayoutEffect(() => {
-    if (mounted) listRef.current?.focus()
+    if (mounted) listRef.current?.focus({ preventScroll: true })
     else if (restoreFocusRef.current) {
       restoreFocusRef.current = false
-      triggerRef.current?.focus()
+      triggerRef.current?.focus({ preventScroll: true })
     }
   }, [mounted])
 

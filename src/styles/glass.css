@@ -16,7 +16,7 @@
 }
 .glassSelectPopover { border-radius: 16px; }
 .segmentedControl { border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-muted); box-shadow: none; }
-.glassModal { animation: glassPanelIn var(--motion-page) var(--ease-standard) backwards; }
+.glassModal { --ink-muted: var(--ink); animation: glassPanelIn var(--motion-page) var(--ease-standard) backwards; }
 .glass :is(button, [role="option"], [data-slot="button"]) { color: var(--ink); }
 .glass [data-slot="button"][data-variant="default"] { color: #FFFFFF; }
 .glass [data-slot="button"][data-variant="ghost"]:hover { color: var(--ink); background: var(--surface-muted); }

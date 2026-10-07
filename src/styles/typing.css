@@ -48,7 +48,7 @@
 .typingSurfaceInput:disabled { opacity: 1; -webkit-text-fill-color: var(--ink); }
 .typingSurfaceTextarea { min-height: 78px; text-align: left; font-size: clamp(20px, 2.2vw, 23px); line-height: 1.45; }
 .typingSubmit { width: 100%; margin-top: 12px; }
-.typingSubmit kbd { border-radius: 6px; background: rgb(255 255 255 / .18); padding: 2px 6px; font: inherit; font-size: 13px; }
+.typingSubmit kbd { border-radius: 6px; background: rgb(0 0 0 / .14); padding: 2px 6px; font: inherit; font-size: 13px; }
 .typingKeyboardHelp { margin: 9px 0 0; color: var(--ink); font-size: 13px; line-height: 18px; }
 .typingSentenceReveal { box-sizing: border-box; width: min(100%, 640px); margin: 28px auto 0; padding: 20px; border-radius: 26px; background: color-mix(in srgb, var(--amber) 14%, var(--surface)); text-align: left; animation: typingFeedbackIn 200ms var(--ease-standard) both; }
 .typingSentenceReveal.right { background: color-mix(in srgb, var(--success) 14%, var(--surface)); }
