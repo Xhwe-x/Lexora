@@ -16,10 +16,11 @@
 }
 .glassSelectPopover { border-radius: 16px; }
 .segmentedControl { border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--surface-muted); box-shadow: none; }
-.glassSelectPopover, .glassModal { animation: glassPanelIn var(--motion-page) var(--ease-standard) both; }
+.glassModal { animation: glassPanelIn var(--motion-page) var(--ease-standard) backwards; }
 .glass :is(button, [role="option"], [data-slot="button"]) { color: var(--ink); }
 .glass [data-slot="button"][data-variant="default"] { color: #FFFFFF; }
 .glass [data-slot="button"][data-variant="ghost"]:hover { color: var(--ink); background: var(--surface-muted); }
+.glass :is(.sidebarNote, .sidebarProfile small, .sidebarProfile p) { color: var(--ink); }
 .modalBackdrop:has(.glassModal), .editorBackdrop:has(.glassModal), .readerImportBackdrop:has(.glassModal) { backdrop-filter: none; }
 :root[data-glass-overlay] .glass:not(.glassModal):not(.glassSelectPopover) { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root:has(.glassSelectPopover) .glassModal { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }

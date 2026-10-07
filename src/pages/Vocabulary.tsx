@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import '../styles/vocabulary.css'
 import { WordCard } from '../components/WordCard'
 import { VocabularyToolbar } from '../components/words/VocabularyToolbar'
+import { Button } from '../components/ui/button'
 import { filterVocabulary, type VocabularyFilters } from '../features/words/filter'
 import { getWordStatusLabel } from '../features/words/presentation'
 import type { Word, WordProgress } from '../features/words/types'
@@ -35,8 +36,8 @@ export function Vocabulary({ allWords, progress, history = [], initialFilters: p
   const clearFilters = () => changeFilters(initialFilters)
 
   return <div className="pageStack pageEnter vocabularyPage">
-    <div className="pageHeading vocabularyHeading"><div><span className="eyebrow">VOCABULARY</span><h1>单词库</h1><p>按学习状态、路径或最近记录浏览词汇。</p></div></div>
+    <div className="pageHeading vocabularyHeading"><div><h1>单词库</h1><p>按学习状态、路径或最近记录浏览词汇。</p></div></div>
     <VocabularyToolbar filters={filters} onChange={changeFilters} resultCount={words.length}/>
-    {words.length ? compactList ? <div className="vocabularyCompactList" aria-label="单词列表">{words.map(word => <article className="vocabularyCompactRow glassDense" key={word.id}><div><strong>{word.en}</strong><span>{word.zh}</span></div><span>{getWordStatusLabel(progress[word.id])}</span></article>)}</div> : <div className="wordGrid vocabularyDesktopGrid" aria-label="单词列表">{words.map(word => <WordCard key={word.id} word={word} progress={progress[word.id]}/>)}</div> : <section className="reviewEmpty vocabularyEmpty glassSurface"><h2>没有匹配的单词</h2><p>可以清除筛选，回到完整词库。</p><button className="secondaryButton" type="button" onClick={clearFilters}>清除筛选</button></section>}
+    {words.length ? compactList ? <div className="vocabularyCompactList" aria-label="单词列表">{words.map(word => <article className="vocabularyCompactRow" key={word.id}><div><strong lang="en">{word.en}</strong><span>{word.zh}</span></div><span>{getWordStatusLabel(progress[word.id])}</span></article>)}</div> : <div className="wordGrid vocabularyDesktopGrid" aria-label="单词列表">{words.map(word => <WordCard key={word.id} word={word} progress={progress[word.id]}/>)}</div> : <section className="reviewEmpty vocabularyEmpty"><h2>没有匹配的单词</h2><p>可以清除筛选，回到完整词库。</p><Button variant="secondary" type="button" onClick={clearFilters}>清除筛选</Button></section>}
   </div>
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type MouseEvent, type PointerEvent } from 'react'
 
 type CountStepperProps = {
   value: number
@@ -15,7 +15,8 @@ export function CountStepper({ value, values, onChange, ariaLabel }: CountSteppe
   const holdTimer = useRef<number | null>(null)
   const repeatTimer = useRef<number | null>(null)
   const held = useRef(false)
-  const ignoreNextClick = useRef(false)
+  const suppressedClickTarget = useRef<HTMLButtonElement | null>(null)
+  const pointerId = useRef<number | null>(null)
   const valueRef = useRef(value)
   const valuesRef = useRef(values)
   const onChangeRef = useRef(onChange)
@@ -30,7 +31,23 @@ export function CountStepper({ value, values, onChange, ariaLabel }: CountSteppe
     repeatTimer.current = null
   }
 
-  useEffect(() => clearHold, [])
+  useEffect(() => {
+    const stopOutsideHold = () => {
+      if (pointerId.current !== null) {
+        pointerId.current = null
+        clearHold()
+      }
+    }
+    window.addEventListener('pointerup', stopOutsideHold)
+    window.addEventListener('pointercancel', stopOutsideHold)
+    window.addEventListener('blur', stopOutsideHold)
+    return () => {
+      window.removeEventListener('pointerup', stopOutsideHold)
+      window.removeEventListener('pointercancel', stopOutsideHold)
+      window.removeEventListener('blur', stopOutsideHold)
+      clearHold()
+    }
+  }, [])
 
   const step = (direction: -1 | 1) => {
     const index = valuesRef.current.indexOf(valueRef.current)
@@ -38,8 +55,11 @@ export function CountStepper({ value, values, onChange, ariaLabel }: CountSteppe
     if (next !== undefined) onChangeRef.current(next)
   }
 
-  const startHold = (direction: -1 | 1) => {
+  const startHold = (event: PointerEvent<HTMLButtonElement>, direction: -1 | 1) => {
     held.current = false
+    suppressedClickTarget.current = null
+    pointerId.current = event.pointerId
+    event.currentTarget.setPointerCapture?.(event.pointerId)
     clearHold()
     holdTimer.current = window.setTimeout(() => {
       held.current = true
@@ -48,14 +68,16 @@ export function CountStepper({ value, values, onChange, ariaLabel }: CountSteppe
     }, HOLD_DELAY)
   }
 
-  const stopHold = () => {
-    if (held.current) ignoreNextClick.current = true
+  const stopHold = (releaseTarget: HTMLButtonElement | null = null) => {
+    if (held.current && releaseTarget !== null) suppressedClickTarget.current = releaseTarget
+    held.current = false
+    pointerId.current = null
     clearHold()
   }
 
-  const onButtonClick = (direction: -1 | 1) => {
-    if (ignoreNextClick.current) {
-      ignoreNextClick.current = false
+  const onButtonClick = (event: MouseEvent<HTMLButtonElement>, direction: -1 | 1) => {
+    if (event.detail !== 0 && suppressedClickTarget.current === event.currentTarget) {
+      suppressedClickTarget.current = null
       return
     }
     step(direction)
@@ -69,10 +91,11 @@ export function CountStepper({ value, values, onChange, ariaLabel }: CountSteppe
     type: 'button' as const,
     disabled,
     'aria-label': label,
-    onPointerDown: () => { if (!disabled) startHold(direction) },
-    onPointerUp: stopHold,
-    onPointerCancel: stopHold,
-    onClick: () => onButtonClick(direction),
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => { if (!disabled) startHold(event, direction) },
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => stopHold(event.currentTarget),
+    onPointerCancel: () => stopHold(),
+    onLostPointerCapture: () => stopHold(),
+    onClick: (event: MouseEvent<HTMLButtonElement>) => onButtonClick(event, direction),
     children: glyph
   })
 

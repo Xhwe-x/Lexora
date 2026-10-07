@@ -1,5 +1,6 @@
-import { ArrowRight, BookOpen, Brain, CheckCircle2, Flame, Languages, Sparkles } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { BookOpen, Brain, CheckCircle2, Flame, Languages, Sparkles } from 'lucide-react'
+import { useMemo, useRef, useState } from 'react'
+import { CollapsedPageTitle } from '../components/common/CollapsedPageTitle'
 import { Settings } from '../components/Settings'
 import type { Word, WordProgress } from '../features/words/types'
 import { calculateStreak, getWeekActivity, type LearningDayRecord } from '../learning/learningHistory'
@@ -51,6 +52,7 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
   onRetakePlacement?: () => void
   onAdjustGoals?: (goal: PlacementGoal) => void
 }) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const week = useMemo(() => getWeekActivity(learningHistory), [learningHistory])
   const today = new Date()
   const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
@@ -75,8 +77,9 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
   const skillInsights = buildSkillInsights(reviewHistory, placementProfile)
 
   return <div className="myPage pageEnter">
+    <CollapsedPageTitle title="我的学习" headingRef={titleRef}/>
     <section className="profileHero">
-      <div className="profileIdentity"><div><h1>我的学习</h1><p>这里汇总你真实的学习记录与当前计划。</p></div></div>
+      <div className="profileIdentity"><div><h1 ref={titleRef}>我的学习</h1><p>这里汇总你真实的学习记录与当前计划。</p></div></div>
       <div className="profileStats">
         <div><Flame aria-hidden="true" size={18}/><strong>{streak}</strong><span>{streak > 0 ? '连续学习天' : '连续学习'}</span></div>
         <div><Languages aria-hidden="true" size={18}/><strong>{learned}</strong><span>已学习词</span></div>
@@ -91,7 +94,7 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
     </section>
 
     <div className="myTwoColumn">
-      <section className="mySection learningPlanCard"><div className="sectionHeading"><div><h2>学习计划</h2></div></div><div className="planNumber"><strong>{dailyCount}</strong><span>个新词 / 天</span></div><p>按当前计划，建议为每日学习预留约 {suggestedMinutes} 分钟。实际用时由你的节奏决定，不作为考核。</p>{placementProfile && <div className="planProfile"><strong>{placementProfile.level === 'B1' ? 'A2 主线 · B1 挑战' : `${placementProfile.level} 主线`}</strong><span>{placementProfile.goal === 'daily' ? '日常英语' : placementProfile.goal === 'exam' ? '考试英语' : '日常 + 考试'} · 日常 {placementProfile.dailyRatio}% / 考试 {placementProfile.examRatio}%</span></div>}<Button className="planStart" onClick={onStartToday}>开始今日学习 <ArrowRight aria-hidden="true" size={16}/></Button>{(onRetakePlacement || (onAdjustGoals && placementProfile)) && <div className="planActions">{onRetakePlacement && <Button variant="ghost" type="button" onClick={onRetakePlacement}>重新测评</Button>}{onAdjustGoals && placementProfile && <div className="goalAdjust"><span>调整目标</span><SegmentedControl className="goalSegmentedControl" ariaLabel="调整学习目标" value={placementProfile.goal} onChange={onAdjustGoals} items={[{ value: 'daily', label: '日常' }, { value: 'exam', label: '考试' }, { value: 'both', label: '两者' }]}/></div>}</div>}</section>
+      <section className="mySection learningPlanCard"><div className="sectionHeading"><div><h2>学习计划</h2></div></div><div className="planNumber"><strong>{dailyCount}</strong><span>个新词 / 天</span></div><p>按当前计划，建议为每日学习预留约 {suggestedMinutes} 分钟。实际用时由你的节奏决定，不作为考核。</p>{placementProfile && <div className="planProfile"><strong>{placementProfile.level === 'B1' ? 'A2 主线 · B1 挑战' : `${placementProfile.level} 主线`}</strong><span>{placementProfile.goal === 'daily' ? '日常英语' : placementProfile.goal === 'exam' ? '考试英语' : '日常 + 考试'} · 日常 {placementProfile.dailyRatio}% / 考试 {placementProfile.examRatio}%</span></div>}<Button className="planStart" onClick={onStartToday}>开始今日学习</Button>{(onRetakePlacement || (onAdjustGoals && placementProfile)) && <div className="planActions">{onRetakePlacement && <Button variant="ghost" type="button" onClick={onRetakePlacement}>重新测评</Button>}{onAdjustGoals && placementProfile && <div className="goalAdjust"><span>调整目标</span><SegmentedControl className="goalSegmentedControl" ariaLabel="调整学习目标" value={placementProfile.goal} onChange={onAdjustGoals} items={[{ value: 'daily', label: '日常' }, { value: 'exam', label: '考试' }, { value: 'both', label: '两者' }]}/></div>}</div>}</section>
       <section className="mySection vocabularyGrowth"><div className="sectionHeading"><div><h2>词汇成长</h2></div></div><GrowthRow label="未学习" count={unlearned} total={allWords.length}/><GrowthRow label="学习中" count={learning} total={allWords.length}/><GrowthRow label="较稳定" count={stable} total={allWords.length}/><Button variant="ghost" onClick={onGoReader}><BookOpen aria-hidden="true" size={15}/> 去阅读中遇见更多词</Button></section>
     </div>
 

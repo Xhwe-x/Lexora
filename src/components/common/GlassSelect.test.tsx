@@ -95,3 +95,17 @@ test('collapses the portal before focus leaves on Tab', async () => {
   expect(screen.queryByRole('listbox', { name: '状态' })).toBeNull()
   expect(document.activeElement).toBe(trigger)
 })
+
+test('uses the custom listbox only and does not render native select options', async () => {
+  const user = userEvent.setup()
+  const { container } = render(<Harness />)
+  const trigger = screen.getByRole('button', { name: '状态' })
+
+  expect(container.querySelector('select')).toBeNull()
+  expect(container.querySelector('option')).toBeNull()
+  await user.click(trigger)
+  expect(screen.getByRole('listbox', { name: '状态' })).toBeTruthy()
+  expect(container.querySelector('select')).toBeNull()
+  expect(document.body.querySelectorAll('select')).toHaveLength(0)
+  expect(screen.getAllByRole('option')).toHaveLength(3)
+})

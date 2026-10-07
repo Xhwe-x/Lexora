@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { CollapsedPageTitle } from '../components/common/CollapsedPageTitle'
 import { ThemeToggle } from '../components/common/ThemeToggle'
 import { Button } from '../components/ui/button'
 import { CountStepper } from '../components/common/CountStepper'
@@ -24,6 +25,7 @@ type HomeProps = {
 }
 
 export function Home({ now = new Date(), dueCount: _dueCount, newWords, completedToday, placementProfile, activeSession, onResume, onStart, onReview, onSettings, onGoWords, onGoReader, onGoReview, onGoMy, onStartTyping, allWords = [], learningHistory = [] }: HomeProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null)
   const [mode, setMode] = useState<'words' | 'sentences'>('words')
   const [level, setLevel] = useState<TypingLevel>('all')
   const [count, setCount] = useState(10)
@@ -51,8 +53,9 @@ export function Home({ now = new Date(), dueCount: _dueCount, newWords, complete
   }
 
   return <div className="typingHome pageEnter">
+    <CollapsedPageTitle title="练习" headingRef={titleRef}/>
     <header className="typingHomeHeader">
-      <div><h1>练习</h1><p>{hasActive ? '保留的练习优先继续。' : '选择练习方式，然后开始。'}</p></div>
+      <div><h1 ref={titleRef}>练习</h1><p>{hasActive ? '保留的练习优先继续。' : '选择练习方式，然后开始。'}</p></div>
       <ThemeToggle/>
     </header>
 

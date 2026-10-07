@@ -11,7 +11,7 @@
 
 .brand strong { display: block; font-size: 14px; letter-spacing: -.2px; }
 
-.brand span { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.brand span { display: block; color: var(--ink); font-size: 13px; margin-top: 2px; }
 
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 
@@ -23,7 +23,7 @@
 
 .sidebar nav button.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
 
-.sidebarNote { margin-top: auto; border-top: 1px solid var(--line); padding: 16px 8px 0; display: flex; gap: 8px; color: var(--ink-faint); font-size: 11px; line-height: 1.5; }
+.sidebarNote { margin-top: auto; border-top: 1px solid var(--line); padding: 16px 8px 0; display: flex; gap: 8px; color: var(--ink); font-size: 13px; line-height: 18px; }
 
 .mainArea { min-width: 0; max-width: 1240px; width: 100%; margin: 0 auto; padding: 44px 52px 84px; }
 
@@ -50,6 +50,30 @@
   font-size: var(--page-subtitle-size);
   line-height: var(--page-subtitle-line-height);
 }
+
+/* A visual continuation of the existing semantic h1; it does not create a
+   second heading or reserve document space. */
+.collapsedPageTitle {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  align-self: flex-start;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin-bottom: -44px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 22px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity var(--motion-control) var(--ease-standard), transform var(--motion-control) var(--ease-standard);
+}
+.collapsedPageTitle.is-visible { opacity: 1; transform: translateY(0); }
 
 .primaryButton, .secondaryButton, .ghostButton, .switchButton, .textButton, .dangerOutline { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: var(--radius-md); cursor: pointer; transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard); }
 
@@ -264,7 +288,7 @@ html, body { background: var(--page); color: var(--ink); }
   .sidebar { position: fixed; bottom: 0; top: auto; left: 0; right: 0; width: 100%; height: auto; z-index: 20; border-right: 0; border-top: 1px solid var(--line); padding: 7px 7px max(7px, env(safe-area-inset-bottom)); background: rgba(251,252,248,.96); }
   .brand, .sidebarNote { display: none; }
   .sidebar nav { flex-direction: row; justify-content: space-around; gap: 2px; }
-  .sidebar nav button { flex: 1; min-width: 0; min-height: 54px; padding: 7px 3px; justify-content: center; flex-direction: column; gap: 3px; font-size: 11px; }
+  .sidebar nav button { flex: 1; min-width: 0; min-height: 54px; padding: 7px 3px; justify-content: center; flex-direction: column; gap: 3px; font-size: 13px; }
   .sidebar nav span { display: block; }
   .mainArea { padding: 28px 16px calc(92px + env(safe-area-inset-bottom)); }
   .pageHeading { flex-direction: column; }
