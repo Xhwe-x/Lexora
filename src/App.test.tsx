@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { todayKey } from './lib/storage'
+import type { SyncState } from './features/sync/client'
 
 const activeSession = {
   version: 1 as const,
@@ -61,4 +62,52 @@ test('root reset confirmation opens before data effects and cancel/Escape preser
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '重置学习记录？' })).toBeNull())
   expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(storedSession)
   expect(document.activeElement).toBe(resetTrigger)
+})
+
+test('backup export reads fresh raw progress and omits a reader record deleted before export', async () => {
+  const user = userEvent.setup()
+  const readerDocument = {
+    id: 'reader-export', title: 'Export reader', text: 'Read this.', updatedAt: '2026-08-30T10:00:00.000Z', scrollProgress: 0,
+    settings: { fontSize: 20, lineHeight: 'comfortable', width: 'standard', font: 'serif' }, source: 'custom', format: 'plain-text'
+  }
+  localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({ ability: { status: 'learning', correct: 1, wrong: 0 } }))
+  localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: '我的' }))
+  await user.click(screen.getByText('数据与隐私'))
+  localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({ ability: { status: 'known', correct: 9, wrong: 0 } }))
+  localStorage.removeItem(STORAGE_KEYS.readerDocument)
+
+  let exported: Blob | undefined
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn((value: Blob) => { exported = value; return 'blob:backup' }) })
+  Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await user.click(screen.getByRole('button', { name: '导出备份' }))
+  await waitFor(() => expect(exported).toBeTruthy())
+  const backup = JSON.parse(await exported!.text()) as { state: SyncState }
+  expect(backup.state.progress).toEqual({ ability: { status: 'known', correct: 9, wrong: 0 } })
+  expect(backup.state).not.toHaveProperty('readerDocument')
+})
+
+test('malformed reader storage blocks backup download and leaves the raw record unchanged', async () => {
+  const user = userEvent.setup()
+  const readerDocument = {
+    id: 'reader-export', title: 'Export reader', text: 'Read this.', updatedAt: '2026-08-30T10:00:00.000Z', scrollProgress: 0,
+    settings: { fontSize: 20, lineHeight: 'comfortable', width: 'standard', font: 'serif' }, source: 'custom', format: 'plain-text'
+  }
+  localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
+  render(<App />)
+  await user.click(screen.getByRole('button', { name: '我的' }))
+  await user.click(screen.getByText('数据与隐私'))
+  localStorage.setItem(STORAGE_KEYS.readerDocument, '{broken')
+
+  const createUrl = vi.fn(() => 'blob:backup')
+  Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createUrl })
+  await user.click(screen.getByRole('button', { name: '导出备份' }))
+  expect(createUrl).not.toHaveBeenCalled()
+  const backupRegion = document.querySelector('.backupControls')
+  expect(backupRegion).toBeTruthy()
+  expect(within(backupRegion as HTMLElement).getByRole('status').textContent).toMatch(/备份|JSON|阅读/)
+  expect(localStorage.getItem(STORAGE_KEYS.readerDocument)).toBe('{broken')
 })

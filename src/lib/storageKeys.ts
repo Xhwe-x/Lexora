@@ -11,6 +11,8 @@ export const STORAGE_KEYS = {
   readerDocument: 'lexora:reader-document',
   readerReviewPack: 'lexora:reader-review-pack',
   activeSession: 'lexora:active-session',
+  backupRecovery: 'lexora:backup-recovery',
+  backupMetadata: 'lexora:backup-metadata',
   syncBackup: 'lexora:sync-backup',
   syncServiceUrl: 'lexora:sync-service-url'
 } as const

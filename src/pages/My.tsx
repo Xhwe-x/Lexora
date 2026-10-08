@@ -6,6 +6,7 @@ import type { Word, WordProgress } from '../features/words/types'
 import { calculateStreak, getWeekActivity, type LearningDayRecord } from '../learning/learningHistory'
 import type { ReviewEvent } from '../learning/reviewHistory'
 import type { SyncState } from '../features/sync/client'
+import type { BackupControlsProps } from '../components/backup/BackupControls'
 import type { PlacementGoal, PlacementProfile } from '../learning/placement'
 import { buildSkillInsights } from '../learning/skillInsights'
 import { SkillInsights } from '../components/common/SkillInsights'
@@ -35,7 +36,7 @@ function formatDate(date?: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' }).format(new Date(`${date}T12:00:00`))
 }
 
-export function My({ allWords, progress, reviewHistory, learningHistory, dailyCount, maxDaily, placementProfile, onCount, onReset, onStartToday, onGoReader, syncSnapshot, onSyncDownload, onRetakePlacement, onAdjustGoals }: {
+export function My({ allWords, progress, reviewHistory, learningHistory, dailyCount, maxDaily, placementProfile, onCount, onReset, onStartToday, onGoReader, syncSnapshot, onSyncDownload, onRetakePlacement, onAdjustGoals, backup }: {
   allWords: Word[]
   progress: Record<string, WordProgress>
   reviewHistory: ReviewEvent[]
@@ -51,6 +52,7 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
   onSyncDownload?: (state: SyncState) => void
   onRetakePlacement?: () => void
   onAdjustGoals?: (goal: PlacementGoal) => void
+  backup?: BackupControlsProps
 }) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const week = useMemo(() => getWeekActivity(learningHistory), [learningHistory])
@@ -102,7 +104,7 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
 
     {milestones.length > 0 && <section className="mySection milestones"><div className="sectionHeading"><div><h2>最近里程碑</h2></div></div><div className="milestoneList">{milestones.slice(-3).reverse().map(item => <div className="milestoneRow" key={item.title}><span className="milestoneIcon"><Sparkles aria-hidden="true" size={17}/></span><div><strong>{item.title}</strong><span>{formatDate(item.date)} 达成</span></div></div>)}</div></section>}
 
-    <Settings dailyCount={dailyCount} max={maxDaily} onCount={onCount} onReset={onReset} syncSnapshot={syncSnapshot} onSyncDownload={onSyncDownload}/>
+    <Settings dailyCount={dailyCount} max={maxDaily} onCount={onCount} onReset={onReset} syncSnapshot={syncSnapshot} onSyncDownload={onSyncDownload} backup={backup}/>
   </div>
 }
 

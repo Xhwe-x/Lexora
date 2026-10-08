@@ -26,6 +26,7 @@ import { clearActiveSession, restoreActiveSession, saveActiveSession, type Activ
 import { getTypingPool, type TypingLevel } from './features/typing/pool'
 import { Modal } from './components/common/Modal'
 import { Button } from './components/ui/button'
+import { applyBackup, readBackupSnapshot, restoreBackupRecovery, type BackupApplyMode, type BackupFile } from './features/backup'
 
 const LEGACY_PROGRESS_KEY = 'english-garden:word-progress'
 const LEGACY_SETTINGS_KEY = 'english-garden:settings'
@@ -286,6 +287,15 @@ export default function App() {
     }
   }
 
+  const getBackupSnapshot = () => {
+    return readBackupSnapshot()
+  }
+  const applyLocalBackup = (file: BackupFile, mode: BackupApplyMode, fingerprint: string) => {
+    applyBackup(file, mode, localStorage, { expectedCurrentFingerprint: fingerprint })
+    location.reload()
+  }
+  const restoreLocalBackup = () => { restoreBackupRecovery(); location.reload() }
+
   const updatePlacementGoal = (goal: PlacementGoal) => {
     if (!placementProfile || placementProfile.goal === goal) return
     const ratios = goal === 'daily' ? { dailyRatio: 100, examRatio: 0 } : goal === 'exam' ? { dailyRatio: 0, examRatio: 100 } : { dailyRatio: 60, examRatio: 40 }
@@ -361,6 +371,6 @@ export default function App() {
     {page === 'words' && <Vocabulary allWords={words} progress={progress} history={reviewHistory}/>}
     {page === 'review' && <Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} activeSession={activeSession} onResume={() => resumeActiveSession()} onGoReader={() => setPage('reader')} onGoWords={() => setPage('words')}/>}
     {page === 'reader' && <Reader allWords={words} progress={progress} interactions={readerInteractions} onInteraction={saveReaderInteraction} onSaveWord={saveReaderWord} onGoReview={openReaderReview}/>}
-    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={requestReset} onStartToday={startDaily} onGoReader={() => setPage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState}/>}
+    {page === 'my' && <My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={requestReset} onStartToday={startDaily} onGoReader={() => setPage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState} backup={{ getSnapshot: getBackupSnapshot, onApply: applyLocalBackup, onRestore: restoreLocalBackup }}/>}
   </main></div><Modal open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} triggerRef={resetTriggerRef} initialFocusRef={resetCancelRef} labelledBy="reset-learning-title" className="confirmationDialog"><h2 id="reset-learning-title">重置学习记录？</h2><p>这会清除 Lexora 与旧版本 English Garden 保存在此浏览器中的学习记录和设置。此操作无法撤销。</p><div className="confirmationActions"><Button ref={resetCancelRef} variant="secondary" type="button" onClick={() => setResetConfirmOpen(false)}>取消</Button><Button variant="destructive" type="button" onClick={resetAll}>重置学习记录</Button></div></Modal></>
 }
