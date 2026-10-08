@@ -68,6 +68,8 @@ Lexora 将学习记录保存在当前浏览器 origin 的 `localStorage` 中；�
 - 单词会话快照可恢复，保证刷新或返回后不会静默丢失当前会话。
 - 外观切换仅作用于当前页面会话；刷新后回到系统外观偏好。
 - 打字声音、音量和句子输入方式单独保存在 `lexora.practice.ui.v1`，不进入学习记录、活动会话或同步 schema。重置学习记录不清除这项个人界面偏好。
+- 可在设置中手动下载和导入本地 JSON 备份；备份只在本机文件选择流程中处理，不会上传。它涵盖当前学习状态和可选练习界面偏好，但固定句子练习进度仅在内存中保存，刷新后会重新开始，因而不会导出。
+- 本地备份与 Remote Sync 相互独立：既有 Remote Sync 的 apply 行为保持不变，也不应被理解为已获得本地备份导入的事务性恢复保护。完整范围、冲突规则与未验证项见 [Stage 0 本地备份实施记录](docs/STAGE0_BACKUP_IMPLEMENTATION.md)。
 
 ## 可选同步与安全边界
 
@@ -99,7 +101,7 @@ npm test
 npm run build
 ```
 
-也可以用 `npm run verify` 顺序执行以上检查。2026-10-07 的本地更新验证通过：145 个领域测试、9 个服务端测试、12 个模块测试、28 个文件中的 113 个 Vitest 测试，以及 TypeScript/Vite 生产构建。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。
+也可以用 `npm run verify` 顺序执行以上检查。2026-10-08 的本地更新验证通过：ESLint、领域测试 145/145、服务端测试 9/9、模块测试 12/12、30 个文件中的 145/145 Vitest 测试，以及 `tsc -b`/Vite 生产构建；总计 311 项，另有 33 个聚焦测试（备份 19、UI 11〔含 StrictMode〕、App 3）。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮界面证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)，本地备份的范围、截图与限制在 [Stage 0 本地备份实施记录](docs/STAGE0_BACKUP_IMPLEMENTATION.md)。
 
 ## 许可
 

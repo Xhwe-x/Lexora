@@ -20,6 +20,7 @@
 - `src/features/reader/` — 阅读内容、导入、音频、阅读状态与文章复习包。
 - `src/features/sentences/` — 固定句子课程数据。
 - `src/features/sync/` — 可选同步状态的客户端与校验。
+- `src/features/backup/` — 本地 JSON 备份封套、严格 schema 校验、导入预览、冲突处理与恢复保护栏。
 - `src/learning/` — 每日计划、会话队列、测评、历史、复习与活动会话领域逻辑。
 - `src/lib/` — 存储、文本、语音和通用工具。
 - `src/components/typing/` — 共用输入、逐词辅助、视口适配、独立界面偏好、本地按键音效、词级对照与人工固定句子拆解。
@@ -44,5 +45,6 @@
 - `CHANGELOG.md` — 当前发布记录。
 - `docs/TYPING_PRIMARY_IMPLEMENTATION.md` — 打字优先改动的实现、验证与限制。
 - `docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md`、`docs/screenshots/apple-glass/` — 本地 Apple Glass 更新的代码、实际截图、测试、兼容性与未验证项。
+- `docs/STAGE0_BACKUP_IMPLEMENTATION.md`、`docs/screenshots/backup-stage0/` — Stage 0 本地备份的实现边界、真实浏览器验收截图、验证结果与未验证项。
 - `docs/` — 架构、设计与历史实施记录。
 - `LICENSE`、`LICENSES/`、`SOURCES.md`、`docs/LICENSE-NOTES.md` — 许可与来源边界。
