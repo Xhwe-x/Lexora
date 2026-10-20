@@ -37,8 +37,8 @@ export function recordSessionAttempt(results: SessionResults, item: SessionItem,
   const next: SessionWordResult = {
     ...previous,
     coreAttempts: previous.coreAttempts + (item.core ? 1 : 0),
-    // Keep the legacy field, but make it the per-word first graded pass count.
-    corePasses: previous.corePasses + (isFirstGradedAttempt && correct ? 1 : 0),
+    // The legacy core counter must remain bounded by actual core attempts.
+    corePasses: previous.corePasses + (item.core && isFirstGradedAttempt && correct ? 1 : 0),
     retryAttempts: previous.retryAttempts + (isRetry ? 1 : 0),
     retryPasses: previous.retryPasses + (isRetry && correct ? 1 : 0),
     errorAttempts: previous.errorAttempts + (isGraded && !correct ? 1 : 0),

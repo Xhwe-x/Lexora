@@ -72,7 +72,8 @@ export function enqueueRetry(queue: SessionItem[], failed: SessionItem, currentS
   const exerciseType: ExerciseType = failed.context
     ? failed.context.type ?? 'context-choice'
     : nextAttempt >= 2 ? 'choice' : failed.exerciseType === 'intro' ? 'choice' : failed.exerciseType
-  const skill = failed.skill ?? (exerciseType === 'choice' ? 'meaning' : exerciseType === 'context-choice' || exerciseType === 'cloze' ? 'context' : 'recall')
+  // Retry escalation can replace typing with choice; derive the skill from that final exercise.
+  const skill = exerciseType === 'choice' ? 'meaning' : exerciseType === 'context-choice' || exerciseType === 'cloze' ? 'context' : 'recall'
   // Keep core attempts at zero. retryCount is separate metadata so strict snapshots remain valid.
   const updatedQueue = queue.map(item => item.wordId === failed.wordId && item.source !== 'retry' ? { ...item, retryCount: Math.max(item.retryCount ?? 0, nextAttempt) } : item)
   const retry: SessionItem = {

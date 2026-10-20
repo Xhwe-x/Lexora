@@ -140,6 +140,80 @@ test('pending feedback is valid and survives restore so a graded item cannot be 
   assert.equal(restored?.pendingFeedback?.result, 'wrong')
 })
 
+test('active session round-trips current assistance and pending practice evidence without changing it', async () => {
+  const mod = await loadActiveSession()
+  const manualItems = [
+    { id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true },
+    { id: 'practice:ability:typing:0:1', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true }
+  ]
+  const withEvidence = {
+    ...snapshot,
+    mode: 'review' as const,
+    reviewReason: 'manual' as const,
+    queue: manualItems,
+    coreTotal: 2,
+    lastWordId: undefined,
+    currentAssistance: { itemId: manualItems[0].id, assists: ['length', 'first-letter'] as const },
+    pendingFeedback: {
+      itemId: manualItems[0].id,
+      result: 'right' as const,
+      submittedAnswer: 'ability',
+      evidence: { assists: ['length'] as const, independent: false, revealed: false }
+    }
+  }
+  assert.equal(mod.isActiveSessionSnapshot!(withEvidence), true)
+  const restored = mod.restoreActiveSession!(withEvidence, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability']))
+  assert.deepEqual(restored?.currentAssistance, withEvidence.currentAssistance)
+  assert.deepEqual(restored?.pendingFeedback?.evidence, withEvidence.pendingFeedback.evidence)
+
+  const retryItem = { ...manualItems[0], id: 'retry:ability:typing:1:0', source: 'retry' as const, reviewReason: undefined, attempt: 1, earliestStep: 0, retryCount: 1, core: false }
+  const legacyRetry = { ...withEvidence, queue: [retryItem], coreTotal: 0, currentAssistance: { itemId: retryItem.id, assists: ['length'] as const }, pendingFeedback: { itemId: retryItem.id, result: 'right' as const, evidence: { assists: ['length'] as const, independent: false, revealed: false } } }
+  assert.equal(mod.isActiveSessionSnapshot!(legacyRetry), true, 'retry metadata remains valid inside an explicit manual review session')
+})
+
+test('active session rejects contradictory evidence and references outside the queue', async () => {
+  const mod = await loadActiveSession()
+  const evidence = { assists: [] as const, independent: true, revealed: false }
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...snapshot,
+    pendingFeedback: { itemId: snapshot.queue[0].id, result: 'wrong' as const, evidence }
+  }), false)
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...snapshot,
+    currentAssistance: { itemId: 'missing-item', assists: [] as const }
+  }), false)
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...snapshot,
+    pendingFeedback: { itemId: 'missing-item', result: 'right' as const, evidence: { assists: [], independent: true, revealed: false } }
+  }), false)
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...snapshot,
+    pendingFeedback: { itemId: snapshot.queue[0].id, result: 'fail' as never }
+  }), false)
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...snapshot,
+    currentAssistance: { itemId: snapshot.queue[0].id, assists: ['answer', 'length'] as const }
+  }), false)
+
+  const manualItems = [
+    { id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true },
+    { id: 'practice:ability:typing:0:1', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true }
+  ]
+  const manualSnapshot = { ...snapshot, mode: 'review' as const, reviewReason: 'manual' as const, queue: manualItems, coreTotal: 2, lastWordId: undefined }
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...manualSnapshot,
+    pendingFeedback: { itemId: manualItems[0].id, result: 'wrong' as const, evidence: { assists: ['answer'], independent: false, revealed: false } }
+  }), false, 'answer assistance must also be recorded as an answer reveal')
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...manualSnapshot,
+    currentAssistance: { itemId: manualItems[1].id, assists: ['length'] as const }
+  }), false, 'assistance must point to the item selected at the saved step')
+  assert.equal(mod.isActiveSessionSnapshot!({
+    ...manualSnapshot,
+    pendingFeedback: { itemId: manualItems[1].id, result: 'right' as const, evidence: { assists: ['length'], independent: false, revealed: false } }
+  }), false, 'pending evidence must point to the item selected at the saved step')
+})
+
 test('active session rejects an unsupported exercise type or skill value', async () => {
   const mod = await loadActiveSession()
   assert.equal(mod.isActiveSessionSnapshot!({ ...snapshot, queue: [{ ...snapshot.queue[0], exerciseType: 'spelling' }] }), false)
@@ -148,4 +222,22 @@ test('active session rejects an unsupported exercise type or skill value', async
     ...snapshot,
     queue: [{ ...snapshot.queue[0], exerciseType: 'cloze', skill: 'context' }]
   }), false, 'a cloze item cannot be restored without its deterministic context payload')
+})
+
+test('active session round-trips the extended hint evidence kinds without changing their canonical order', async () => {
+  const mod = await loadActiveSession()
+  const item = { id: 'practice:ability:typing:0:9', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true }
+  const extended = {
+    ...snapshot,
+    mode: 'review' as const,
+    reviewReason: 'manual' as const,
+    queue: [item],
+    coreTotal: 1,
+    currentAssistance: { itemId: item.id, assists: ['answer', 'part-of-speech', 'context', 'sentence-role'] as const },
+    pendingFeedback: { itemId: item.id, result: 'wrong' as const, evidence: { assists: ['answer', 'part-of-speech', 'context', 'sentence-role'] as const, independent: false, revealed: true } }
+  }
+  assert.equal(mod.isActiveSessionSnapshot!(extended), true)
+  const restored = mod.restoreActiveSession!(extended, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability']))
+  assert.deepEqual(restored?.currentAssistance?.assists, ['answer', 'part-of-speech', 'context', 'sentence-role'])
+  assert.deepEqual(restored?.pendingFeedback?.evidence?.assists, ['answer', 'part-of-speech', 'context', 'sentence-role'])
 })

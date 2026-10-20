@@ -64,6 +64,24 @@ const validReviewHistory = [{
   attempt: 0
 }] as const
 
+function manualTypingReview(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'manual-review',
+    wordId: 'ability',
+    at: '2026-08-30T10:00:00.000Z',
+    source: 'practice',
+    reviewReason: 'manual',
+    exerciseType: 'typing',
+    skill: 'recall',
+    result: 'pass',
+    attempt: 0,
+    assists: [],
+    independent: true,
+    revealed: false,
+    ...overrides
+  }
+}
+
 const validActiveSession = {
   version: 1,
   id: 'review-2026-08-30',
@@ -180,6 +198,62 @@ test('legacy review events without skill remain valid and new skill evidence rou
     version: 1,
     reviewHistory: [{ ...validReviewHistory[0], exerciseType: 'choice' as const, skill: 'recall' as const }]
   })
+  assertAccepted(mod, {
+    version: 1,
+    reviewHistory: [
+      { ...validReviewHistory[0], exerciseType: 'choice' },
+      { ...validReviewHistory[0], id: 'legacy-context', exerciseType: 'cloze' }
+    ]
+  })
+})
+
+test('optional practice evidence and active assistance round-trip through SyncState', async () => {
+  const mod = await loadSyncSchema()
+  const item = {
+    id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing', source: 'practice', reviewReason: 'manual', skill: 'recall',
+    attempt: 0, earliestStep: 0, core: true
+  }
+  assertAccepted(mod, {
+    version: 1,
+    reviewHistory: [
+      manualTypingReview(),
+      manualTypingReview({ id: 'manual-retry', source: 'retry', reviewReason: 'manual', assists: ['length'], independent: false }),
+      manualTypingReview({ id: 'manual-revealed', result: 'fail', assists: ['answer'], independent: false, revealed: true })
+    ],
+    activeSession: {
+      ...validActiveSession, mode: 'review', reviewReason: 'manual',
+      queue: [item],
+      coreTotal: 1,
+      currentAssistance: { itemId: item.id, assists: ['length'] },
+      pendingFeedback: {
+        itemId: item.id,
+        result: 'right',
+        evidence: { assists: [], independent: true, revealed: false }
+      }
+    }
+  })
+})
+
+test('review evidence requires all metadata fields and rejects unsupported contexts', async () => {
+  const mod = await loadSyncSchema()
+  const review = manualTypingReview()
+  const invalidCases = [
+    { ...review, assists: ['unknown'] },
+    { ...review, assists: ['length', 'length'] },
+    { ...review, assists: ['length', 'first-letter', 'live-color', 'answer', 'length'] },
+    { ...review, assists: ['length', undefined] },
+    { ...review, assists: ['answer'], revealed: false, independent: false },
+    { ...review, assists: ['length'], revealed: true },
+    { ...review, assists: [], independent: true, result: 'fail' },
+    { ...review, assists: [], revealed: true },
+    { ...review, assists: ['length'], independent: undefined },
+    { ...review, source: 'scheduled-review', reviewReason: 'scheduled' },
+    { ...review, source: 'new', reviewReason: undefined },
+    { ...review, source: 'practice', reviewReason: 'reader' },
+    { ...review, exerciseType: 'choice', skill: 'meaning' }
+  ]
+  for (const event of invalidCases) assertRejected(mod, { version: 1, reviewHistory: [event] })
+  assertAccepted(mod, { version: 1, reviewHistory: [review, { ...review, id: 'manual-fail', result: 'fail', assists: [], independent: false }] })
 })
 
 test('new context and cloze session items validate while invalid skill/type values fail closed', async () => {
@@ -195,4 +269,36 @@ test('new context and cloze session items validate while invalid skill/type valu
   })
   assertRejected(mod, { version: 1, activeSession: { ...validActiveSession, queue: [{ ...contextItem, exerciseType: 'spelling' }] } })
   assertRejected(mod, { version: 1, activeSession: { ...validActiveSession, queue: [{ ...contextItem, skill: 'meaning' }] } })
+})
+
+test('new practice hint evidence appends after legacy assists and rejects unknown or out-of-order kinds', async () => {
+  const mod = await loadSyncSchema()
+  const extended = manualTypingReview({
+    id: 'manual-extended-hints',
+    result: 'fail',
+    assists: ['length', 'answer', 'part-of-speech', 'context', 'sentence-role'],
+    independent: false,
+    revealed: true
+  })
+  assertAccepted(mod, { version: 1, reviewHistory: [manualTypingReview(), extended] })
+
+  const invalidAssists = [
+    ['length', 'answer', 'part-of-speech', 'part-of-speech'],
+    ['length', 'answer', 'context', 'part-of-speech'],
+    ['length', 'sentence-role', 'context'],
+    ['length', 'answer', 'unknown'],
+    ['length', 'answer', 'part-of-speech', undefined]
+  ]
+  for (const assists of invalidAssists) {
+    assertRejected(mod, {
+      version: 1,
+      reviewHistory: [manualTypingReview({
+        id: `invalid-${String(assists[2])}`,
+        result: 'fail',
+        assists,
+        independent: false,
+        revealed: assists.includes('answer')
+      })]
+    })
+  }
 })

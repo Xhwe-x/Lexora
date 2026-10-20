@@ -53,6 +53,29 @@ test('Typing submits once when Enter is pressed in the input', async () => {
   expect(onSubmit).toHaveBeenCalledTimes(1)
 })
 
+test('disabled manual typing also disables every progressive hint action', () => {
+  const onAssistShown = vi.fn()
+  const onReveal = vi.fn()
+  const hintWord: Word = { ...word, meanings: [{ text: '能力', partOfSpeech: '名词' }], collocations: ['improve your ability'] }
+  const props = {
+    word: hintWord, value: '', disabled: false, onChange: () => undefined, onSubmit: vi.fn(), onAssistShown, onReveal,
+    manualPractice: true, helpers: { length: false, firstLetter: false, liveColor: false }
+  } as const
+  const { rerender } = render(<TypingExercise {...props}/>)
+
+  fireEvent.click(screen.getByRole('button', { name: '需要提示' }))
+  rerender(<TypingExercise {...props} disabled/>)
+
+  const toggle = screen.getByRole('button', { name: '需要提示' }) as HTMLButtonElement
+  expect(toggle.disabled).toBe(true)
+  const hintButtons = screen.getAllByRole('button').filter(button => /^L[1-6] ·/.test(button.textContent ?? '')) as HTMLButtonElement[]
+  expect(hintButtons).toHaveLength(6)
+  expect(hintButtons.every(button => button.disabled)).toBe(true)
+  for (const button of hintButtons) fireEvent.click(button)
+  expect(onAssistShown).not.toHaveBeenCalled()
+  expect(onReveal).not.toHaveBeenCalled()
+})
+
 test('Typing shows the Chinese word prompt and normalized context without changing submission', async () => {
   const user = userEvent.setup()
   const onSubmit = vi.fn()
@@ -81,6 +104,22 @@ test('Cloze blocks IME Enter, form submit, and button submit until composition e
   fireEvent.compositionEnd(input)
   fireEvent.submit(form)
   expect(onSubmit).toHaveBeenCalledTimes(1)
+})
+
+test('Cloze uses the shared sound policy for typing, deletion, Space, and Enter', () => {
+  const onSound = vi.fn()
+  const context = { sentence: 'Practice improves your ability.', answer: 'ability', type: 'cloze' as const }
+  render(<ClozeExercise word={word} context={context} value="ability" disabled={false} onChange={() => undefined} onSubmit={() => undefined} onSound={onSound}/>)
+  const input = screen.getByRole('textbox', { name: '' })
+
+  fireEvent.keyDown(input, { key: 'a' })
+  fireEvent.keyDown(input, { key: 'Backspace' })
+  fireEvent.keyDown(input, { key: ' ' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  fireEvent.keyDown(input, { key: 'a', repeat: true })
+  fireEvent.keyDown(input, { key: 'a', ctrlKey: true })
+
+  expect(onSound.mock.calls.map(([sound]) => sound)).toEqual(['key', 'backspace', 'space', 'return'])
 })
 
 test('Feedback continues once from its focused Enter action', async () => {

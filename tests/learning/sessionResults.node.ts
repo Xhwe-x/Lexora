@@ -50,3 +50,23 @@ test('counts only the first core graded item per word as first-pass correct', ()
   assert.equal(summary.gradedAttempts, 2)
   assert.equal(summary.wordsWithErrors, 0)
 })
+
+test('producer attempts produce an accurate retry-aware session summary', () => {
+  let results = {}
+  results = recordSessionAttempt(results, item({ id: 'choice-core', exerciseType: 'choice' }), false)
+  results = recordSessionAttempt(results, item({ id: 'typing-retry', exerciseType: 'typing', source: 'retry', attempt: 1, earliestStep: 2, core: false }), true)
+  results = recordSessionAttempt(results, item({ id: 'choice-retry', exerciseType: 'choice', source: 'retry', attempt: 2, earliestStep: 4, core: false }), true)
+
+  assert.deepEqual(summarizeSessionResults(results), {
+    coreAttempts: 1,
+    firstTryCorrect: 0,
+    errorAttempts: 1,
+    retryAttempts: 2,
+    retriedWords: 1,
+    weakWordIds: ['ability'],
+    stepsCompleted: 1,
+    gradedAttempts: 3,
+    firstPassCorrect: 0,
+    wordsWithErrors: 1
+  })
+})

@@ -1,22 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Volume2, VolumeX } from 'lucide-react'
-import { speak } from '../../lib/speech'
+import { cancelSpeechRequest, speakWithRequest } from '../../lib/speech'
 
-export function SpeechButton({ text, size = 'normal', className = '' }: { text: string; size?: 'small' | 'normal' | 'large'; className?: string }) {
+export function SpeechButton({ text, size = 'normal', className = '', onActivate }: { text: string; size?: 'small' | 'normal' | 'large'; className?: string; onActivate?: () => void }) {
   const [state, setState] = useState<'idle' | 'playing' | 'error'>('idle')
+  const requestRef = useRef<number | undefined>(undefined)
   useEffect(() => {
     if (state !== 'error') return
     const timer = window.setTimeout(() => setState('idle'), 1800)
     return () => window.clearTimeout(timer)
   }, [state])
+  useEffect(() => () => { if (requestRef.current !== undefined) cancelSpeechRequest(requestRef.current) }, [])
 
   const play = () => {
+    onActivate?.()
     setState('idle')
-    speak(text, 'en-US', {
+    const request = speakWithRequest(text, 'en-US', {
       onStart: () => setState('playing'),
-      onEnd: () => setState('idle'),
+      onEnd: () => { requestRef.current = undefined; setState('idle') },
       onError: () => setState('error')
     })
+    requestRef.current = request?.token
   }
 
   const label = state === 'playing' ? `正在播放 ${text} 发音` : state === 'error' ? `${text} 发音暂不可用` : `播放 ${text} 发音`

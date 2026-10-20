@@ -1,0 +1,77 @@
+.studyPage {
+  width: min(100%, 820px);
+  margin: 32px auto;
+  padding: clamp(16px, 4vw, 32px);
+  color: var(--ink);
+  box-sizing: border-box;
+}
+.studyPage header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+.studyPage h1 { font-size: clamp(24px, 4vw, 34px); margin: 12px 0; overflow-wrap: anywhere; }
+.studyLocalNotice, .studyContext, .studyInstruction { color: var(--ink-muted); font-size: 14px; line-height: 1.6; }
+.studyMessage { white-space: pre-wrap; padding: 12px 16px; background: var(--surface-muted); border-radius: 12px; line-height: 1.6; }
+.studyEntryForm { display: grid; gap: 14px; margin: 24px 0; padding: 24px; background: var(--surface); border: 1px solid var(--line); border-radius: 20px; }
+.studyEntryForm h2 { margin: 0; font-size: 20px; }
+.studyEntryForm label, .studyBulk label { display: grid; gap: 6px; min-width: 0; font-size: 14px; }
+.studyEntryForm input, .studyEntryForm select, .studyPage textarea {
+  width: 100%; min-height: 44px; box-sizing: border-box; padding: 10px 12px;
+  border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface-muted); color: var(--ink); font: inherit;
+}
+.studyPage textarea { resize: vertical; }
+.studyEntryForm input:focus-visible, .studyEntryForm select:focus-visible, .studyPage textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.studyBulk { padding: 16px 0; border-block: 1px solid var(--line); }
+.studyBulk summary { min-height: 44px; cursor: pointer; font-weight: 600; }
+.studyBulk p { color: var(--ink-muted); line-height: 1.6; font-size: 14px; }
+.studyBulk [data-slot='button'] { margin-top: 12px; }
+.studyActions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.studyListHeading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 24px; }
+.studyListHeading h2 { font-size: 20px; }
+.studyEntries { display: grid; gap: 12px; padding: 0; list-style: none; }
+.studyEntries li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.studyEntries li > div:first-child { min-width: 0; flex: 1 1 250px; }
+.studyEntries strong { display: block; margin-top: 6px; font-size: 19px; overflow-wrap: anywhere; }
+.studyEntries p { margin: 6px 0; overflow-wrap: anywhere; }
+.studyEntries small, .studyType, .studyTotals { color: var(--ink-muted); }
+.studyLaunch { margin-top: 24px; }
+.studyTest { text-align: center; }
+.studyTest > h1 { margin-top: 32px; }
+.studyTest .studyLocalNotice { margin-top: 32px; }
+.studyFeedback, .studyResult { margin: 20px 0; padding: 22px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); }
+.studyFeedback .studyActions { justify-content: center; }
+.studyComparison { display: grid; gap: 12px; text-align: left; }
+.studyComparison > p { margin: 0; }
+.studyComparison > div { background: var(--surface-muted); padding: 14px 16px; border-radius: 12px; }
+.studyComparison span, .studyComparison small { color: var(--ink-muted); font-size: 13px; }
+.studyComparison p[lang='en'] { margin: 8px 0 0; font: 1.25rem/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; white-space: pre-wrap; }
+.studyComparison mark { background: var(--amber-soft); color: inherit; border-radius: 3px; text-decoration: underline; text-underline-offset: 3px; }
+.studyResult > .speechButton { margin-top: 16px; }
+.studyWordResults { margin: 28px 0; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.studyWordResults h2 { font-size: 22px; }
+.studyWordResults h3 { font-size: 17px; margin-top: 24px; }
+.studyReading h2 { overflow-wrap: anywhere; }
+.studyReading .studyContext { white-space: pre-wrap; overflow-wrap: anywhere; }
+.studyTranslation { display: grid; gap: 6px; margin-top: 14px; text-align: left; color: var(--ink-muted); font-size: 13px; }.studyReading .studyResult > [data-slot='button'] { margin: 12px 8px 0 0; }
+@media (max-width: 480px) {
+  .studyPage { margin-block: 12px; padding: 16px; }
+  .studyEntryForm { padding: 18px 14px; }
+  .studyLaunch [data-slot='button'] { width: 100%; }
+}
+
+.studyLaunch { position: sticky; top: 12px; z-index: 5; display: grid; gap: 12px; margin: 24px 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .05); }
+.studyLaunch strong { font-size: 18px; }
+.studyLaunch p { margin: 6px 0 0; color: var(--ink-muted); font-size: 13px; line-height: 20px; }
+.studyEntryForm { scroll-margin-top: 205px; }
+.studyEntries li { align-items: flex-start; }
+.studyEntries .studyActions { flex: none; gap: 8px; }
+.studyTest > .typingSurface, .studyTest > .studyFeedback { width: min(100%, 640px); margin-inline: auto; box-sizing: border-box; min-height: 430px; scrollbar-gutter: stable; }
+.studyTest > .studyFeedback { display: flex; flex-direction: column; }
+.studyTest > .studyFeedback > .studyActions { margin-top: auto; padding-top: 20px; }
+@media (min-width: 600px) { .studyLaunch { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }.studyLaunch > p { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .studyLaunch { top: 6px; padding: 14px; }.studyLaunch .studyActions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }.studyLaunch .studyActions > :only-child { grid-column: 1 / -1; }.studyLaunch [data-slot='button'] { min-width: 0; white-space: normal; height: auto; padding: 10px 6px; font-size: 13px; }.studyEntryForm { scroll-margin-top: 240px; } }
+
+.studyReadingEntry { display: flex; flex-direction: column; min-height: 380px; scroll-margin-top: 20px; }
+.studyReadingEntry:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+.studyReadingContent { flex: 1; min-width: 0; }
+.studyReadingEntry .readingFooter { margin-top: 20px; }
+.studyReadingEntry .typingSurface { width: 100%; margin: 20px 0 12px; }
+.studyReadingEntry:has(.typingSurface-word) { background: transparent; border-color: transparent; box-shadow: none; }
+.studyReadingNotice { color: var(--ink-muted); font-size: 13px; line-height: 22px; }

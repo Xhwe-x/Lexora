@@ -18,12 +18,12 @@
 - `src/features/typing/` — 单词打字分组的纯领域函数。
 - `src/features/words/` — 词汇类型、筛选、展示与 SRS 调度。
 - `src/features/reader/` — 阅读内容、导入、音频、阅读状态与文章复习包。
-- `src/features/sentences/` — 固定句子课程数据。
+- `src/features/sentences/` — 固定句子课程数据，以及句子成分 span/目标位置的审核门禁；草稿分析不作为已审核语法结论。
 - `src/features/sync/` — 可选同步状态的客户端与校验。
 - `src/features/backup/` — 本地 JSON 备份封套、严格 schema 校验、导入预览、冲突处理与恢复保护栏。
 - `src/learning/` — 每日计划、会话队列、测评、历史、复习与活动会话领域逻辑。
 - `src/lib/` — 存储、文本、语音和通用工具。
-- `src/components/typing/` — 共用输入、逐词辅助、视口适配、独立界面偏好、本地按键音效、词级对照与人工固定句子拆解。
+- `src/components/typing/` — 共用输入、逐词辅助、视口适配、独立界面偏好、本地按键音效、词级对照、六级手动提示与固定句子的静态拆解格式示例；句子成分提示由人工审核门禁控制，草稿拆解不能作为已审核的语法结论。
 - `src/components/common/` — 自定义 GlassSelect/Listbox、滑动分段控件、Modal 焦点边界、离散数量步进器、收缩标题与玻璃弹层协调。
 
 ## 服务与可复用模块
@@ -46,5 +46,8 @@
 - `docs/TYPING_PRIMARY_IMPLEMENTATION.md` — 打字优先改动的实现、验证与限制。
 - `docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md`、`docs/screenshots/apple-glass/` — 本地 Apple Glass 更新的代码、实际截图、测试、兼容性与未验证项。
 - `docs/STAGE0_BACKUP_IMPLEMENTATION.md`、`docs/screenshots/backup-stage0/` — Stage 0 本地备份的实现边界、真实浏览器验收截图、验证结果与未验证项。
+- `docs/TYPING_STAGE_IMPLEMENTATION.md`、`docs/screenshots/typing-stage/` — 2026-10-10 当前打字阶段的实施边界、自动化与视觉证据，以及明确的未验证项；它不表示后续练习包或 AI 功能已经完成。
+- `docs/TYPING_PHASE1_ACCEPTANCE.md`、`docs/screenshots/typing-phase1/` — Stage 1 的已确认行为、接受的 IAB Chromium 截图、最终自动化验证与设备未验证边界；它不接受 Phase 2 的语法审核、Hint 6、SRS 映射、ECDICT、AI 或练习包。
+- `docs/TYPING_PHASE2_IMPLEMENTATION.md`、`docs/screenshots/typing-phase2/` — Phase 2 的六级提示、审核门禁、首页截图、自动化验证及人工内容／真实设备未完成项。
 - `docs/` — 架构、设计与历史实施记录。
 - `LICENSE`、`LICENSES/`、`SOURCES.md`、`docs/LICENSE-NOTES.md` — 许可与来源边界。

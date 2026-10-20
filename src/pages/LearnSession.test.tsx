@@ -1,19 +1,38 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { LearnSession } from './LearnSession'
 import type { Word } from '../features/words/types'
 import type { ActiveSessionSnapshot } from '../learning/activeSession'
+import type { ReviewEvent } from '../learning/reviewHistory'
 import { playTypingSound } from '../components/typing/typingSounds'
 
-vi.mock('../components/typing/typingSounds', () => ({
-  playTypingSound: vi.fn(),
-  prepareTypingSounds: vi.fn(),
-  setTypingSoundEnabled: vi.fn(),
-  setTypingSoundVolume: vi.fn()
+vi.mock('../lib/speech', () => ({
+  cancelSpeechRequest: vi.fn(),
+  speakWithRequest: vi.fn(() => ({ token: 77, started: true })),
+  setSpeechRate: vi.fn()
 }))
+import { speakWithRequest } from '../lib/speech'
+
+const soundMocks = vi.hoisted(() => {
+  const state = { master: true, feedback: true }
+  const playTypingSound = vi.fn((sound: 'key' | 'backspace' | 'space' | 'return' | 'success' | 'error') => {
+    if (!state.master || ((sound === 'success' || sound === 'error') && !state.feedback)) return
+  })
+  return {
+    state,
+    playTypingSound,
+    prepareTypingSounds: vi.fn(),
+    setTypingSoundEnabled: vi.fn((next: boolean) => { state.master = next }),
+    setTypingSoundVolume: vi.fn(),
+    setTypingFeedbackSoundEnabled: vi.fn((next: boolean) => { state.feedback = next }),
+    getTypingAudioState: vi.fn(() => ({ supported: false, initialized: false, state: 'unsupported' as const, activeVoices: 0 }))
+  }
+})
+vi.mock('../components/typing/typingSounds', () => soundMocks)
 
 const playTypingSoundMock = vi.mocked(playTypingSound)
+const speakWithRequestMock = vi.mocked(speakWithRequest)
 
 const word: Word = {
   id: 'ability', en: 'ability', zh: '能力', example: 'Practice improves your ability.', exampleZh: '练习提高你的能力。', level: 'A2', category: '学习'
@@ -38,6 +57,24 @@ function snapshot(): ActiveSessionSnapshot {
   }
 }
 
+async function skipManualFollowup(user: ReturnType<typeof userEvent.setup>) {
+  const comparisonContinue = screen.queryByRole('button', { name: /继续.*Enter/ })
+  if (comparisonContinue) await user.click(comparisonContinue)
+  const skip = screen.queryByRole('button', { name: '跳过到品读' })
+  if (skip) await user.click(skip)
+  const nextOrSummary = await waitFor(() => screen.queryByRole('button', { name: /下一题.*Enter/ }) ?? screen.queryByText('本轮复习完成了'))
+  if (nextOrSummary instanceof HTMLButtonElement) await user.click(nextOrSummary)
+}
+
+async function revealManualAndSubmit(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '更多操作' }))
+  const dialog = await screen.findByRole('dialog', { name: '更多操作' })
+  await user.click(within(dialog).getByRole('button', { name: '显示答案' }))
+  const input = await screen.findByRole('textbox', { name: /^输入英文单词/ })
+  await waitFor(() => expect(document.activeElement).toBe(input))
+  await user.keyboard('{Enter}')
+}
+
 test('restored pending feedback disables a second grading attempt until continue', async () => {
   const user = userEvent.setup()
   const onRate = vi.fn()
@@ -56,8 +93,8 @@ test('restored pending feedback disables a second grading attempt until continue
 
   expect(screen.getByRole('status')).not.toBeNull()
   expect(screen.getByText('与参考表达不同')).not.toBeNull()
-  const options = screen.getByRole('group', { name: '英文选项' })
-  for (const option of options.querySelectorAll('button')) expect((option as HTMLButtonElement).disabled).toBe(true)
+  expect(onSnapshotChange.mock.calls.some(([value]) => value?.pendingFeedback?.submittedAnswer === 'advice')).toBe(true)
+  expect(screen.getByRole('status').textContent).toContain('advice')
 
   await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
   expect(onRate.mock.calls.length).toBe(0)
@@ -83,9 +120,9 @@ test('real word typing forwards key sounds through LearnSession', async () => {
     onRate={vi.fn()}
   />)
 
-  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'a')
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'a')
 
-  expect(playTypingSound).toHaveBeenCalledWith('key', expect.any(Number))
+  expect(playTypingSound).toHaveBeenCalledWith('key', expect.any(Number), 'soft')
 })
 
 test('feedback mute and volume changes do not replay an already displayed result', async () => {
@@ -106,16 +143,16 @@ test('feedback mute and volume changes do not replay an already displayed result
     onRate={vi.fn()}
   />)
 
-  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
   await user.keyboard('{Enter}')
   expect(screen.getByRole('status')).toBeTruthy()
   const feedbackSounds = () => playTypingSoundMock.mock.calls.filter(([sound]) => sound === 'success' || sound === 'error')
   expect(playTypingSoundMock.mock.calls.filter(([sound]) => sound === 'key')).not.toHaveLength(0)
   expect(feedbackSounds()).toHaveLength(1)
 
-  await user.click(screen.getByRole('button', { name: '关闭按键音效' }))
   await user.click(screen.getByRole('button', { name: '练习偏好' }))
-  fireEvent.change(screen.getByRole('slider', { name: '音量' }), { target: { value: '0.7' } })
+  await user.click(screen.getByRole('checkbox', { name: '音效总开关' }))
+  fireEvent.change(screen.getByRole('complementary', { name: '练习偏好' }).querySelector('input[type="range"]')!, { target: { value: '0.7' } })
 
   expect(feedbackSounds()).toHaveLength(1)
 })
@@ -138,13 +175,159 @@ test('feedback graded while muted does not play later when sound is enabled', as
     onRate={vi.fn()}
   />)
 
-  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  expect(soundMocks.setTypingSoundEnabled).toHaveBeenCalledWith(false)
+  expect(soundMocks.state.master).toBe(false)
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
   await user.keyboard('{Enter}')
   expect(screen.getByRole('status')).toBeTruthy()
-  expect(playTypingSound).not.toHaveBeenCalled()
+  expect(soundMocks.state.master).toBe(false)
+  const callsWhileMuted = playTypingSoundMock.mock.calls.length
 
-  await user.click(screen.getByRole('button', { name: '开启按键音效' }))
-  expect(playTypingSound).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  await user.click(screen.getByRole('checkbox', { name: '音效总开关' }))
+  expect(playTypingSoundMock.mock.calls.length).toBe(callsWhileMuted)
+})
+
+test('manual blank submission shows an inline error without grading or feedback sound', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  vi.mocked(playTypingSound).mockClear()
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'blank-manual-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={onRate}/>)
+
+  await user.keyboard('{Enter}')
+
+  expect(screen.getByRole('status').textContent).toContain('请先完成当前句')
+  expect(onRate).not.toHaveBeenCalled()
+  expect(playTypingSound).not.toHaveBeenCalledWith('success', expect.any(Number), expect.any(String))
+  expect(playTypingSound).not.toHaveBeenCalledWith('error', expect.any(Number), expect.any(String))
+})
+
+test('manual exercise shows the latest eight manual history records in the recent drawer', async () => {
+  const historyWords = Array.from({ length: 9 }, (_, index) => ({ ...word, id: `history-word-${index}`, en: `history-${index}`, zh: `历史${index}` }))
+  const reviewHistory: ReviewEvent[] = Array.from({ length: 9 }, (_, index) => ({
+    id: `manual-history-${index}`, wordId: historyWords[index].id, at: `2026-09-0${index + 1}T10:00:00.000Z`, source: 'practice', reviewReason: 'manual',
+    exerciseType: 'typing', skill: 'recall', result: index === 6 ? 'pass' : index === 7 ? 'fail' : index % 2 ? 'pass' : 'fail', attempt: index,
+    ...(index === 7 ? { assists: [], independent: false, revealed: false } : index === 6 ? { assists: [], independent: true, revealed: false } : {})
+  }))
+  render(<LearnSession mode="review" allWords={[word, ...historyWords]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'manual-log-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual', queue: [typingItem], coreTotal: 1,
+    completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} reviewReason="manual" reviewHistory={reviewHistory} onExit={vi.fn()} onRate={vi.fn()}/>)
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  const drawer = screen.getByRole('dialog', { name: '最近手动作答' })
+  const log = drawer.querySelector('dl')!
+  expect([...log.querySelectorAll('dt')].map(node => node.textContent)).toEqual(['history-8', 'history-7', 'history-6', 'history-5', 'history-4', 'history-3', 'history-2', 'history-1'])
+  expect(log.textContent).toContain('未使用辅助')
+  expect(log.textContent).toContain('独立')
+  expect(document.querySelector('.immersivePractice .manualAttemptLog')).toBeNull()
+})
+
+test('malformed persisted manual assistance is rendered safely in the recent drawer without claiming independence', async () => {
+  const malformedHistory = [
+    { id: 'malformed-array', wordId: 'ability', at: '2026-09-08T10:00:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', skill: 'recall', result: 'pass', attempt: 0, assists: 'broken', independent: false, revealed: false },
+    { id: 'malformed-kind', wordId: 'ability', at: '2026-09-08T10:01:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', skill: 'recall', result: 'fail', attempt: 0, assists: ['not-a-real-kind'], independent: false, revealed: false },
+    { id: 'malformed-independent', wordId: 'ability', at: '2026-09-08T10:02:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', skill: 'recall', result: 'pass', attempt: 0, assists: [], independent: 'yes', revealed: false },
+    { id: 'malformed-revealed', wordId: 'ability', at: '2026-09-08T10:03:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', skill: 'recall', result: 'fail', attempt: 0, assists: [], independent: false, revealed: 'yes' },
+    { id: 'malformed-result', wordId: 'ability', at: '2026-09-08T10:04:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', skill: 'recall', result: 'fail', attempt: 0, assists: [], independent: true, revealed: false }
+  ] as unknown as ReviewEvent[]
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'malformed-history-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual', queue: [typingItem], coreTotal: 1,
+    completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} reviewReason="manual" reviewHistory={malformedHistory} onExit={vi.fn()} onRate={vi.fn()}/> )
+
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  const drawer = screen.getByRole('dialog', { name: '最近手动作答' })
+  const log = drawer.querySelector('dl')!
+  expect(log.querySelectorAll('div')).toHaveLength(5)
+  for (const row of log.querySelectorAll('dd')) expect(row.textContent).toContain('辅助详情不可用')
+  expect(log.textContent).toContain('辅助详情不可用')
+  expect(log.textContent).not.toContain('undefined')
+  expect(log.textContent).not.toContain('独立')
+  expect(log.textContent).not.toContain('未使用辅助')
+  expect(document.querySelector('.immersivePractice .manualAttemptLog')).toBeNull()
+})
+
+test('completed manual summary keeps the history details disclosure', () => {
+  const reviewHistory: ReviewEvent[] = [{
+    id: 'summary-history', wordId: 'ability', at: '2026-09-08T10:00:00.000Z', source: 'practice', reviewReason: 'manual',
+    exerciseType: 'typing', skill: 'recall', result: 'pass', attempt: 0, assists: [], independent: true, revealed: false
+  }]
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} reviewReason="manual" reviewHistory={reviewHistory} initialSnapshot={{
+    version: 1, id: 'manual-summary-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual', queue: [], coreTotal: 1,
+    completedCore: 1, step: 1, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={vi.fn()}/> )
+
+  const log = document.querySelector('.manualAttemptLog')!
+  expect(log).toBeTruthy()
+  expect(log.querySelectorAll('dl > div')).toHaveLength(1)
+  expect(log.textContent).toContain('独立')
+})
+
+test('manual auto pronunciation never speaks before answer feedback and only speaks after a correct result', async () => {
+  speakWithRequestMock.mockClear()
+  const user = userEvent.setup()
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'auto-pronounce-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={vi.fn()}/>)
+
+  await new Promise(resolve => setTimeout(resolve, 200))
+  expect(speakWithRequestMock).not.toHaveBeenCalled()
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(speakWithRequestMock).toHaveBeenCalledWith('ability'))
+  await user.click(await waitFor(() => screen.getByRole('button', { name: /继续.*Enter/ })))
+  await user.click(await waitFor(() => screen.getByRole('button', { name: '跳过到品读' })))
+  await new Promise(resolve => setTimeout(resolve, 200))
+  expect(speakWithRequestMock).toHaveBeenCalledWith('ability')
+})
+
+test('restored current assistance is included in manual evidence and remains non-independent', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'restored-assistance-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {}, currentAssistance: { itemId: typingItem.id, assists: ['first-letter', 'part-of-speech'] },
+    startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={onRate}/>)
+
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
+  await user.keyboard('{Enter}')
+
+  expect(onRate).toHaveBeenCalledWith(word, true, typingItem, { assists: ['length', 'first-letter', 'live-color', 'part-of-speech'], independent: false, revealed: false })
+  expect(screen.getByText('辅助答对')).toBeTruthy()
+})
+
+test('manual hint display state resets for the next item and same-word retry', async () => {
+  const user = userEvent.setup()
+  const onRate = vi.fn()
+  const hintWord = { ...word, meanings: [{ text: '能力', partOfSpeech: '名词' }], collocations: ['improve your ability'] }
+  localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false }))
+  render(<LearnSession mode="review" allWords={[hintWord]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'hint-reset-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={onRate}/> )
+
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'abilty')
+  await user.keyboard('{Enter}')
+  await revealManualAndSubmit(user)
+  expect(onRate).toHaveBeenCalledWith(hintWord, false, typingItem, { assists: ['length', 'live-color', 'answer'], independent: false, revealed: true })
+  await skipManualFollowup(user)
+
+  for (let index = 0; index < 3 && !screen.queryByRole('textbox', { name: /^输入英文单词/ }); index += 1) {
+    await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  }
+  const retryInput = await waitFor(() => screen.getByRole('textbox', { name: /^输入英文单词/ }))
+  await user.type(retryInput, 'ability')
+  await user.keyboard('{Enter}')
+  expect(onRate).toHaveBeenCalledTimes(2)
+  expect(onRate.mock.calls[1]?.[3]).toEqual({ assists: ['length', 'live-color'], independent: false, revealed: false })
 })
 
 test('reader review grades a context task with reader reason and skill evidence', async () => {
@@ -191,28 +374,37 @@ test('typing failure is graded once, retries once, and keeps retry work out of c
     onSnapshotChange={onSnapshotChange}
   />)
 
-  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'abilty')
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'abilty')
   await user.keyboard('{Enter}')
+  await revealManualAndSubmit(user)
   expect(onRate).toHaveBeenCalledTimes(1)
-  expect(onRate).toHaveBeenCalledWith(word, false, typingItem)
-  expect(screen.getByText('与参考表达不同')).toBeTruthy()
+  expect(onRate).toHaveBeenCalledWith(word, false, typingItem, { assists: ['length', 'live-color', 'answer'], independent: false, revealed: true })
+  expect(screen.getByRole('status')).toBeTruthy()
+  expect(screen.getByText('你的答案')).toBeTruthy()
 
   const gradedSnapshot = onSnapshotChange.mock.calls.map(([value]) => value).find(value => value?.pendingFeedback?.itemId === typingItem.id)
-  expect(gradedSnapshot?.pendingFeedback?.submittedAnswer).toBe('abilty')
+  expect(gradedSnapshot?.pendingFeedback?.submittedAnswer).toBe('abil')
   expect(gradedSnapshot?.coreTotal).toBe(1)
+  expect(screen.queryByRole('textbox', { name: /^输入英文单词/ })).toBeNull()
+  expect(screen.getByRole('heading', { name: '能力' })).toBeTruthy()
   await user.keyboard('{Enter}')
   expect(onRate).toHaveBeenCalledTimes(1)
-  await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  await skipManualFollowup(user)
+  expect(onSnapshotChange.mock.calls.some(([value]) => value?.pendingFeedback?.submittedAnswer === 'abil')).toBe(true)
+  expect(onSnapshotChange.mock.calls.some(([value]) => value?.step === 1 && !value?.pendingFeedback && !value?.currentAssistance)).toBe(true)
   expect(screen.getByRole('heading', { name: '下一步正在准备。' })).toBeTruthy()
   expect(screen.getByLabelText('本轮复习已完成 1 / 1')).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  for (let index = 0; index < 3 && !screen.queryByRole('textbox', { name: /^输入英文单词/ }); index += 1) {
+    await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  }
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
 
-  await user.type(screen.getByRole('textbox', { name: '输入英文单词' }), 'ability')
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
   await user.keyboard('{Enter}')
   expect(onRate).toHaveBeenCalledTimes(2)
   expect(onRate.mock.calls[1]?.[1]).toBe(true)
   expect(onRate.mock.calls[1]?.[2]).toEqual(expect.objectContaining({ source: 'retry', attempt: 1, core: false }))
-  await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  await skipManualFollowup(user)
 
   expect(screen.getByText('本轮复习完成了')).toBeTruthy()
   const summary = screen.getByLabelText('本轮学习总结')
@@ -239,4 +431,27 @@ test('LearnSession exit confirmation cancels without exiting and confirms once w
   await user.click(exitButton)
   await user.click(within(screen.getByRole('dialog', { name: '确认退出学习' })).getByRole('button', { name: '退出学习' }))
   expect(onExit).toHaveBeenCalledTimes(1)
+})
+
+test('graded word followup restores focus to the current action when preferences close', async () => {
+  const user = userEvent.setup()
+  render(<LearnSession mode="review" allWords={[word]} dueWords={[]} newWords={[]} initialSnapshot={{
+    version: 1, id: 'graded-focus-session', date: '2026-09-08', mode: 'review', reviewReason: 'manual',
+    queue: [typingItem], coreTotal: 1, completedCore: 0, step: 0, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z'
+  }} onExit={vi.fn()} onRate={vi.fn()}/>)
+
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
+  await user.keyboard('{Enter}')
+  await waitFor(() => expect(screen.getByRole('status')).toBeTruthy())
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+
+  await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
+  const input = await waitFor(() => screen.getByRole('textbox', { name: /^输入(搭配|例句)拼写/ }))
+  expect(document.activeElement).toBe(input)
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  await user.click(screen.getByRole('button', { name: '练习偏好' }))
+  await new Promise(resolve => setTimeout(resolve, 0))
+  expect(document.activeElement).toBe(input)
 })

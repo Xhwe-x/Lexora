@@ -1,21 +1,33 @@
-import { Settings2, Volume2, VolumeX, X } from 'lucide-react'
-import { useRef, useState } from 'react'
-import { Modal } from '../common/Modal'
-import { SegmentedControl } from '../common/SegmentedControl'
+import { Settings2, Volume2, X } from 'lucide-react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Button } from '../ui/button'
-import type { SentenceInputMode } from './usePracticePreferences'
-import { prepareTypingSounds, setTypingSoundEnabled, setTypingSoundVolume } from './typingSounds'
+import { playTypingPreview, prepareTypingSounds } from './typingSounds'
+import type { PracticePreferences } from './usePracticePreferences'
+import { TypingSoundPreview } from './TypingSoundPreview'
 
-export function PracticeControls({ soundEnabled, soundVolume, onSoundEnabledChange, onSoundVolumeChange, sentenceInputMode, onSentenceInputModeChange, showInputMode = true }: { soundEnabled: boolean; soundVolume: number; onSoundEnabledChange: (enabled: boolean) => void; onSoundVolumeChange: (volume: number) => void; sentenceInputMode?: SentenceInputMode; onSentenceInputModeChange?: (mode: SentenceInputMode) => void; showInputMode?: boolean }) {
+type Changes = { soundEnabled: (value: boolean) => void; soundVolume: (value: number) => void; soundStyle: (value: PracticePreferences['soundStyle']) => void; feedbackSoundEnabled: (value: boolean) => void; autoPronounce: (value: boolean) => void; speechRate: (value: PracticePreferences['speechRate']) => void; sentenceInputMode: (value: PracticePreferences['sentenceInputMode']) => void; wordLengthHint: (value: boolean) => void; firstLetterHint: (value: boolean) => void; liveColorHint: (value: boolean) => void }
+type Props = { preferences?: PracticePreferences; onChange?: Partial<Changes>; wordMode?: boolean; onCloseFocus?: () => void; portalHostId?: string; soundEnabled?: boolean; soundVolume?: number; onSoundEnabledChange?: (value: boolean) => void; onSoundVolumeChange?: (value: number) => void; sentenceInputMode?: string; onSentenceInputModeChange?: (value: never) => void; wordHelpers?: unknown; onWordHelpersChange?: (value: never) => void }
+const styleLabel = { soft: '轻敲', mechanical: '机械键盘', typewriter: '打字机' } as const
+
+export function PracticeControls({ preferences: storedPreferences, onChange: storedChange, wordMode = false, onCloseFocus, portalHostId, soundEnabled, soundVolume, onSoundEnabledChange, onSoundVolumeChange }: Props) {
+  const preferences: PracticePreferences = storedPreferences ?? { soundEnabled: soundEnabled ?? true, soundVolume: soundVolume ?? .6, sentenceInputMode: 'full', soundStyle: 'soft', feedbackSoundEnabled: true, autoPronounce: true, speechRate: 'normal', wordLengthHint: true, firstLetterHint: false, liveColorHint: false }
+  const onChange: Changes = { soundEnabled: onSoundEnabledChange ?? (() => undefined), soundVolume: onSoundVolumeChange ?? (() => undefined), soundStyle: () => undefined, feedbackSoundEnabled: () => undefined, autoPronounce: () => undefined, speechRate: () => undefined, sentenceInputMode: () => undefined, wordLengthHint: () => undefined, firstLetterHint: () => undefined, liveColorHint: () => undefined, ...storedChange }
   const [open, setOpen] = useState(false)
-  const triggerRef = useRef<HTMLButtonElement>(null)
-  return <><div className="practiceControls glass" aria-label="练习偏好">
-    <Button type="button" variant="icon" className="practiceSoundToggle" aria-label={soundEnabled ? '关闭按键音效' : '开启按键音效'} aria-pressed={soundEnabled} onClick={() => { if (!soundEnabled) prepareTypingSounds?.(); setTypingSoundEnabled?.(!soundEnabled); onSoundEnabledChange(!soundEnabled) }}>{soundEnabled ? <Volume2 size={19}/> : <VolumeX size={19}/>}</Button>
-    <Button ref={triggerRef} type="button" variant="icon" aria-label="练习偏好" onClick={() => setOpen(true)}><Settings2 size={19}/></Button>
-  </div><Modal open={open} onClose={() => setOpen(false)} triggerRef={triggerRef} ariaLabel="练习偏好" className="practicePreferencesDialog">
-      <div className="practicePreferencesTitle"><h2>练习偏好</h2><Button type="button" variant="icon" aria-label="关闭练习偏好" onClick={() => setOpen(false)}><X size={18}/></Button></div>
-      <p>音效仅在你按键或点击后播放；重置学习记录不会重置此偏好。</p>
-      <label className="practiceVolume"><span>音量</span><input type="range" min="0" max="1" step="0.05" value={soundVolume} onChange={event => { const next = Number(event.target.value); setTypingSoundVolume?.(next); onSoundVolumeChange(next) }}/></label>
-      {showInputMode && sentenceInputMode && onSentenceInputModeChange && <div className="practiceInputMode"><span>句子输入</span><SegmentedControl ariaLabel="句子输入方式" value={sentenceInputMode} onChange={onSentenceInputModeChange} items={[{ value: 'full', label: '整句' }, { value: 'guided', label: '逐词引导' }]}/></div>}
-    </Modal></>
+  const [group, setGroup] = useState<'sound' | 'speech' | 'assist'>('sound')
+  const panelRef = useRef<HTMLElement>(null); const titleRef = useRef<HTMLHeadingElement>(null)
+  const close = () => { setOpen(false); window.setTimeout(() => onCloseFocus?.(), 0) }
+  useEffect(() => { if (!open) return; window.setTimeout(() => titleRef.current?.focus(), 0); const escape = (event: globalThis.KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); close() } }; document.addEventListener('keydown', escape); return () => document.removeEventListener('keydown', escape) }, [open])
+  const trapTab = (event: KeyboardEvent<HTMLElement>) => { if (event.key !== 'Tab') return; const nodes = panelRef.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), [tabindex="0"]'); if (!nodes?.length) return; const first = nodes[0]; const last = nodes[nodes.length - 1]; if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus() } else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() } }
+  const preview = (style: PracticePreferences['soundStyle']) => { prepareTypingSounds(); playTypingPreview(style, preferences.soundVolume) }
+  const tab = (key: typeof group, label: string) => <button type="button" className={group === key ? 'active' : ''} aria-pressed={group === key} onClick={() => setGroup(key)}>{label}</button>
+  const panel = <aside id="practice-preferences-panel" ref={panelRef} className="practicePreferencesPanel" aria-label="练习偏好" onKeyDown={trapTab}>
+    <div className="practicePreferencesTitle"><h2 ref={titleRef} tabIndex={0}>练习偏好</h2><Button type="button" variant="icon" aria-label="关闭练习偏好" title="关闭" onClick={close}><X size={18}/></Button></div>
+    <div className="practicePreferenceTabs">{tab('sound', '音效')}{tab('speech', '发音')}{wordMode ? tab('assist', '辅助') : <span/>}</div>
+    {group === 'sound' && <section className="practicePreferenceGroup"><label className="practiceSwitch"><span>音效总开关</span><input type="checkbox" checked={preferences.soundEnabled} onChange={event => onChange.soundEnabled(event.target.checked)}/></label><fieldset className="practiceSoundStyles"><legend>风格</legend>{(['soft', 'mechanical', 'typewriter'] as PracticePreferences['soundStyle'][]).map(style => <div key={style}><label><input type="radio" name="typing-sound-style" checked={preferences.soundStyle === style} onChange={() => onChange.soundStyle(style)}/><span>{styleLabel[style]}</span></label><button type="button" onClick={() => preview(style)} aria-label={`试听${styleLabel[style]}`} title="试听"><Volume2 size={16}/></button></div>)}</fieldset><label className="practiceVolume"><span>音量 <output>{Math.round(preferences.soundVolume * 100)}%</output></span><input type="range" min="0" max="1" step="0.05" value={preferences.soundVolume} onChange={event => onChange.soundVolume(Number(event.target.value))}/></label><label className="practiceSwitch"><span>答对答错提示音</span><input type="checkbox" checked={preferences.feedbackSoundEnabled} onChange={event => onChange.feedbackSoundEnabled(event.target.checked)}/></label><small className="practicePreviewNote">试听只播放所选声音，不更改静音设置。</small>{import.meta.env?.DEV && <details className="typingSoundPreviewDetails"><summary>开发音效矩阵</summary><TypingSoundPreview/></details>}</section>}
+    {group === 'speech' && <section className="practicePreferenceGroup"><label className="practiceSwitch"><span>自动朗读单词</span><input type="checkbox" checked={preferences.autoPronounce} onChange={event => onChange.autoPronounce(event.target.checked)}/></label><fieldset className="practiceRadios"><legend>朗读语速</legend><label><input type="radio" name="speech-rate" checked={preferences.speechRate === 'slow'} onChange={() => onChange.speechRate('slow')}/>慢</label><label><input type="radio" name="speech-rate" checked={preferences.speechRate === 'normal'} onChange={() => onChange.speechRate('normal')}/>正常</label></fieldset></section>}
+    {group === 'assist' && wordMode && <section className="practicePreferenceGroup"><h3>辅助 <small>开启后本题不计入独立回忆</small></h3><label className="practiceSwitch"><span>显示长度</span><input type="checkbox" checked={preferences.wordLengthHint} onChange={event => onChange.wordLengthHint(event.target.checked)}/></label><label className="practiceSwitch"><span>显示首字母</span><input type="checkbox" checked={preferences.firstLetterHint} onChange={event => onChange.firstLetterHint(event.target.checked)}/></label><label className="practiceSwitch"><span>即时判色</span><input type="checkbox" checked={preferences.liveColorHint} onChange={event => onChange.liveColorHint(event.target.checked)}/></label></section>}
+  </aside>
+  const host = open && portalHostId ? document.getElementById(portalHostId) : null
+  return <div className="practiceControlsWrap"><Button type="button" variant="secondary" className="practicePreferencesTrigger" aria-label="练习偏好" title="练习偏好" aria-expanded={open} aria-controls="practice-preferences-panel" onClick={() => open ? close() : setOpen(true)}><Settings2 size={18}/><span>练习偏好</span></Button>{open && (host ? createPortal(panel, host) : panel)}</div>
 }

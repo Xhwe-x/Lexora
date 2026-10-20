@@ -1,0 +1,660 @@
+.appShell { min-width: 0; min-height: 100vh; display: grid; grid-template-columns: 216px minmax(0, 1fr); }
+
+/* The typing home is intentionally a full-width canvas, not a constrained report page. */
+.appShell--home .mainArea { min-width: 0; width: 100%; max-width: none; }
+
+.sidebar { position: sticky; top: 0; height: 100vh; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--surface-muted); display: flex; flex-direction: column; }
+
+.brand { display: flex; gap: 10px; align-items: center; padding: 0 8px 24px; }
+
+.brandMark { width: 30px; height: 30px; border-radius: var(--radius-md); background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; box-shadow: none; }
+
+.brand strong { display: block; font-size: 14px; letter-spacing: -.2px; }
+
+.brand span { display: block; color: var(--ink); font-size: 13px; margin-top: 2px; }
+
+.sidebar nav { display: flex; flex-direction: column; gap: 2px; }
+
+.sidebar nav button { min-height: 38px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--ink-muted); padding: 8px 10px; border-radius: var(--radius-sm); text-align: left; cursor: pointer; font-size: 13px; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
+
+.sidebar nav button:hover { background: var(--surface-strong); color: var(--ink); }
+
+.sidebar nav button:active { transform: scale(.98); }
+
+.sidebar nav button.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+.sidebarNote { margin-top: auto; border-top: 1px solid var(--line); padding: 16px 8px 0; display: flex; gap: 8px; color: var(--ink); font-size: 13px; line-height: 18px; }
+
+.mainArea { min-width: 0; max-width: 1240px; width: 100%; margin: 0 auto; padding: 44px 52px 84px; }
+
+.pageStack { display: flex; flex-direction: column; gap: var(--space-6); }
+
+.pageHeading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+
+.pageHeading h1 {
+  margin: 7px 0 9px;
+  font-size: var(--page-title-size);
+  line-height: var(--page-title-line-height);
+  letter-spacing: var(--page-title-tracking);
+  font-weight: 650;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.pageHeading p {
+  color: var(--muted);
+  margin: 0;
+  max-width: 680px;
+  font-size: var(--page-subtitle-size);
+  line-height: var(--page-subtitle-line-height);
+}
+
+/* A visual continuation of the existing semantic h1; it does not create a
+   second heading or reserve document space. */
+.collapsedPageTitle {
+  position: sticky;
+  top: 12px;
+  z-index: 20;
+  align-self: flex-start;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  margin-bottom: -44px;
+  padding: 0 16px;
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 22px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  transition: opacity var(--motion-control) var(--ease-standard), transform var(--motion-control) var(--ease-standard);
+}
+.collapsedPageTitle.is-visible { opacity: 1; transform: translateY(0); }
+
+/* Shared Button component owns primary, secondary, ghost, and switch CTAs. */
+
+.textButton { min-height: auto; border: 0; padding: 4px 0; background: transparent; color: var(--primary); font-size: 13px; font-weight: 600; }
+
+.iconButton, .soundButton { border: 0; color: var(--green); background: var(--soft); display: grid; place-items: center; cursor: pointer; }
+
+.iconButton { width: 44px; height: 44px; border-radius: 12px; }
+
+.soundButton { width: 52px; height: 52px; border-radius: 50%; flex: 0 0 auto; }
+
+.emptyState { border: 1px dashed #d5dad1; border-radius: 20px; padding: 64px 28px; text-align: center; color: var(--muted); }
+
+.emptyState h2 { color: var(--ink); margin: 18px 0 8px; }
+
+.emptyIcon { margin: auto; width: 54px; height: 54px; border-radius: 18px; background: var(--soft); display: grid; place-items: center; color: var(--green); font-weight: 800; }
+
+.countControl { display: flex; align-items: center; gap: 8px; }
+
+.countControl button { width: 44px; height: 44px; border: 1px solid var(--line); background: #fff; border-radius: 10px; cursor: pointer; }
+
+.countControl input { width: 78px; height: 44px; border: 1px solid var(--line); border-radius: 10px; text-align: center; }
+
+.countControl span { font-size: 13px; color: var(--muted); }
+
+.quickCounts { width: 100%; display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid #f0f1ed; }
+
+.quickCounts button { min-height: 40px; border: 1px solid var(--line); background: #fff; padding: 7px 13px; border-radius: 9px; cursor: pointer; }
+
+.quickCounts button.selected { background: var(--green); color: #fff; border-color: var(--green); }
+
+.dangerOutline { border: 1px solid #e7c9c4; color: #965047; background: #fff; padding: 10px 14px; }
+
+.sentenceCard { background: #fff; border-radius: 18px; padding: 32px; box-shadow: 0 8px 28px rgba(35,51,40,.04); }
+
+.sentenceStep { font-size: 12px; color: var(--muted); }
+
+.sentenceCard h2 { font-family: Georgia, "Songti SC", serif; font-size: 34px; font-weight: 500; margin: 28px 0; }
+
+.sentenceInput { width: 100%; border: 0; border-bottom: 2px solid #dfe3dd; padding: 14px 2px; font-size: 21px; outline: 0; }
+
+.sentenceInput:focus { border-color: var(--green); }
+
+.sentenceActions { display: flex; gap: 9px; margin-top: 22px; flex-wrap: wrap; }
+
+.studyExample { border-left: 3px solid #d4e5db; padding: 4px 0 4px 17px; }
+
+/* Stage 2 — Quiet Learning UI */
+.pageEnter { animation: pageEnter 190ms ease-out; }
+
+.toolButton, .iconOnly { border: 0; background: transparent; color: #56625a; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+
+.toolButton { min-height: 42px; padding: 9px 12px; gap: 7px; border: 1px solid var(--line); border-radius: 11px; background: rgba(255,255,255,.84); }
+
+.toolButton:hover, .toolButton.active { background: #eef3ee; color: var(--green); border-color: #cedbd2; }
+
+.iconOnly { min-width: 44px; min-height: 44px; width: 44px; height: 44px; border-radius: 10px; }
+
+.iconOnly:hover { background: #eef1ec; }
+
+.compactHeading { margin-bottom: 2px; }
+
+.compactHeading h1 { margin-bottom: 6px; }
+
+.sectionHeading { display: flex; justify-content: space-between; align-items: end; gap: 18px; margin-bottom: 18px; }
+
+.sectionHeading h2 { margin: 5px 0 0; font-size: 22px; letter-spacing: -.3px; }
+
+.sectionHeading > span { color: var(--muted); font-size: 12px; line-height: 1.5; text-align: right; max-width: 340px; }
+
+.differenceHint { margin: 8px 0 0; color: #805b52; font-size: 12px; }
+
+.readingCanvas { height: min(690px, calc(100dvh - 210px)); min-height: 500px; overflow-y: auto; padding: clamp(34px, 6vw, 66px) 28px; scroll-behavior: smooth; }
+
+.readingText { width: min(100%, var(--reader-width)); margin: 0 auto; font-size: var(--reader-font-size); line-height: var(--reader-line-height); color: #273029; letter-spacing: .01em; }
+
+.readingCanvas.serif .readingText { font-family: Georgia, "Times New Roman", serif; }
+
+.readingCanvas.sans .readingText { font-family: system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; }
+
+.contextBlock { background: #f7f8f5; border-radius: 12px; padding: 13px; }
+
+.contextBlock p { margin: 7px 0 4px; line-height: 1.6; font-family: Georgia, serif; font-size: 14px; }
+
+.contextBlock small { color: var(--muted); line-height: 1.5; display: block; }
+
+.savedLearningState { min-height: 44px; margin-top: 16px; border-radius: 11px; background: var(--success-bg); color: var(--success); display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; font-size: 13px; }
+
+.dictionaryUnavailable { margin-top: 22px; padding: 15px; border-radius: 12px; background: #f7f5ef; }
+
+.dictionaryUnavailable p { margin: 0 0 6px; color: #4f4a40; font-weight: 700; }
+
+.dictionaryUnavailable span { color: #7c776e; font-size: 12px; line-height: 1.6; }
+
+.editorBackdrop { position: fixed; z-index: 60; inset: 0; background: var(--overlay); display: grid; place-items: center; padding: 24px; animation: fadeIn var(--motion-normal) ease-out; }
+
+.focusIcon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--green); background: var(--soft); }
+
+.focusIcon.warm { background: var(--warm); color: #776744; }
+
+.myTwoColumn { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 18px; }
+
+.dangerPanel { background: #fbf7f5; border-radius: 11px; padding: 13px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+
+.dangerPanel strong, .dangerPanel span { display: block; }
+
+.dangerPanel strong { color: #755049; font-size: 12px; }
+
+.dangerPanel span { color: #9a7770; font-size: 10px; margin-top: 4px; max-width: 520px; line-height: 1.5; }
+
+@keyframes pageEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes expandIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: translateY(0); } }
+
+@keyframes answerNudge { 0%, 100% { transform: translateX(0); } 35% { transform: translateX(-2px); } 70% { transform: translateX(2px); } }
+
+@keyframes sheetIn { from { transform: translateY(22px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.sheetHandle { touch-action: none; cursor: grab; }
+
+.sheetHandle:active { cursor: grabbing; }
+
+.trackSection { margin-top: 27px; }
+
+.trackGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+
+.trackCard { min-height: 205px; display: flex; flex-direction: column; padding: 20px; border: 1px solid #e1e6df; border-radius: 17px; background: #fff; box-shadow: 0 8px 25px rgba(35,51,40,.025); }
+
+.trackCard.isPrimary { border-color: #b7cfbc; background: #f8fbf8; box-shadow: 0 10px 30px rgba(45,93,63,.055); }
+
+.trackCardTop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+
+.trackCardTop > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+
+.trackBadge { padding: 6px 9px; border-radius: 999px; background: #e7f2e9; color: #2f684a; font-size: 11px; font-weight: 800; }
+
+.trackCardExam .trackBadge { background: #f3eee3; color: #766345; }
+
+.trackRole { color: #8a938b; font-size: 11px; }
+
+.trackCardTop > strong { color: #40584a; font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
+
+.trackCard h3 { margin: 24px 0 8px; color: #34463a; font-size: 19px; letter-spacing: -.2px; }
+
+.trackCard p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+.trackCardAction { align-self: flex-start; margin-top: auto; min-height: 39px; padding: 8px 12px; font-size: 12px; }
+
+.trackCardHint { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; color: #718077; font-size: 11px; }
+
+/* V3 P0 shared surfaces and state language */
+html, body { background: var(--page); color: var(--ink); }
+
+.sidebar { background: var(--surface); border-color: var(--line); box-shadow: none; }
+
+.brandMark { border-radius: var(--radius-md); background: var(--primary); box-shadow: none; }
+
+.sidebar nav button { border-radius: var(--radius-sm); color: var(--ink-muted); }
+
+.sidebar nav button:hover { background: var(--surface-muted); color: var(--primary); }
+
+.sidebar nav button.active { background: #e5f0eb; color: var(--primary); }
+
+.mainArea { padding-top: 42px; }
+
+.ghostButton, .switchButton { border-radius: var(--radius-sm); border-color: var(--line-strong); background: var(--surface); }
+
+.textButton { border-radius: var(--radius-sm); color: var(--primary); }
+
+.iconButton { border-radius: var(--radius-md); }
+
+.trackCard { border-radius: var(--radius-lg); box-shadow: none; }
+
+.trackCard.isPrimary { border-color: #9ac0aa; background: #f0f7f2; box-shadow: none; }
+
+.trackCardExam.isPrimary { border-color: #dfbd83; background: var(--amber-soft); }
+
+.trackBadge { border-radius: var(--radius-sm); background: #e5f0eb; color: var(--primary); }
+
+.trackCardExam .trackBadge { background: var(--amber-soft); color: var(--amber); }
+
+.trackCardExam .trackCardTop > strong { color: var(--amber); }
+
+.trackCardExam .trackCardAction { border-color: #dfbd83; color: var(--amber); }
+
+@media (max-width: 900px) {
+.appShell { grid-template-columns: 78px minmax(0,1fr); }
+  .sidebar { padding: 20px 10px; }
+  .brand > div:last-child, .sidebar nav span, .sidebarNote span { display: none; }
+  .brand { justify-content: center; padding-left: 0; padding-right: 0; }
+  .sidebar nav button { justify-content: center; }
+  .mainArea { padding: 38px 28px 88px; }
+}
+
+@media (max-width: 620px) {
+.appShell { display: block; }
+  .sidebar { position: fixed; bottom: 0; top: auto; left: 0; right: 0; width: 100%; height: auto; z-index: 20; border-right: 0; border-top: 1px solid var(--line); padding: 7px 7px max(7px, env(safe-area-inset-bottom)); background: rgba(251,252,248,.96); }
+  .brand, .sidebarNote { display: none; }
+  .sidebar nav { flex-direction: row; justify-content: space-around; gap: 2px; }
+  .sidebar nav button { flex: 1; min-width: 0; min-height: 54px; padding: 7px 3px; justify-content: center; flex-direction: column; gap: 3px; font-size: 13px; }
+  .sidebar nav span { display: block; }
+  .mainArea { padding: 28px 16px calc(92px + env(safe-area-inset-bottom)); }
+  .pageHeading { flex-direction: column; }
+  .pageHeading h1 { font-size: var(--page-title-size); }
+  .countControl { width: 100%; }
+  .countControl input { flex: 1; min-width: 0; }
+  .sentenceCard { padding: 24px 20px; }
+.pageEnter { animation-duration: 170ms; }
+  .sectionHeading { align-items: flex-start; }
+  .sectionHeading > span { display: none; }
+  .toolButton { width: 42px; padding: 0; font-size: 0; }
+  .readingCanvas { height: calc(100dvh - 205px - env(safe-area-inset-bottom)); min-height: 430px; padding: 32px 20px 48px; }
+  .readingText { font-size: min(var(--reader-font-size), 20px); line-height: var(--reader-line-height); }
+  .sheetHandle { width: 38px; height: 4px; border-radius: 999px; background: #d9ddd7; margin: 0 auto 12px; }
+  .editorBackdrop { padding: 0; align-items: stretch; }
+  .myTwoColumn { grid-template-columns: 1fr; }
+  .mySection { padding: 18px 16px; }
+  .planSetting { flex-direction: column; }
+  .dangerPanel { flex-direction: column; align-items: flex-start; }
+  .dangerOutline { width: 100%; }
+.trackGrid { grid-template-columns: 1fr; }
+  .trackCard { min-height: 190px; }
+.mainArea { padding-top: 25px; }
+  .trackCard { border-radius: var(--radius-md); }
+}
+
+/* Keep app chrome deliberately quieter than the current task. */
+.sidebar { background: var(--surface-muted); border-color: var(--line); }
+.sidebar nav button.active { background: var(--primary-soft); color: var(--primary); }
+.sidebar nav button:hover { background: var(--surface-strong); color: var(--ink); }
+.sidebar nav button.active:hover { background: var(--primary-soft); color: var(--primary); }
+.sidebar nav button { min-height: 40px; }
+.brandMark { background: var(--primary); }
+.textButton { min-height: 32px; }
+.iconButton, .soundButton { color: var(--primary); background: var(--primary-soft); }
+.toolButton:hover, .toolButton.active { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
+
+@media (max-width: 620px) {
+  .sidebar { background: color-mix(in srgb, var(--surface) 94%, transparent); }
+  .sidebar nav button { min-height: 54px; }
+  .sidebar nav button.active { background: var(--primary-soft); }
+}
+
+/* Editorial palette: paper surfaces and cypress state cues replace cool app chrome. */
+.countControl button, .quickCounts button, .sentenceCard { background: var(--surface); }
+.quickCounts { border-color: var(--line); }
+.toolButton { background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--ink-muted); }
+.toolButton:hover, .toolButton.active { border-color: color-mix(in srgb, var(--primary) 30%, var(--line)); }
+.readingText { color: var(--ink); }
+.contextBlock { background: var(--surface-muted); }
+.editorBackdrop { background: rgba(42, 38, 31, .38); }
+.trackCard { border-color: var(--line); background: var(--surface); }
+.trackCard.isPrimary { border-color: color-mix(in srgb, var(--primary) 34%, var(--line)); background: color-mix(in srgb, var(--primary-soft) 62%, var(--surface)); }
+.trackBadge { background: var(--primary-soft); color: var(--primary); }
+@media (max-width: 620px) {
+  .sidebar { background: color-mix(in srgb, var(--surface) 94%, var(--page)); }
+}
+
+/* Palette normalization: app chrome stays neutral; blue only communicates action. */
+.brandMark, .quickCounts button.selected { background: var(--primary); }
+.countControl button, .quickCounts button, .sentenceCard, .trackCard { background: var(--surface); border-color: var(--line); color: var(--ink); }
+.emptyState { border-color: var(--line); background: var(--surface); }
+.sentenceInput { color: var(--ink); border-color: var(--line); background: transparent; }
+.sentenceInput:focus { border-color: var(--focus); }
+.studyExample { border-color: var(--primary-soft); }
+.differenceHint { color: var(--danger); }
+.editorBackdrop { background: color-mix(in srgb, #000 42%, transparent); }
+.dictionaryUnavailable { background: var(--surface-muted); }
+.dictionaryUnavailable p { color: var(--ink); }
+.dictionaryUnavailable span { color: var(--ink-muted); }
+.dangerOutline { border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); color: var(--danger); background: var(--surface); }
+.dangerPanel { background: var(--error-bg); }
+.dangerPanel strong { color: var(--danger); }
+.dangerPanel span { color: var(--ink-muted); }
+.focusIcon.warm { color: var(--amber); }
+.trackCard.isPrimary { border-color: color-mix(in srgb, var(--primary) 35%, var(--line)); background: color-mix(in srgb, var(--primary-soft) 60%, var(--surface)); }
+.trackCardExam.isPrimary { border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+.trackCardExam .trackCardTop > strong, .trackCardExam .trackCardAction { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 40%, var(--line)); }
+.trackCardTop > strong, .trackCard h3 { color: var(--ink); }
+.trackRole, .trackCardHint { color: var(--ink-faint); }
+
+/* Blue + Slate component normalization. */
+.sidebar nav button.active, .quickCounts button.selected { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
+.quickCounts button.selected { background: var(--primary); color: #fff; }
+.ghostButton, .switchButton, .countControl button, .quickCounts button, .toolButton { background: var(--surface); border-color: var(--line); color: var(--ink-muted); }
+.ghostButton:hover, .switchButton:hover, .countControl button:hover, .quickCounts button:hover, .toolButton:hover, .toolButton.active { background: var(--surface-muted); border-color: var(--line-strong); color: var(--ink); }
+.toolButton.active { background: var(--primary-soft); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 28%, var(--line)); }
+.sentenceCard, .trackCard { background: var(--surface); border-color: var(--line); box-shadow: var(--shadow-soft); }
+.trackCard.isPrimary { background: var(--primary-soft); border-color: color-mix(in srgb, var(--primary) 36%, var(--line)); }
+.trackBadge { background: var(--primary-soft); color: var(--primary); }
+.sidebar, .dictionaryUnavailable, .contextBlock { background: var(--surface-muted); }
+.editorBackdrop { background: var(--overlay); }
+@media (max-width: 620px) { .sidebar { background: color-mix(in srgb, var(--surface) 94%, var(--page)); } }
+
+/* V1 application chrome */
+.appShell { grid-template-columns: 244px minmax(0, 1fr); padding: 14px; gap: 14px; }
+.sidebar {
+  position: sticky;
+  top: 14px;
+  height: calc(100dvh - 28px);
+  padding: 18px 12px;
+  border-color: var(--glass-border);
+  background: var(--glass-panel-bg);
+  border-radius: var(--radius-panel);
+}
+.brand { padding: 2px 8px 22px; }
+.brandMark { width: 32px; height: 32px; border-radius: 11px; box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+.sidebar nav { position: relative; gap: 3px; isolation: isolate; }
+ .sidebarNavIndicator { position: absolute; inset: 0 auto auto 0; z-index: 0; width: 100%; border: 1px solid color-mix(in srgb, var(--primary) 18%, var(--glass-border)); border-radius: 14px; background: color-mix(in srgb, var(--primary-soft) 78%, var(--glass-panel-bg)); box-shadow: inset 0 1px 0 var(--glass-highlight); transition: transform var(--motion-spring), opacity var(--motion-control) ease; pointer-events: none; }
+.sidebar nav button { position: relative; z-index: 1; min-height: 42px; border-radius: 14px; color: var(--ink-muted); transition: color var(--motion-control) var(--ease-standard), transform var(--motion-fast) var(--ease-standard), background var(--motion-control) var(--ease-standard); }
+.sidebar nav button:hover { background: color-mix(in srgb, var(--glass-surface-bg) 82%, transparent); color: var(--ink); }
+.sidebar nav button.active, .sidebar nav button.active:hover { background: transparent; color: var(--primary); }
+.sidebarNote { border-color: var(--glass-border); }
+.mainArea { padding: 36px 44px 76px; }
+
+.ghostButton, .switchButton { min-height: 42px; border-radius: var(--radius-control); }
+.ghostButton, .switchButton { border-color: var(--glass-border-strong); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
+.ghostButton:hover, .switchButton:hover { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); }
+.toolButton { border-color: var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
+.toolButton:hover, .toolButton.active { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); color: var(--primary); }
+.iconButton { border-radius: var(--radius-control); }
+
+.segmentedControl { position: relative; display: inline-flex; min-height: 44px; padding: 3px; gap: 2px; overflow: hidden; border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-panel-bg); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-soft); isolation: isolate; }
+.segmentedControlIndicator { position: absolute; inset: 3px auto auto 3px; z-index: 0; border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--glass-border)); border-radius: var(--radius-pill); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 6px rgba(15, 23, 42, .05); transition: transform var(--motion-spring), opacity var(--motion-control) ease; pointer-events: none; }
+.segmentedControl button { position: relative; min-width: 68px; min-height: 36px; padding: 0 13px; border: 0; border-radius: var(--radius-pill); color: var(--ink-muted); background: transparent; cursor: pointer; font-size: 12px; font-weight: 600; transition: color var(--motion-control) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
+.segmentedControl button:hover { color: var(--ink); }
+.segmentedControl button.active { color: var(--ink); font-weight: 650; }
+.segmentedControl button:active { transform: scale(.98); }
+
+@media (max-width: 900px) {
+  .appShell { grid-template-columns: 80px minmax(0, 1fr); padding: 10px; gap: 10px; }
+  .sidebar { top: 10px; height: calc(100dvh - 20px); padding: 16px 9px; }
+  .sidebar nav button { min-height: 44px; }
+  .mainArea { padding: 32px 28px 82px; }
+}
+@media (max-width: 620px) {
+  .appShell { display: block; padding: 0; }
+  .sidebar {
+    position: fixed; inset: auto 10px max(10px, env(safe-area-inset-bottom)) 10px; width: auto; height: auto; z-index: 20;
+    padding: 5px; border: 1px solid var(--glass-border); border-radius: 22px; background: var(--glass-panel-bg-strong);
+    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow);
+  }
+  .sidebar nav { gap: 0; }
+  .sidebarNavIndicator { inset: 0 auto auto 0; border-radius: 16px; }
+  .sidebar nav button { min-height: 52px; border-radius: 16px; }
+  .mainArea { padding: 26px 16px calc(100px + env(safe-area-inset-bottom)); }
+  .segmentedControl { width: 100%; }
+  .segmentedControl button { flex: 1; min-width: 0; padding-inline: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebarNavIndicator, .segmentedControlIndicator { transition: none; }
+}
+
+/* Pale-blue minimal refinement: chrome stays neutral; blue is reserved for one active path. */
+.sidebar nav button.active { background: color-mix(in srgb, var(--primary-soft) 72%, var(--surface)); }
+.sidebar nav button:hover { background: var(--surface-muted); color: var(--ink); }
+.sidebar nav button.active:hover { background: color-mix(in srgb, var(--primary-soft) 72%, var(--surface)); color: var(--primary); }
+.iconButton, .soundButton { color: var(--ink-muted); background: transparent; border: 1px solid var(--line); }
+.iconButton:hover, .soundButton:hover { background: var(--surface-muted); border-color: var(--line-strong); color: var(--ink); }
+.toolButton.active { background: var(--surface-muted); color: var(--ink); border-color: var(--line-strong); }
+.trackCard.isPrimary { background: var(--surface); border-color: var(--line); }
+.trackBadge { background: var(--surface-muted); color: var(--ink-muted); }
+
+/* V1 final chrome layer: the rail and dock share one quiet material system. */
+.sidebar { box-shadow: inset 0 1px 0 var(--glass-highlight), var(--glass-shadow); }
+.sidebar nav button.active, .sidebar nav button.active:hover { background: transparent; color: var(--primary); }
+.sidebar nav button:hover { background: color-mix(in srgb, var(--glass-surface-bg) 78%, transparent); color: var(--ink); }
+.ghostButton, .switchButton, .toolButton {
+  border-color: var(--glass-border);
+  background: var(--glass-panel-bg-strong);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.toolButton.active { background: var(--glass-surface-bg); border-color: var(--glass-border-strong); color: var(--primary); }
+.iconButton, .soundButton { min-width: 44px; min-height: 44px; border-color: var(--glass-border); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight); }
+.segmentedControl button:focus-visible { outline-offset: -2px; }
+
+@media (max-width: 620px) {
+  .sidebar { padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+}
+
+/* V8 shared chrome: the destination owns the active signal; the rest of the
+   navigation stays deliberately neutral. */
+.sidebar {
+  border-color: var(--glass-level-a-border);
+  background: var(--glass-level-a-bg);
+}
+
+.brandMark {
+  background: var(--action-color);
+  color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 8px 22px color-mix(in srgb, var(--page-accent) 20%, transparent);
+  transition: background var(--motion-normal) ease-out, box-shadow var(--motion-normal) ease-out, transform var(--motion-fast) ease-out;
+}
+
+.sidebar nav button,
+.sidebar nav button:not(.active) {
+  color: var(--nav-idle-text);
+}
+
+.sidebar nav button:not(.active) svg {
+  color: var(--nav-idle-icon);
+}
+
+.sidebar nav button:hover,
+.sidebar nav button:not(.active):hover {
+  background: var(--nav-idle-hover);
+  color: var(--ink);
+}
+
+.sidebar nav button:not(.active):hover svg { color: var(--ink-muted); }
+
+.sidebar nav button.active,
+.sidebar nav button.active:hover {
+  color: var(--page-accent);
+  background: transparent;
+}
+
+.sidebar nav button.active svg { color: var(--page-accent); }
+
+/* Glass navigation keeps readable neutral foreground; state comes from the
+   indicator, current-page semantics, and weight rather than low-contrast blue. */
+.glassSidebar nav button,
+.glassSidebar nav button:not(.active),
+.glassSidebar nav button:not(.active) svg,
+.glassSidebar nav button.active,
+.glassSidebar nav button.active svg {
+  color: var(--ink);
+}
+.glassSidebar nav button.active { font-weight: 700; }
+
+.sidebarNavIndicator {
+  border-color: transparent;
+  background: var(--primary-soft);
+  box-shadow: none;
+  /* The measured box is the slider. Only its position and visibility animate,
+     which keeps the active destination crisp during a route transition. */
+  transition: transform 240ms cubic-bezier(.22, .8, .24, 1), opacity 180ms ease-out;
+}
+
+.ghostButton,
+.switchButton,
+.toolButton,
+.iconButton,
+.soundButton {
+  color: var(--ink-muted);
+  border-color: var(--glass-level-c-border);
+  background: var(--glass-level-c-bg);
+}
+
+.ghostButton:hover,
+.switchButton:hover,
+.toolButton:hover,
+.iconButton:hover,
+.soundButton:hover {
+  color: var(--ink);
+  border-color: var(--glass-level-b-border);
+  background: color-mix(in srgb, var(--surface) 82%, var(--page-accent-faint));
+}
+
+/* The segmented indicator is measured against the root, including its padding.
+   Keeping its anchor at the root avoids the former three-pixel double offset,
+   so the pill stays centered around every tab at every width. */
+.segmentedControlIndicator {
+  inset: 0 auto auto 0;
+  border-color: transparent;
+  background: var(--segment-indicator);
+  box-shadow: var(--shadow-soft);
+  transition: transform 240ms cubic-bezier(.22, .8, .24, 1), opacity 180ms ease-out;
+}
+
+.segmentedControl button.active { color: var(--ink); font-weight: 650; }
+
+.sidebar nav button:focus-visible,
+.segmentedControl button:focus-visible {
+  outline-color: color-mix(in srgb, var(--page-accent) 70%, transparent);
+}
+
+@media (max-width: 620px) {
+  .sidebar {
+    border-color: var(--glass-level-a-border);
+    background: var(--glass-level-a-bg);
+  }
+
+  .mainArea { scroll-margin-bottom: calc(110px + env(safe-area-inset-bottom)); }
+}
+
+/* V8.1 HIG control refinement. This final layer intentionally owns shared
+   interaction surfaces so legacy V1/V7 declarations above cannot split the
+   current page's accent or motion language. */
+.ghostButton,
+.switchButton,
+.iconButton,
+.soundButton,
+.toolButton {
+  min-height: 44px;
+  transition-duration: var(--motion-control);
+  transition-timing-function: var(--ease-standard);
+}
+
+.ghostButton:active,
+.switchButton:active,
+.toolButton:active,
+.iconButton:active,
+.soundButton:active {
+  transform: scale(.98);
+}
+
+.switchButton,
+.iconButton,
+.soundButton,
+.toolButton {
+  background: var(--glass-level-c-bg);
+  border-color: var(--glass-level-c-border);
+  color: var(--ink-muted);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+
+/* Ghost actions retain their affordance without reading as an equal CTA. */
+.ghostButton {
+  background: transparent;
+  border-color: transparent;
+  color: var(--page-accent);
+  box-shadow: none;
+}
+
+.switchButton:hover,
+.iconButton:hover,
+.soundButton:hover,
+.toolButton:hover {
+  background: color-mix(in srgb, var(--glass-level-c-bg) 84%, var(--page-accent-faint));
+  border-color: var(--glass-level-b-border);
+  color: var(--ink);
+}
+
+.ghostButton:hover {
+  background: var(--page-accent-faint);
+  border-color: transparent;
+  color: var(--page-accent);
+}
+
+.sidebar nav button { min-height: 44px; }
+
+.sidebarNavIndicator {
+  transition-duration: var(--motion-indicator), var(--motion-control);
+  transition-timing-function: var(--ease-indicator), ease-out;
+}
+
+.brandMark { background: var(--action-color); }
+
+.ghostButton:focus-visible,
+.switchButton:focus-visible,
+.toolButton:focus-visible,
+.iconButton:focus-visible,
+.soundButton:focus-visible,
+.sidebar nav button:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--page-accent) 62%, white);
+  outline-offset: 2px;
+}
+
+@media (max-width: 620px) {
+  .sidebar { padding-bottom: max(5px, env(safe-area-inset-bottom)); }
+  .sidebar nav button { min-height: 52px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ghostButton,
+  .switchButton,
+  .iconButton,
+  .soundButton,
+  .toolButton,
+  .brandMark,
+  .sidebarNavIndicator {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .segmentedControl {
+    background: color-mix(in srgb, var(--surface) 97%, var(--page-accent-faint));
+  }
+}

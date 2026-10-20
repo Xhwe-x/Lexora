@@ -21,10 +21,10 @@ Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习�
 
 - 选择单词或句子练习；输入前英文答案保持隐藏，提交后获得即时反馈。
 - 单词练习可按 All / A1 / A2 / B1 筛选，并以 5、10 或 20 个为一组浏览完整的 76 词目录。
-- 手动单词练习沿用现有会话、错题回队和可恢复的活动会话；如果已有未完成会话，会先恢复该会话。
+- 手动单词练习沿用现有会话、错题回队和可恢复的活动会话；如果已有未完成会话，会先恢复该会话。无论答对、答错或手动重试，均不修改 `WordProgress` 或 SRS；尝试历史与会话内错题重试仍会保留。
 - 句子练习使用 6 条固定目标句，以规范化匹配判定是否与目标一致。其他自然表达会作为与参考表达不同来呈现，而不会被诊断为“错误英语”。
 - 打字支持可关闭的轻按键音效与音量调整；声音由 Web Audio 本地合成，不下载参考视频或第三方声音资源。
-- 句子默认使用整句输入；可在“练习偏好”切换逐词引导，用空格换词、Enter 检查。提交后可切换词级对照与六条固定课程的人工句子拆解。
+- 句子默认使用整句输入；可在“练习偏好”切换逐词引导，用空格换词、Enter 检查。手动单词打字提供固定六级提示：词长、首字母、词性、搭配／语境、已审核例句成分和显示答案；词性与语境需手动打开，例句成分只在精确句子、位置和人工审核记录齐全时可用，否则明确禁用。提交后可切换词级对照与六条固定句子的静态拆解格式示例；这些拆解尚未完成人工校对，不能视为已审核的语法结论。
 
 ### 学习闭环
 
@@ -39,7 +39,7 @@ Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习�
 | --- | --- | --- |
 | [![首页桌面浅色](docs/screenshots/apple-glass/home-desktop-light.jpg)](docs/screenshots/apple-glass/home-desktop-light.jpg) | [![深色单词库](docs/screenshots/apple-glass/words-desktop-dark.jpg)](docs/screenshots/apple-glass/words-desktop-dark.jpg) | [![移动端句子拆解](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg)](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg) |
 
-上表为当前本地 Apple Glass 实现的实际截图。历史公开基线截图见[打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)；本轮五页、菜单展开与打字状态的完整证据及验收边界见[本轮实施与验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。这些本地提交尚未上传 GitHub。
+上表为当前本地 Apple Glass 实现的实际截图。历史公开基线截图见[打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)；本轮五页、菜单展开与打字状态的完整证据及验收边界见[本轮实施与验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。2026-10-10 的打字阶段当前实现、实际截图、自动化验证与尚未验证的设备行为见[打字阶段实施记录](docs/TYPING_STAGE_IMPLEMENTATION.md)。当前 Phase 1 的已确认边界、接受截图与设备未验证项见[Phase 1 验收记录](docs/TYPING_PHASE1_ACCEPTANCE.md)。Phase 2 的提示门禁、审核内容边界、首页证据和自动化验证见[Phase 2 实施记录](docs/TYPING_PHASE2_IMPLEMENTATION.md)。这些本地提交尚未上传 GitHub。
 
 ## 开始使用
 
@@ -63,7 +63,7 @@ npm run preview
 
 Lexora 将学习记录保存在当前浏览器 origin 的 `localStorage` 中；不同浏览器、浏览器配置文件或 origin 之间不会共享本地数据。本地存储不是加密存储，共享设备请自行保护浏览器配置文件。
 
-- 手动单词练习答对不会推进长期 SRS 间隔；失败项仍保留既有短期复习行为。Daily 和定时 Review 才负责间隔重复学习。
+- 手动单词练习（包括手动会话中的重试）答对或答错都不会修改 `WordProgress`、计数、状态、连续正确数或 SRS 到期时间；它仍会记录尝试历史并在当前会话中保留错题重试。Daily、定时 Review、Reader 复习及其他非手动路径的既有 SRS 行为不变。
 - 句子练习不标记 Daily 完成，也不写入单词 SRS 事件；它仅在内存中保存，刷新页面会重新开始。
 - 单词会话快照可恢复，保证刷新或返回后不会静默丢失当前会话。
 - 外观切换仅作用于当前页面会话；刷新后回到系统外观偏好。
@@ -102,7 +102,7 @@ npm test
 npm run build
 ```
 
-也可以用 `npm run verify` 顺序执行以上检查。2026-10-08 的本地更新验证通过：ESLint、领域测试 145/145、服务端测试 9/9、模块测试 12/12、30 个文件中的 145/145 Vitest 测试，以及 `tsc -b`/Vite 生产构建；总计 311 项，另有 33 个聚焦测试（备份 19、UI 11〔含 StrictMode〕、App 3）。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮界面证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)，本地备份的范围、截图与限制在 [Stage 0 本地备份实施记录](docs/STAGE0_BACKUP_IMPLEMENTATION.md)。
+也可以用 `npm run verify` 顺序执行以上检查。历史 311 项基线为：ESLint、领域测试 145/145、服务端测试 9/9、模块测试 12/12，以及 30 个文件中的 145/145 Vitest 测试和 `tsc -b`/Vite 生产构建。2026-10-10 的打字阶段验证通过 ESLint、领域测试 154/154、服务端测试 9/9、模块测试 12/12、38 个文件中的 196/196 Vitest 测试，以及 `tsc -b`/Vite 生产构建；测试合计 371 项。这两项均为历史计数，不是当前计数。Phase 1 的最终已运行验证为 `npm run verify`（lint、领域 154、服务端 9、模块 12、40 个文件中的 248 个 Vitest 测试及生产构建，共 423 项测试）、`npx tsc -b --pretty false` 和 `git diff --check`；设备与截图未验证边界见 [Phase 1 验收记录](docs/TYPING_PHASE1_ACCEPTANCE.md)。Phase 2 的最终已运行验证为 `npm.cmd test -- src/pages/LearnSession.test.tsx`（14/14）、`npm.cmd run verify`（lint、领域 157、服务端 9、模块 12、44 个文件中的 266 个 Vitest 测试，以及 TypeScript/Vite 生产构建；共 444 项测试）和 `git diff --check`；其内容和设备边界见 [Phase 2 实施记录](docs/TYPING_PHASE2_IMPLEMENTATION.md)。这些是当前阶段的自动化证据，不代表人工语法审核、真实设备或所有浏览器情形已完成。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮手动练习策略的范围、界面证据与限制见 [手动练习策略验收记录](docs/handoff/2026-10-08/MANUAL_PRACTICE_POLICY.md)，本轮界面证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)，本地备份的范围、截图与限制在 [Stage 0 本地备份实施记录](docs/STAGE0_BACKUP_IMPLEMENTATION.md)，当前打字阶段的完整边界见 [打字阶段实施记录](docs/TYPING_STAGE_IMPLEMENTATION.md)。
 
 ## 许可
 

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { isActiveSessionSnapshot } from '../../src/learning/activeSession.ts'
 
 type QueueModule = typeof import('../../src/learning/sessionQueue.ts')
 
@@ -155,4 +156,26 @@ test('a recent choice mistake gets a meaning task before falling back to typing'
   const items = mod.createReviewSessionItems!([newWord], { reason: 'mistake', history })
   assert.equal(items[0].exerciseType, 'choice')
   assert.equal(items[0].skill, 'meaning')
+})
+
+test('queue producers create a retry queue accepted by the persisted session snapshot validator', async () => {
+  const mod = await loadModule()
+  const core = mod.createReviewSessionItems!([newWord], { reason: 'manual' })[0]
+  const queue = mod.enqueueRetry!([core], core, 0)
+  const snapshot = {
+    version: 1 as const,
+    id: 'producer-snapshot',
+    date: '2026-10-15',
+    mode: 'review' as const,
+    reviewReason: 'manual' as const,
+    queue,
+    coreTotal: 1,
+    completedCore: 0,
+    step: 0,
+    results: {},
+    startedAt: '2026-10-15T00:00:00.000Z',
+    updatedAt: '2026-10-15T00:00:00.000Z'
+  }
+
+  assert.equal(isActiveSessionSnapshot(snapshot), true)
 })

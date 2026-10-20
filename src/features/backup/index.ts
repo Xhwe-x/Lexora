@@ -6,6 +6,13 @@ export type PracticePreferences = {
   soundEnabled: boolean
   soundVolume: number
   sentenceInputMode: 'full' | 'guided'
+  soundStyle?: 'soft' | 'mechanical' | 'typewriter'
+  feedbackSoundEnabled?: boolean
+  autoPronounce?: boolean
+  speechRate?: 'slow' | 'normal'
+  wordLengthHint?: boolean
+  firstLetterHint?: boolean
+  liveColorHint?: boolean
 }
 
 export type BackupFile = {
@@ -96,10 +103,18 @@ function isTimestamp(value: unknown): value is string {
 }
 
 export function isPracticePreferences(value: unknown): value is PracticePreferences {
-  return isRecord(value) && Object.keys(value).length === 3
+  const allowed = ['soundEnabled', 'soundVolume', 'sentenceInputMode', 'soundStyle', 'feedbackSoundEnabled', 'autoPronounce', 'speechRate', 'wordLengthHint', 'firstLetterHint', 'liveColorHint']
+  return isRecord(value) && Object.keys(value).every(key => allowed.includes(key))
     && typeof value.soundEnabled === 'boolean'
     && typeof value.soundVolume === 'number' && Number.isFinite(value.soundVolume) && value.soundVolume >= 0 && value.soundVolume <= 1
     && (value.sentenceInputMode === 'full' || value.sentenceInputMode === 'guided')
+    && (value.soundStyle === undefined || value.soundStyle === 'soft' || value.soundStyle === 'mechanical' || value.soundStyle === 'typewriter')
+    && (value.feedbackSoundEnabled === undefined || typeof value.feedbackSoundEnabled === 'boolean')
+    && (value.autoPronounce === undefined || typeof value.autoPronounce === 'boolean')
+    && (value.speechRate === undefined || value.speechRate === 'slow' || value.speechRate === 'normal')
+    && (value.wordLengthHint === undefined || typeof value.wordLengthHint === 'boolean')
+    && (value.firstLetterHint === undefined || typeof value.firstLetterHint === 'boolean')
+    && (value.liveColorHint === undefined || typeof value.liveColorHint === 'boolean')
 }
 
 function normalizeState(snapshot: SyncState): SyncState {

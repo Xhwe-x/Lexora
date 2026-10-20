@@ -1,6 +1,10 @@
 import type { SessionItem, SessionReviewReason, SessionSource } from './types'
 import type { SessionResults, SessionWordResult } from './sessionResults'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+import { isCurrentAssistance, isPracticeEvidence, type CurrentAssistance, type PracticeEvidence } from './practiceEvidence.ts'
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+import { selectNextItem } from './sessionQueue.ts'
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
 import { STORAGE_KEYS } from '../lib/storageKeys.ts'
 
 export const ACTIVE_SESSION_STORAGE_KEY = STORAGE_KEYS.activeSession
@@ -17,7 +21,8 @@ export type ActiveSessionSnapshot = {
   step: number
   lastWordId?: string
   results: SessionResults
-  pendingFeedback?: { itemId: string; result: 'right' | 'wrong'; submittedAnswer?: string }
+  currentAssistance?: CurrentAssistance
+  pendingFeedback?: { itemId: string; result: 'right' | 'wrong'; submittedAnswer?: string; evidence?: PracticeEvidence }
   startedAt: string
   updatedAt: string
 }
@@ -28,7 +33,7 @@ const exerciseTypes = new Set(['intro', 'choice', 'typing', 'context-choice', 'c
 const skills = new Set(['meaning', 'context', 'recall', 'spelling'])
 const sources = new Set<SessionSource>(['new', 'scheduled-review', 'practice', 'retry', 'due'])
 const reviewReasons = new Set<SessionReviewReason>(['scheduled', 'mistake', 'reader', 'manual'])
-const sessionKeys = new Set(['version', 'id', 'date', 'mode', 'reviewReason', 'queue', 'coreTotal', 'completedCore', 'step', 'lastWordId', 'results', 'pendingFeedback', 'startedAt', 'updatedAt'])
+const sessionKeys = new Set(['version', 'id', 'date', 'mode', 'reviewReason', 'queue', 'coreTotal', 'completedCore', 'step', 'lastWordId', 'results', 'currentAssistance', 'pendingFeedback', 'startedAt', 'updatedAt'])
 const itemKeys = new Set(['id', 'wordId', 'exerciseType', 'source', 'reviewReason', 'skill', 'context', 'retryCount', 'attempt', 'earliestStep', 'core'])
 const resultKeys = new Set(['wordId', 'coreAttempts', 'corePasses', 'retryAttempts', 'retryPasses', 'errorAttempts', 'hadError', 'finalState', 'gradedAttempts', 'firstGradedCorrect'])
 
@@ -74,8 +79,10 @@ function isSessionItem(value: unknown): value is SessionItem {
 }
 
 function isPendingFeedback(value: unknown): value is NonNullable<ActiveSessionSnapshot['pendingFeedback']> {
-  return isRecord(value) && hasOnlyKeys(value, new Set(['itemId', 'result', 'submittedAnswer'])) && isNonEmptyString(value.itemId)
-    && (value.result === 'right' || value.result === 'wrong') && (value.submittedAnswer === undefined || typeof value.submittedAnswer === 'string')
+  if (!isRecord(value) || !hasOnlyKeys(value, new Set(['itemId', 'result', 'submittedAnswer', 'evidence'])) || !isNonEmptyString(value.itemId)
+    || (value.result !== 'right' && value.result !== 'wrong') || (value.submittedAnswer !== undefined && typeof value.submittedAnswer !== 'string')) return false
+  if (value.evidence !== undefined && !isPracticeEvidence(value.evidence)) return false
+  return !(value.result === 'wrong' && value.evidence?.independent === true)
 }
 
 function isSessionWordResult(value: unknown): value is SessionWordResult {
@@ -102,6 +109,8 @@ export function isActiveSessionSnapshot(value: unknown): value is ActiveSessionS
   if (value.lastWordId !== undefined && !isNonEmptyString(value.lastWordId)) return false
   const pendingFeedback = value.pendingFeedback
   if (pendingFeedback !== undefined && !isPendingFeedback(pendingFeedback)) return false
+  const currentAssistance = value.currentAssistance
+  if (currentAssistance !== undefined && !isCurrentAssistance(currentAssistance)) return false
   if (!isRecord(value.results) || !Object.entries(value.results).every(([wordId, result]) => wordId === (isSessionWordResult(result) ? result.wordId : '') && isSessionWordResult(result))) return false
   if (!isTimestamp(value.startedAt) || !isTimestamp(value.updatedAt)) return false
 
@@ -115,8 +124,18 @@ export function isActiveSessionSnapshot(value: unknown): value is ActiveSessionS
     if (count > 2) return false
     retryCountByWord.set(item.wordId, count)
   }
+  const current = selectNextItem(value.queue, value.step, value.lastWordId)
   if (pendingFeedback && !value.queue.some(item => item.id === pendingFeedback.itemId)) return false
+  const snapshotContext = { mode: value.mode, reviewReason: value.reviewReason }
+  if (pendingFeedback?.evidence !== undefined && (!current || pendingFeedback.itemId !== current.id || !isManualTypingItem(snapshotContext, current))) return false
+  if (currentAssistance !== undefined && (!current || currentAssistance.itemId !== current.id || !isManualTypingItem(snapshotContext, current))) return false
+  if (pendingFeedback?.evidence && pendingFeedback.evidence.independent !== (pendingFeedback.result === 'right' && pendingFeedback.evidence.assists.length === 0 && !pendingFeedback.evidence.revealed)) return false
   return true
+}
+
+function isManualTypingItem(snapshot: { mode: unknown; reviewReason: unknown }, item: SessionItem) {
+  return snapshot.mode === 'review' && snapshot.reviewReason === 'manual' && item.exerciseType === 'typing'
+    && (item.source === 'practice' && item.reviewReason === 'manual' || item.source === 'retry' && (item.reviewReason === 'manual' || item.reviewReason === undefined))
 }
 
 export function restoreActiveSession(value: unknown, now: Date, knownWordIds: Set<string>): ActiveSessionSnapshot | null {

@@ -1,48 +1,34 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
-import { Button } from '../ui/button'
-import { GuidedSentenceInput } from './GuidedSentenceInput'
-import { prepareTypingSounds } from './typingSounds'
+import { useRef } from 'react'
+import { WordTypingInput } from './WordTypingInput'
+import { prepareTypingSounds, type TypingSound } from './typingSounds'
+import { ImmersivePracticeLayout } from './ImmersivePracticeLayout'
+import type { ImmersiveAttemptMeta } from './SentenceTyper'
+import type { AudioPreferences } from './ImmersivePracticePanels'
+import type { PracticeEntry } from './useImmersivePractice'
+import type { ReactNode } from 'react'
 
-type TypingSurfaceProps = { value: string; expected: string; disabled?: boolean; label: string; placeholder?: string; mode?: 'word' | 'sentence'; sentenceInputMode?: 'full' | 'guided'; onChange: (value: string) => void; onSubmit: () => void; onSound?: (sound: 'key' | 'backspace') => void }
-
-export function TypingSurface({ value, expected, disabled = false, label, placeholder, mode = 'word', sentenceInputMode = 'full', onChange, onSubmit, onSound }: TypingSurfaceProps) {
-  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null)
-  const [composing, setComposing] = useState(false)
-  const composingRef = useRef(false)
-  const lastSoundAt = useRef(0)
-  useEffect(() => { if (!disabled) inputRef.current?.focus() }, [disabled, expected])
-  let characterIndex = 0
-  const words = expected.split(' ')
-  const setComposition = (next: boolean) => { composingRef.current = next; setComposing(next) }
-  const submit = () => { if (!composingRef.current && value.trim() && !disabled) { prepareTypingSounds(); onSubmit() } }
-  const playKeySound = (event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing || composing || event.key === 'Process' || event.ctrlKey || event.metaKey || event.altKey) return
-    const sound = event.key === 'Backspace' ? 'backspace' : event.key.length === 1 ? 'key' : undefined
-    if (!sound || (event.repeat && Date.now() - lastSoundAt.current < 72)) return
-    lastSoundAt.current = Date.now()
-    onSound?.(sound)
+type TypingSurfaceProps = {
+  value: string; expected: string; disabled?: boolean; label: string; placeholder?: string; mode?: 'word' | 'sentence'; sentenceInputMode?: 'full' | 'guided'
+  onChange: (value: string) => void; onSubmit: (finalValue: string) => void | boolean; onSound?: (sound: TypingSound) => void
+  helpers?: { length: boolean; firstLetter: boolean; liveColor: boolean }; onReveal?: (value: string) => void | boolean; targetLabel?: string; inputError?: string
+  immersive?: boolean; immersiveTitle?: string; immersiveChinese?: string; immersiveProgress?: { completed: number; total: number }; onAttemptComplete?: (meta: ImmersiveAttemptMeta) => void
+  onNavigate?: (direction: 'previous' | 'next') => void; onPlay?: () => void; itemKey?: string; reading?: ReactNode; entries?: readonly PracticeEntry[]; audioPreferences?: AudioPreferences; onExit?: () => void
+  onAutoAdvance?: () => void; localPractice?: boolean; sourceWordId?: string
+}
+export function TypingSurface({ value, expected, disabled = false, label, placeholder, mode = 'word', onChange, onSubmit, onSound, helpers = { length: false, firstLetter: false, liveColor: false }, onReveal, targetLabel, inputError, immersive = false, immersiveTitle = '拼写练习', immersiveChinese = label, immersiveProgress, onAttemptComplete, onNavigate, onAutoAdvance, localPractice = false, onPlay, itemKey = `${mode}:${expected}`, reading, entries, audioPreferences, onExit, sourceWordId }: TypingSurfaceProps) {
+  const metaRef = useRef<ImmersiveAttemptMeta | undefined>(undefined)
+  const submit = (finalValue: string) => {
+    if (disabled || (!finalValue.trim() && !metaRef.current?.revealed)) return false
+    prepareTypingSounds()
+    if (immersive && metaRef.current?.revealed && onReveal) return onReveal(finalValue)
+    if (!immersive) onChange(finalValue)
+    return onSubmit(finalValue)
   }
-  return <form hidden={disabled} className={`glass typingSurface typingSurface-${mode}`} onSubmit={event => {
-    event.preventDefault()
-    submit()
-  }}>
-    {mode === 'word' && <div className="typingSlots" aria-hidden="true">
-      {words.map((word, wordIndex) => {
-        const start = characterIndex
-        characterIndex += word.length + 1
-        return <span className="typingSlotWord" key={`${word}-${wordIndex}`}>{word.split('').map((letter, index) => {
-          const typed = value[start + index] ?? ''
-          return <span className={`typingSlot${typed ? ' isFilled' : ''}`} key={`${index}-${typed}`}>{typed}</span>
-        })}</span>
-      })}
-    </div>}
-    {!(mode === 'sentence' && sentenceInputMode === 'guided') && <label className="srOnly" htmlFor="typing-surface-input">{label}</label>}
-    {mode === 'sentence'
-      ? sentenceInputMode === 'guided'
-        ? <GuidedSentenceInput value={value} expected={expected} disabled={disabled} label={label} onChange={onChange} onSubmit={submit} onComposingChange={setComposition} onSound={onSound}/>
-        : <textarea id="typing-surface-input" ref={inputRef as RefObject<HTMLTextAreaElement>} className="typingSurfaceInput typingSurfaceTextarea" value={value} disabled={disabled} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onChange(event.target.value)} onKeyDown={(event: KeyboardEvent<HTMLTextAreaElement>) => { playKeySound(event); if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing) { event.preventDefault(); submit() } }} onCompositionStart={() => setComposition(true)} onCompositionEnd={() => setComposition(false)} placeholder={placeholder} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" rows={2}/>
-      : <input id="typing-surface-input" ref={inputRef as RefObject<HTMLInputElement>} className="typingSurfaceInput" value={value} disabled={disabled} onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)} onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => { playKeySound(event); if (event.key === 'Enter' && (event.nativeEvent.isComposing || composing)) event.preventDefault() }} onCompositionStart={() => setComposition(true)} onCompositionEnd={() => setComposition(false)} placeholder={placeholder} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en"/>}
-    {!disabled && <><Button type="submit" className="typingSubmit" disabled={!value.trim()} aria-keyshortcuts="Enter">检查答案 <kbd>Enter</kbd></Button>
-    <p className="typingKeyboardHelp">按 Enter 检查答案</p></>}
-  </form>
+  const input = <WordTypingInput value={value} expected={expected} disabled={disabled} label={label} placeholder={placeholder}
+    inputError={inputError} targetLabel={targetLabel ?? (mode === 'sentence' ? '请拼写整句' : '请拼写单词')} inputId="typing-surface-input" itemKey={itemKey} usedAssists={[]}
+    helpers={helpers} onChange={onChange} onSubmit={submit} punctuationOptional={immersive && mode === 'sentence'}
+    onReveal={value => onReveal?.(value ?? '')} onAssistShown={() => undefined} onSound={onSound} showReveal={Boolean(onReveal)} showHelperStatus={false}
+    immersive={immersive} localPractice={localPractice} reviewChinese={immersiveChinese} sourceWordId={sourceWordId} onAttemptComplete={meta => { metaRef.current = meta; onAttemptComplete?.(meta) }} onNavigate={onNavigate} onAutoAdvance={onAutoAdvance} onPlay={onPlay}/>
+  if (!immersive) return input
+  return <ImmersivePracticeLayout id={itemKey} title={immersiveTitle} chinese={immersiveChinese} expected={expected} type={mode === 'sentence' ? 'sentence' : 'word'} completed={immersiveProgress?.completed} total={immersiveProgress?.total} onNavigate={onNavigate} onPlay={onPlay} reading={reading} entries={entries} audioPreferences={audioPreferences} onExit={onExit}>{input}</ImmersivePracticeLayout>
 }

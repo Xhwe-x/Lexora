@@ -21,10 +21,10 @@ type HomeProps = {
   now?: Date; dueCount: number; newWords: Word[]; progress: Record<string, WordProgress>; reviewHistory?: ReviewEvent[]
   learningHistory?: LearningDayRecord[]; completedToday: boolean; placementProfile?: PlacementProfile | null; activeSession?: ActiveSessionSnapshot | null
   onResume?: () => void; onStart: () => void; onReview: () => void; onSettings: () => void; onGoWords?: () => void; onGoReader?: () => void
-  onGoReview?: () => void; onGoMy?: () => void; onStartTyping?: (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex?: number) => void; allWords?: Word[]
+  onGoReview?: () => void; onGoMy?: () => void; onStudy?: () => void; onStartTyping?: (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex?: number) => void; allWords?: Word[]
 }
 
-export function Home({ now = new Date(), dueCount: _dueCount, newWords, completedToday, placementProfile, activeSession, onResume, onStart, onReview, onSettings, onGoWords, onGoReader, onGoReview, onGoMy, onStartTyping, allWords = [], learningHistory = [] }: HomeProps) {
+export function Home({ now = new Date(), dueCount: _dueCount, newWords, completedToday, placementProfile, activeSession, onResume, onStart, onReview, onSettings, onGoWords, onGoReader, onGoReview, onGoMy, onStudy, onStartTyping, allWords = [], learningHistory = [] }: HomeProps) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   const [mode, setMode] = useState<'words' | 'sentences'>('words')
   const [level, setLevel] = useState<TypingLevel>('all')
@@ -37,12 +37,11 @@ export function Home({ now = new Date(), dueCount: _dueCount, newWords, complete
   const groupCount = Math.max(1, Math.ceil(pool.length / groupSize))
   const activeGroup = Math.min(groupIndex, groupCount - 1)
   const groupWords = pool.slice(activeGroup * groupSize, activeGroup * groupSize + groupSize)
-  const emptyWordPool = mode === 'words' && !hasActive && pool.length === 0
+  const emptyWordPool = mode === 'words' && pool.length === 0
   const todayAction = hasActive ? onResume : completedToday ? onReview : onStart
   const todayLabel = hasActive ? '继续今日学习' : completedToday ? '自由复习' : placementProfile ? '开始今日学习' : '开始第一次学习'
 
   const launch = () => {
-    if (hasActive) { onResume?.(); return }
     if (emptyWordPool) return
     if (onStartTyping) {
       if (activeGroup === 0) onStartTyping(mode, level, groupSize)
@@ -60,11 +59,13 @@ export function Home({ now = new Date(), dueCount: _dueCount, newWords, complete
     </header>
 
     <section className="typingHomeMain" aria-label="练习配置">
-      {hasActive ? <section className="typingActiveSession" aria-labelledby="typing-home-title">
-        <h2 id="typing-home-title">继续上次练习</h2>
+      {onStudy && <Button type="button" variant="secondary" className="typingHomeEntry" onClick={onStudy}>录入学习内容</Button>}
+      {hasActive && <section className="typingActiveSession" aria-labelledby="typing-home-resume-title">
+        <h2 id="typing-home-resume-title">继续上次练习</h2>
         <p>已完成 {activeSession?.completedCore} / {activeSession?.coreTotal}</p>
-        <Button type="button" size="lg" className="typingHomeStart" onClick={launch}>继续练习</Button>
-      </section> : <section className="typingHomeConfig" aria-labelledby="typing-home-title">
+        <Button type="button" size="lg" className="typingHomeStart" onClick={onResume}>继续练习</Button>
+      </section>}
+      <section className="typingHomeConfig" aria-labelledby="typing-home-title">
         <h2 id="typing-home-title">配置练习</h2>
         <SegmentedControl className="typingHomeModes" ariaLabel="打字练习模式" value={mode} onChange={setMode} items={[{ value: 'words', label: '单词' }, { value: 'sentences', label: '句子' }]}/>
         {mode === 'words' && <div className="typingHomeControls">
@@ -73,9 +74,9 @@ export function Home({ now = new Date(), dueCount: _dueCount, newWords, complete
         </div>}
         {mode === 'words' && pool.length > 0 && <div className="typingGroupControl" aria-label={`第 ${activeGroup + 1} / ${groupCount} 组，本组 ${groupWords.length} 个`}><button type="button" onClick={() => setGroupIndex(value => Math.max(0, value - 1))} disabled={activeGroup === 0}>上一组</button><span>第 {activeGroup + 1} / {groupCount} 组</span><span>本组 {groupWords.length} 个</span><button type="button" onClick={() => setGroupIndex(value => Math.min(groupCount - 1, value + 1))} disabled={activeGroup === groupCount - 1}>下一组</button></div>}
         {emptyWordPool && <p className="typingHomeRecovery" role="status">这个难度暂时没有可练单词。<button type="button" onClick={() => { setLevel('all'); setGroupIndex(0) }}>查看全部难度</button></p>}
-        <Button type="button" size="lg" className="typingHomeStart" onClick={launch} disabled={emptyWordPool}>开始练习</Button>
+        <Button type="button" size="lg" className="typingHomeStart" onClick={launch} disabled={emptyWordPool}>加入学习列表</Button>
         <p className="typingHomeNote">{mode === 'words' ? '英文答案会在提交前保持隐藏。' : '输入目标句，完成后查看参考表达。'}</p>
-      </section>}
+      </section>
 
       <button type="button" className="typingHomeDaily" onClick={todayAction}>{todayLabel}</button>
       <nav className="typingHomeLinks" aria-label="其他学习入口">

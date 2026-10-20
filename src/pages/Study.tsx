@@ -1,0 +1,189 @@
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '../components/ui/button'
+import { SpeechButton } from '../components/audio/SpeechButton'
+import { WordTypingInput } from '../components/typing/WordTypingInput'
+import { PracticeControls } from '../components/typing/PracticeControls'
+import { usePracticePreferences } from '../components/typing/usePracticePreferences'
+import {
+  playTypingSound, prepareTypingSounds, setTypingFeedbackSoundEnabled,
+  setTypingSoundEnabled, setTypingSoundVolume, stopTypingSounds, type TypingSound
+} from '../components/typing/typingSounds'
+import { StudyEntryEditor } from '../components/study/StudyEntryEditor'
+import { StudyComparison } from '../components/study/StudyComparison'
+import { StudyResults } from '../components/study/StudyResults'
+import { StudyReading } from '../components/study/StudyReading'
+import { gradeStudy, mergeStudyEntries, STUDY_MAX_ANSWER, STUDY_TYPE_LABELS, type StudyRun, type StudySnapshot } from '../features/study/library'
+import { saveStudy } from '../features/study/storage'
+import { mergeUsedAssists, type AssistKind } from '../learning/practiceEvidence'
+import { cancelSpeech, setSpeechRate, speak } from '../lib/speech'
+import type { ImmersiveAttemptMeta } from '../components/typing/SentenceTyper'
+import { ImmersivePracticeLayout } from '../components/typing/ImmersivePracticeLayout'
+
+type Props = { initial: StudySnapshot; initialIssue?: string; writeBlocked?: boolean; onExit: () => void }
+export function Study({ initial, initialIssue = '', writeBlocked = false, onExit }: Props) {
+  const [snapshot, setSnapshot] = useState(initial)
+  const snapshotRef = useRef(initial)
+  const [message, setMessage] = useState(initialIssue)
+  const [showRun, setShowRun] = useState(false)
+  const [answer, setAnswer] = useState(initial.run?.draft ?? '')
+  const answerRef = useRef(answer)
+  const [assists, setAssists] = useState<AssistKind[]>(initial.run?.assists ?? [])
+  const assistsRef = useRef(assists)
+  const readingFinishRef = useRef<HTMLButtonElement>(null)
+  const nextRef = useRef<HTMLButtonElement>(null)
+  const announcedResult = useRef<string | null>(null)
+  const immersiveAttemptRef = useRef<ImmersiveAttemptMeta | undefined>(undefined)
+  const preferences = usePracticePreferences()
+  const run = snapshot.run
+  const current = run?.entries[run.index]
+  const result = run?.results[run.index]
+
+  const commit = (next: StudySnapshot) => {
+    if (writeBlocked || !saveStudy(next, undefined, snapshotRef.current)) {
+      setMessage(writeBlocked ? initialIssue || '原始学习记录无法读取，已暂停写入。' : '浏览器未能保存，或学习列表已在其他页面改变。当前操作没有继续，输入内容已保留；请检查存储，或重新打开学习列表。')
+      return false
+    }
+    snapshotRef.current = next
+    setSnapshot(next)
+    setMessage('')
+    return true
+  }
+  const patchRun = (patch: Partial<StudyRun>) => {
+    const latest = snapshotRef.current
+    return latest.run ? commit({ ...latest, run: { ...latest.run, ...patch } }) : false
+  }
+  const updateLocal = (draft: string, used: AssistKind[]) => {
+    answerRef.current = draft
+    assistsRef.current = used
+    setAnswer(draft)
+    setAssists(used)
+  }
+  useEffect(() => {
+    setTypingSoundEnabled(preferences.soundEnabled)
+    setTypingSoundVolume(preferences.soundVolume)
+    setTypingFeedbackSoundEnabled(preferences.feedbackSoundEnabled)
+    setSpeechRate(preferences.speechRate)
+  }, [preferences.soundEnabled, preferences.soundVolume, preferences.feedbackSoundEnabled, preferences.speechRate])
+  useEffect(() => () => { cancelSpeech(); stopTypingSounds() }, [])
+  useEffect(() => {
+    if (!showRun || !result || run?.stage !== 'test' || !current) return
+    nextRef.current?.focus()
+    if (announcedResult.current === result.id) return
+    announcedResult.current = result.id
+    if (preferences.feedbackSoundEnabled) playTypingSound(result.correct ? 'success' : 'error', preferences.soundVolume, preferences.soundStyle)
+    if (preferences.autoPronounce && !immersiveAttemptRef.current) speak(current.en)
+  }, [current, preferences.autoPronounce, preferences.feedbackSoundEnabled, preferences.soundStyle, preferences.soundVolume, result, run?.stage, showRun])
+
+  const start = () => {
+    const latest = snapshotRef.current
+    if (!latest.entries.length) return
+    const frozen = mergeStudyEntries([], latest.entries).entries.map(entry => ({ ...entry }))
+    const nextRun: StudyRun = { entries: frozen, index: 0, results: [], draft: '', assists: [], stage: 'test' }
+    if (!commit({ ...latest, run: nextRun })) return
+    updateLocal('', [])
+    announcedResult.current = null
+    setShowRun(true)
+  }
+  const changeAnswer = (value: string) => {
+    updateLocal(value, assistsRef.current)
+    if (value.length <= STUDY_MAX_ANSWER) patchRun({ draft: value, assists: assistsRef.current.filter(kind => kind !== 'answer') })
+  }
+  const showAssist = (kind: AssistKind) => {
+    const latestRun = snapshotRef.current.run
+    if (!latestRun || latestRun.results[latestRun.index]) return
+    const used = mergeUsedAssists(assistsRef.current, [kind])
+    if (used.length === assistsRef.current.length) return
+    updateLocal(answerRef.current, used)
+    // Answer exposure stays in UI evidence until a corresponding revealed result is committed.
+    if (kind !== 'answer' && answerRef.current.length <= STUDY_MAX_ANSWER) patchRun({ draft: answerRef.current, assists: used.filter(assist => assist !== 'answer') })
+  }
+  const submit = (finalValue: string, revealed = false) => {
+    const latestRun = snapshotRef.current.run
+    if (!latestRun || latestRun.stage !== 'test') return false
+    if (latestRun.results[latestRun.index]) return true
+    const entry = latestRun.entries[latestRun.index]
+    if (finalValue.length > STUDY_MAX_ANSWER || answerRef.current.length > STUDY_MAX_ANSWER) { updateLocal(finalValue.length > STUDY_MAX_ANSWER ? finalValue : answerRef.current, assistsRef.current); return false }
+    const finalAnswer = finalValue.trim()
+    const immersiveMeta = immersiveAttemptRef.current
+    const effectiveRevealed = revealed || Boolean(immersiveMeta?.revealed)
+    if (!finalAnswer && !effectiveRevealed) return false
+    const used = mergeUsedAssists(assistsRef.current, immersiveMeta?.assists, effectiveRevealed ? ['answer'] : [])
+    updateLocal(finalAnswer, assistsRef.current)
+    const nextResult = { id: entry.id, answer: finalAnswer, correct: !effectiveRevealed && gradeStudy(entry.en, finalAnswer, entry.type), revealed: effectiveRevealed, assists: used }
+    if (!patchRun({ draft: finalAnswer, assists: used, results: [...latestRun.results, nextResult] })) return false
+    updateLocal(finalAnswer, used)
+    return true
+  }
+  const next = () => {
+    const latestRun = snapshotRef.current.run
+    if (!latestRun?.results[latestRun.index]) return false
+    cancelSpeech()
+    if (latestRun.index === latestRun.entries.length - 1) return patchRun({ stage: 'results' })
+    if (!patchRun({ index: latestRun.index + 1, draft: '', assists: [] })) return false
+    immersiveAttemptRef.current = undefined
+    updateLocal('', [])
+    return true
+  }
+  const playInputSound = (sound: TypingSound) => {
+    prepareTypingSounds()
+    if (preferences.soundEnabled) playTypingSound(sound, preferences.soundVolume, preferences.soundStyle)
+  }
+  const restoreFocus = () => {
+    if (result) nextRef.current?.focus()
+    else document.getElementById('study-spelling-input')?.focus()
+  }
+  const returnToEntry = () => { cancelSpeech(); setShowRun(false) }
+  const localNotice = <p className="studyLocalNotice">学习列表保存在本浏览器，暂不包含在原有备份和同步中。</p>
+  const status = message && <p role="status" className="studyMessage">{message}</p>
+
+  if (!showRun || !run || !current) return <main className="studyPage">
+    <header><Button type="button" variant="secondary" onClick={onExit}>返回主页</Button><h1>录入学习内容</h1></header>
+    {localNotice}{status}
+    <section className="studyLaunch" aria-label="测试启动">
+      <div><strong>已录入 {snapshot.entries.length} 条</strong><p>单词 {snapshot.entries.filter(entry => entry.type === 'word').length} · 短语 {snapshot.entries.filter(entry => entry.type === 'phrase').length} · 句子 {snapshot.entries.filter(entry => entry.type === 'sentence').length}</p></div>
+      <div className="studyActions">
+      {run && <Button type="button" variant="secondary" onClick={() => {
+        if (run.results.length === run.entries.length && run.stage !== 'results' && !patchRun({ stage: 'results' })) return
+        setShowRun(true)
+      }}>{run.results.length === run.entries.length ? '查看测试结果' : '继续本次测试'}</Button>}
+      <Button type="button" disabled={writeBlocked || !snapshot.entries.length} onClick={start}>{run ? '重新开始本列表测试' : '开始测试'}</Button>
+      </div>
+      {run && <p>重新开始将替换上一次测试；继续测试使用之前冻结的内容。</p>}
+    </section>
+    <StudyEntryEditor entries={snapshot.entries} blocked={writeBlocked} onSave={entries => commit({ ...snapshotRef.current, entries })}/>
+
+  </main>
+
+  if (run.stage !== 'test') return <main className="studyPage">
+    <header><Button type="button" variant="secondary" onClick={returnToEntry}>返回录入</Button><h1>{run.stage === 'reading' ? '品读' : '测试结果'}</h1></header>
+    {localNotice}{status}
+    {run.stage === 'results' ? <><StudyResults run={run}/><Button type="button" onClick={() => patchRun({ stage: 'reading' })}>进入品读</Button></> :
+      <><StudyReading entries={run.entries} helpers={{ length: preferences.wordLengthHint, firstLetter: preferences.firstLetterHint, liveColor: preferences.liveColorHint }} onSound={playInputSound} onReadingComplete={() => { readingFinishRef.current?.focus(); readingFinishRef.current?.scrollIntoView?.({ block: 'nearest' }) }}/><div className="studyActions"><Button type="button" variant="secondary" onClick={() => patchRun({ stage: 'results' })}>返回测试结果</Button><Button ref={readingFinishRef} type="button" onKeyDown={event => { if (event.key === 'Enter' && (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault() }} onClick={() => {
+        if (commit({ version: 1, entries: snapshotRef.current.entries })) { updateLocal('', []); setShowRun(false) }
+      }}>完成</Button></div></>}
+  </main>
+
+  return <ImmersivePracticeLayout id={current.id} title="学习列表测试" submitted={Boolean(result)} chinese={current.zh} expected={current.en} type={current.type} sourceWordId={current.sourceWordId} completed={run.index} total={run.entries.length} audioPreferences={preferences} onExit={returnToEntry} onNavigate={direction => { if (direction === 'next') next() }} entries={run.entries.map(entry => ({ id: entry.id, text: entry.en, zh: entry.zh, type: entry.type, ...(entry.sourceWordId ? { sourceWordId: entry.sourceWordId } : {}) }))} reading={<StudyReading entries={[current]}/>} status={status}><main className="studyPage studyTest">
+    <header><Button type="button" variant="secondary" onClick={returnToEntry}>返回录入</Button>
+      <span aria-label="测试进度">{run.index + 1} / {run.entries.length}</span>
+      <PracticeControls preferences={preferences} wordMode onCloseFocus={restoreFocus} onChange={{
+        soundEnabled: preferences.setSoundEnabled, soundVolume: preferences.setSoundVolume, soundStyle: preferences.setSoundStyle,
+        feedbackSoundEnabled: preferences.setFeedbackSoundEnabled, autoPronounce: preferences.setAutoPronounce, speechRate: preferences.setSpeechRate,
+        wordLengthHint: preferences.setWordLengthHint, firstLetterHint: preferences.setFirstLetterHint, liveColorHint: preferences.setLiveColorHint
+      }}/>
+    </header>
+    {status}<p className="studyType">{STUDY_TYPE_LABELS[current.type]}拼写</p><h1>{current.zh}</h1>
+    <p className="studyInstruction">根据中文完成英文拼写，提交后查看参考表达。</p>
+    {result ? <section className="studyFeedback" role="status">
+      <StudyComparison entry={current} result={result}/><div className="studyActions"><SpeechButton text={current.en} size="small"/>
+        <Button ref={nextRef} type="button" onKeyDown={event => { if (event.key === 'Enter' && (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault() }} onClick={next} aria-keyshortcuts="Enter">{run.index + 1 === run.entries.length ? '查看测试结果' : '下一题'} <kbd>Enter</kbd></Button>
+      </div></section> :
+      <WordTypingInput key={current.id} immersive value={answer} expected={current.en} punctuationOptional={current.type !== 'word'} helpers={{
+        length: preferences.wordLengthHint, firstLetter: preferences.firstLetterHint, liveColor: preferences.liveColorHint
+      }} inputError={answer.length > STUDY_MAX_ANSWER ? `输入最多 ${STUDY_MAX_ANSWER} 字符，当前 ${answer.length} 字符。内容已完整保留，请缩短后再检查。` : undefined} submitDisabled={answer.length > STUDY_MAX_ANSWER} targetLabel={current.type === 'sentence' ? '请拼写整句' : current.type === 'phrase' ? '请拼写短语' : '请拼写单词'} usedAssists={assists} onChange={changeAnswer} onSubmit={submit} onReveal={finalValue => submit(finalValue ?? answerRef.current, true)}
+        onAssistShown={showAssist} onSound={playInputSound} inputId="study-spelling-input" label={`输入英文${STUDY_TYPE_LABELS[current.type]}`} onAttemptComplete={meta => { immersiveAttemptRef.current = meta }}/>} 
+    {localNotice}
+  </main></ImmersivePracticeLayout>
+}
+
+

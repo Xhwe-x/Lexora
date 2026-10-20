@@ -1,0 +1,1296 @@
+[
+  {
+    "id": "ability",
+    "en": "ability",
+    "zh": "能力",
+    "example": "Practice improves your ability to speak.",
+    "exampleZh": "练习会提高你的口语能力。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "能力",
+        "partOfSpeech": "名词",
+        "usageNote": "表示做某事的能力"
+      }
+    ],
+    "collocations": [
+      "ability to do sth",
+      "improve your ability"
+    ],
+    "examExample": "The course develops students' ability to solve problems.",
+    "examExampleZh": "这门课程培养学生解决问题的能力。",
+    "dailyExample": "Practice improves your ability to speak.",
+    "dailyExampleZh": "练习会提高你的口语能力。"
+  },
+  {
+    "id": "accept",
+    "en": "accept",
+    "zh": "接受",
+    "example": "I accept your suggestion.",
+    "exampleZh": "我接受你的建议。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "接受；同意",
+        "partOfSpeech": "动词",
+        "usageNote": "接受建议、邀请或结果"
+      },
+      {
+        "text": "认可；接纳"
+      }
+    ],
+    "collocations": [
+      "accept an invitation",
+      "accept a suggestion"
+    ],
+    "examExample": "The school may accept late applications.",
+    "examExampleZh": "学校可能会接受迟交的申请。",
+    "dailyExample": "I accept your suggestion.",
+    "dailyExampleZh": "我接受你的建议。"
+  },
+  {
+    "id": "achieve",
+    "en": "achieve",
+    "zh": "实现；达到",
+    "example": "Small steps help you achieve big goals.",
+    "exampleZh": "小步骤帮助你实现大目标。",
+    "level": "B1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "advice",
+    "en": "advice",
+    "zh": "建议",
+    "example": "She gave me useful advice.",
+    "exampleZh": "她给了我有用的建议。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "建议；忠告",
+        "partOfSpeech": "名词",
+        "usageNote": "advice 通常不可数"
+      }
+    ],
+    "collocations": [
+      "give advice",
+      "ask for advice"
+    ],
+    "examExample": "The report offers advice for new learners.",
+    "examExampleZh": "这份报告为新学习者提供建议。",
+    "dailyExample": "She gave me useful advice.",
+    "dailyExampleZh": "她给了我有用的建议。"
+  },
+  {
+    "id": "afraid",
+    "en": "afraid",
+    "zh": "害怕的",
+    "example": "Do not be afraid to make mistakes.",
+    "exampleZh": "不要害怕犯错。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "害怕的；担心的",
+        "partOfSpeech": "形容词",
+        "usageNote": "be afraid to do sth / be afraid of sth"
+      }
+    ],
+    "collocations": [
+      "be afraid to do sth",
+      "be afraid of sth"
+    ],
+    "examExample": "Students should not be afraid to ask questions.",
+    "examExampleZh": "学生不应该害怕提问。",
+    "dailyExample": "Do not be afraid to make mistakes.",
+    "dailyExampleZh": "不要害怕犯错。"
+  },
+  {
+    "id": "agree",
+    "en": "agree",
+    "zh": "同意",
+    "example": "I agree with your idea.",
+    "exampleZh": "我同意你的想法。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "同意；赞成",
+        "partOfSpeech": "动词",
+        "usageNote": "agree with 人或观点，agree to 计划"
+      }
+    ],
+    "collocations": [
+      "agree with an idea",
+      "agree to a plan"
+    ],
+    "examExample": "Most participants agree with the main idea.",
+    "examExampleZh": "大多数参与者都同意主要观点。",
+    "dailyExample": "I agree with your idea.",
+    "dailyExampleZh": "我同意你的想法。"
+  },
+  {
+    "id": "answer",
+    "en": "answer",
+    "zh": "回答；答案",
+    "example": "Please answer the question.",
+    "exampleZh": "请回答这个问题。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "arrive",
+    "en": "arrive",
+    "zh": "到达",
+    "example": "We arrived at school early.",
+    "exampleZh": "我们很早到达学校。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "because",
+    "en": "because",
+    "zh": "因为",
+    "example": "I stayed home because it was raining.",
+    "exampleZh": "因为下雨，我待在家里。",
+    "level": "A1",
+    "category": "日常",
+    "track": "daily"
+  },
+  {
+    "id": "believe",
+    "en": "believe",
+    "zh": "相信",
+    "example": "I believe you can do it.",
+    "exampleZh": "我相信你能做到。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "相信；认为",
+        "partOfSpeech": "动词",
+        "usageNote": "believe that 后接完整观点"
+      }
+    ],
+    "collocations": [
+      "believe in sth",
+      "believe that..."
+    ],
+    "examExample": "Researchers believe that practice matters.",
+    "examExampleZh": "研究者认为练习很重要。",
+    "dailyExample": "I believe you can do it.",
+    "dailyExampleZh": "我相信你能做到。"
+  },
+  {
+    "id": "borrow",
+    "en": "borrow",
+    "zh": "借入",
+    "example": "Can I borrow your pen?",
+    "exampleZh": "我能借一下你的笔吗？",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "借入；借用",
+        "partOfSpeech": "动词",
+        "usageNote": "从某人或某处借来，反义词是 lend"
+      }
+    ],
+    "collocations": [
+      "borrow sth from sb",
+      "borrow a book"
+    ],
+    "examExample": "Students can borrow books from the library.",
+    "examExampleZh": "学生可以从图书馆借书。",
+    "dailyExample": "Can I borrow your pen?",
+    "dailyExampleZh": "我能借一下你的笔吗？"
+  },
+  {
+    "id": "bring",
+    "en": "bring",
+    "zh": "带来",
+    "example": "Please bring your notebook.",
+    "exampleZh": "请带上你的笔记本。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "build",
+    "en": "build",
+    "zh": "建造；建立",
+    "example": "Good habits build confidence.",
+    "exampleZh": "好习惯建立自信。",
+    "level": "A2",
+    "category": "动作",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "建造；建立",
+        "partOfSpeech": "动词",
+        "usageNote": "也可表示逐步形成能力、信心或习惯"
+      }
+    ],
+    "collocations": [
+      "build confidence",
+      "build a habit"
+    ],
+    "examExample": "Daily practice builds a strong foundation.",
+    "examExampleZh": "日常练习能打下坚实基础。",
+    "dailyExample": "Good habits build confidence.",
+    "dailyExampleZh": "好习惯建立自信。"
+  },
+  {
+    "id": "change",
+    "en": "change",
+    "zh": "改变",
+    "example": "A new habit can change your day.",
+    "exampleZh": "一个新习惯可以改变你的一天。",
+    "level": "A1",
+    "category": "日常",
+    "track": "daily"
+  },
+  {
+    "id": "choose",
+    "en": "choose",
+    "zh": "选择",
+    "example": "Choose the best answer.",
+    "exampleZh": "选择最佳答案。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "选择；挑选",
+        "partOfSpeech": "动词",
+        "usageNote": "choose between/from 表示在选项中选择"
+      }
+    ],
+    "collocations": [
+      "choose between A and B",
+      "choose the best answer"
+    ],
+    "examExample": "Choose the best answer from the options.",
+    "examExampleZh": "从选项中选择最佳答案。",
+    "dailyExample": "Choose the best answer.",
+    "dailyExampleZh": "选择最佳答案。"
+  },
+  {
+    "id": "clear",
+    "en": "clear",
+    "zh": "清楚的",
+    "example": "Your explanation is very clear.",
+    "exampleZh": "你的解释很清楚。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "清楚的；明确的",
+        "partOfSpeech": "形容词",
+        "usageNote": "clear explanation 表示容易理解"
+      },
+      {
+        "text": "清除；清理"
+      }
+    ],
+    "collocations": [
+      "clear explanation",
+      "make a goal clear"
+    ],
+    "examExample": "The writer gives a clear definition.",
+    "examExampleZh": "作者给出了清晰的定义。",
+    "dailyExample": "Your explanation is very clear.",
+    "dailyExampleZh": "你的解释很清楚。"
+  },
+  {
+    "id": "close",
+    "en": "close",
+    "zh": "关闭；靠近的",
+    "example": "Please close the door.",
+    "exampleZh": "请关门。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "common",
+    "en": "common",
+    "zh": "常见的",
+    "example": "This is a common English phrase.",
+    "exampleZh": "这是一个常见的英语短语。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "常见的；普通的",
+        "partOfSpeech": "形容词",
+        "usageNote": "描述经常出现的人、事物或表达"
+      }
+    ],
+    "collocations": [
+      "common problem",
+      "common phrase"
+    ],
+    "examExample": "This is a common pattern in academic writing.",
+    "examExampleZh": "这是学术写作中常见的模式。",
+    "dailyExample": "This is a common English phrase.",
+    "dailyExampleZh": "这是一个常见的英语短语。"
+  },
+  {
+    "id": "continue",
+    "en": "continue",
+    "zh": "继续",
+    "example": "Continue reading for ten minutes.",
+    "exampleZh": "继续阅读十分钟。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "继续；持续",
+        "partOfSpeech": "动词",
+        "usageNote": "continue doing/to do 都可表示继续"
+      }
+    ],
+    "collocations": [
+      "continue doing sth",
+      "continue to learn"
+    ],
+    "examExample": "The study will continue for two years.",
+    "examExampleZh": "这项研究将持续两年。",
+    "dailyExample": "Continue reading for ten minutes.",
+    "dailyExampleZh": "继续阅读十分钟。"
+  },
+  {
+    "id": "decide",
+    "en": "decide",
+    "zh": "决定",
+    "example": "I decided to study every morning.",
+    "exampleZh": "我决定每天早上学习。",
+    "level": "A2",
+    "category": "动作",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "决定；下定决心",
+        "partOfSpeech": "动词",
+        "usageNote": "decide to do sth 表示决定做某事"
+      }
+    ],
+    "collocations": [
+      "decide to do sth",
+      "make a decision"
+    ],
+    "examExample": "The committee decided to change the plan.",
+    "examExampleZh": "委员会决定改变计划。",
+    "dailyExample": "I decided to study every morning.",
+    "dailyExampleZh": "我决定每天早上学习。"
+  },
+  {
+    "id": "different",
+    "en": "different",
+    "zh": "不同的",
+    "example": "These two words have different meanings.",
+    "exampleZh": "这两个词有不同的含义。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "difficult",
+    "en": "difficult",
+    "zh": "困难的",
+    "example": "This question is not difficult.",
+    "exampleZh": "这个问题并不难。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "during",
+    "en": "during",
+    "zh": "在……期间",
+    "example": "I listened to English during lunch.",
+    "exampleZh": "午饭期间我听了英语。",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "在……期间",
+        "partOfSpeech": "介词",
+        "usageNote": "后接名词或名词短语，不直接接完整句子"
+      }
+    ],
+    "collocations": [
+      "during the week",
+      "during the test"
+    ],
+    "examExample": "No phones are allowed during the test.",
+    "examExampleZh": "考试期间不允许使用手机。",
+    "dailyExample": "I listened to English during lunch.",
+    "dailyExampleZh": "午饭期间我听了英语。"
+  },
+  {
+    "id": "early",
+    "en": "early",
+    "zh": "早的；早地",
+    "example": "I get up early on weekdays.",
+    "exampleZh": "工作日我起得很早。",
+    "level": "A1",
+    "category": "日常",
+    "track": "daily"
+  },
+  {
+    "id": "enough",
+    "en": "enough",
+    "zh": "足够的",
+    "example": "Ten minutes is enough for today.",
+    "exampleZh": "今天十分钟就足够了。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "足够的；足够地",
+        "partOfSpeech": "限定词 / 副词",
+        "usageNote": "enough time；good enough"
+      }
+    ],
+    "collocations": [
+      "enough time",
+      "good enough"
+    ],
+    "examExample": "The evidence is strong enough to support the claim.",
+    "examExampleZh": "证据足够有力，可以支持这一论点。",
+    "dailyExample": "Ten minutes is enough for today.",
+    "dailyExampleZh": "今天十分钟就足够了。"
+  },
+  {
+    "id": "example",
+    "en": "example",
+    "zh": "例子",
+    "example": "This sentence is a simple example.",
+    "exampleZh": "这个句子是一个简单的例子。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "explain",
+    "en": "explain",
+    "zh": "解释",
+    "example": "Can you explain this word?",
+    "exampleZh": "你能解释这个词吗？",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "解释；说明",
+        "partOfSpeech": "动词",
+        "usageNote": "explain sth to sb，不说 explain sb sth"
+      }
+    ],
+    "collocations": [
+      "explain sth to sb",
+      "explain how..."
+    ],
+    "examExample": "The diagram explains how the system works.",
+    "examExampleZh": "图表解释了系统如何运作。",
+    "dailyExample": "Can you explain this word?",
+    "dailyExampleZh": "你能解释这个词吗？"
+  },
+  {
+    "id": "favorite",
+    "en": "favorite",
+    "zh": "最喜欢的",
+    "example": "Blue is my favorite color.",
+    "exampleZh": "蓝色是我最喜欢的颜色。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "finish",
+    "en": "finish",
+    "zh": "完成",
+    "example": "I finished my homework.",
+    "exampleZh": "我完成了作业。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "follow",
+    "en": "follow",
+    "zh": "跟随；遵循",
+    "example": "Follow these three steps.",
+    "exampleZh": "按照这三个步骤做。",
+    "level": "A2",
+    "category": "动作",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "跟随；遵循",
+        "partOfSpeech": "动词",
+        "usageNote": "既可表示跟随某人，也可表示遵循步骤或建议"
+      }
+    ],
+    "collocations": [
+      "follow instructions",
+      "follow a plan"
+    ],
+    "examExample": "Follow the steps in the experiment.",
+    "examExampleZh": "遵循实验中的步骤。",
+    "dailyExample": "Follow these three steps.",
+    "dailyExampleZh": "按照这三个步骤做。"
+  },
+  {
+    "id": "forget",
+    "en": "forget",
+    "zh": "忘记",
+    "example": "Do not forget your keys.",
+    "exampleZh": "别忘了你的钥匙。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "friendly",
+    "en": "friendly",
+    "zh": "友好的",
+    "example": "The teacher is very friendly.",
+    "exampleZh": "老师很友好。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "友好的；亲切的",
+        "partOfSpeech": "形容词",
+        "usageNote": "描述人的态度或环境"
+      }
+    ],
+    "collocations": [
+      "friendly to sb",
+      "friendly service"
+    ],
+    "examExample": "The guide uses a friendly but clear tone.",
+    "examExampleZh": "这份指南使用了友好而清晰的语气。",
+    "dailyExample": "The teacher is very friendly.",
+    "dailyExampleZh": "老师很友好。"
+  },
+  {
+    "id": "future",
+    "en": "future",
+    "zh": "未来",
+    "example": "I want to travel in the future.",
+    "exampleZh": "我以后想去旅行。",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "未来；将来",
+        "partOfSpeech": "名词 / 形容词",
+        "usageNote": "in the future；future plans"
+      }
+    ],
+    "collocations": [
+      "in the future",
+      "future plans"
+    ],
+    "examExample": "The report considers future changes.",
+    "examExampleZh": "这份报告考虑了未来的变化。",
+    "dailyExample": "I want to travel in the future.",
+    "dailyExampleZh": "我以后想去旅行。"
+  },
+  {
+    "id": "happen",
+    "en": "happen",
+    "zh": "发生",
+    "example": "What happened yesterday?",
+    "exampleZh": "昨天发生了什么？",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "发生",
+        "partOfSpeech": "动词",
+        "usageNote": "描述事件发生；what happened 常用于询问经过"
+      }
+    ],
+    "collocations": [
+      "what happened",
+      "happen to do sth"
+    ],
+    "examExample": "The change happened after the test.",
+    "examExampleZh": "变化发生在测试之后。",
+    "dailyExample": "What happened yesterday?",
+    "dailyExampleZh": "昨天发生了什么？"
+  },
+  {
+    "id": "help",
+    "en": "help",
+    "zh": "帮助",
+    "example": "Can you help me with this?",
+    "exampleZh": "你能帮我一下吗？",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "improve",
+    "en": "improve",
+    "zh": "提高；改善",
+    "example": "Reading can improve your vocabulary.",
+    "exampleZh": "阅读可以提高你的词汇量。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "提高；改善",
+        "partOfSpeech": "动词",
+        "usageNote": "使能力、表现或状态变得更好"
+      },
+      {
+        "text": "改进；改良"
+      }
+    ],
+    "collocations": [
+      "improve your skills",
+      "improve performance"
+    ],
+    "examExample": "Regular review can improve reading speed.",
+    "examExampleZh": "定期复习可以提高阅读速度。",
+    "dailyExample": "Reading can improve your vocabulary.",
+    "dailyExampleZh": "阅读可以提高你的词汇量。"
+  },
+  {
+    "id": "important",
+    "en": "important",
+    "zh": "重要的",
+    "example": "Sleep is important for learning.",
+    "exampleZh": "睡眠对学习很重要。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "instead",
+    "en": "instead",
+    "zh": "代替；反而",
+    "example": "Walk instead of taking the bus.",
+    "exampleZh": "走路代替坐公交。",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "代替；反而",
+        "partOfSpeech": "副词 / 介词短语",
+        "usageNote": "instead of 后接名词或动名词"
+      }
+    ],
+    "collocations": [
+      "instead of doing sth",
+      "do sth instead"
+    ],
+    "examExample": "The study uses interviews instead of surveys.",
+    "examExampleZh": "这项研究使用访谈而不是问卷。",
+    "dailyExample": "Walk instead of taking the bus.",
+    "dailyExampleZh": "走路代替坐公交。"
+  },
+  {
+    "id": "interesting",
+    "en": "interesting",
+    "zh": "有趣的",
+    "example": "This book is interesting.",
+    "exampleZh": "这本书很有趣。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "invite",
+    "en": "invite",
+    "zh": "邀请",
+    "example": "I will invite her to dinner.",
+    "exampleZh": "我会邀请她吃晚饭。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "邀请",
+        "partOfSpeech": "动词",
+        "usageNote": "invite sb to do sth 或 invite sb to a place"
+      }
+    ],
+    "collocations": [
+      "invite sb to dinner",
+      "invite sb to do sth"
+    ],
+    "examExample": "The organizers invited experts to speak.",
+    "examExampleZh": "组织者邀请专家发言。",
+    "dailyExample": "I will invite her to dinner.",
+    "dailyExampleZh": "我会邀请她吃晚饭。"
+  },
+  {
+    "id": "join",
+    "en": "join",
+    "zh": "加入",
+    "example": "Would you like to join us?",
+    "exampleZh": "你愿意加入我们吗？",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "加入；参加",
+        "partOfSpeech": "动词",
+        "usageNote": "加入团体、活动或讨论"
+      }
+    ],
+    "collocations": [
+      "join a group",
+      "join a discussion"
+    ],
+    "examExample": "Students may join the discussion.",
+    "examExampleZh": "学生可以参加讨论。",
+    "dailyExample": "Would you like to join us?",
+    "dailyExampleZh": "你愿意加入我们吗？"
+  },
+  {
+    "id": "learn",
+    "en": "learn",
+    "zh": "学习",
+    "example": "I learn English every day.",
+    "exampleZh": "我每天学习英语。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "leave",
+    "en": "leave",
+    "zh": "离开",
+    "example": "I leave home at eight.",
+    "exampleZh": "我八点离开家。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "listen",
+    "en": "listen",
+    "zh": "听",
+    "example": "Listen to the sentence again.",
+    "exampleZh": "再听一遍这个句子。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "maybe",
+    "en": "maybe",
+    "zh": "也许",
+    "example": "Maybe we can try again.",
+    "exampleZh": "也许我们可以再试一次。",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "meaning",
+    "en": "meaning",
+    "zh": "意思；含义",
+    "example": "What is the meaning of this word?",
+    "exampleZh": "这个词是什么意思？",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "意思；含义",
+        "partOfSpeech": "名词",
+        "usageNote": "the meaning of sth 表示某事物的含义"
+      }
+    ],
+    "collocations": [
+      "the meaning of sth",
+      "a clear meaning"
+    ],
+    "examExample": "Context often changes the meaning of a word.",
+    "examExampleZh": "语境常常会改变一个词的含义。",
+    "dailyExample": "What is the meaning of this word?",
+    "dailyExampleZh": "这个词是什么意思？"
+  },
+  {
+    "id": "mistake",
+    "en": "mistake",
+    "zh": "错误",
+    "example": "A mistake can help you learn.",
+    "exampleZh": "错误也能帮助你学习。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "notice",
+    "en": "notice",
+    "zh": "注意到",
+    "example": "Notice how the sentence changes.",
+    "exampleZh": "注意句子是如何变化的。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "注意到；留意",
+        "partOfSpeech": "动词",
+        "usageNote": "notice 后可接名词、从句或 doing"
+      }
+    ],
+    "collocations": [
+      "notice a change",
+      "notice how..."
+    ],
+    "examExample": "Readers should notice the change in tone.",
+    "examExampleZh": "读者应该注意语气的变化。",
+    "dailyExample": "Notice how the sentence changes.",
+    "dailyExampleZh": "注意句子是如何变化的。"
+  },
+  {
+    "id": "often",
+    "en": "often",
+    "zh": "经常",
+    "example": "I often read before bed.",
+    "exampleZh": "我经常睡前阅读。",
+    "level": "A1",
+    "category": "日常",
+    "track": "daily"
+  },
+  {
+    "id": "practice",
+    "en": "practice",
+    "zh": "练习",
+    "example": "Practice English for ten minutes.",
+    "exampleZh": "练习十分钟英语。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "prepare",
+    "en": "prepare",
+    "zh": "准备",
+    "example": "I prepare my bag at night.",
+    "exampleZh": "我晚上准备好书包。",
+    "level": "A2",
+    "category": "动作",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "准备；预备",
+        "partOfSpeech": "动词",
+        "usageNote": "prepare for sth；prepare sth"
+      }
+    ],
+    "collocations": [
+      "prepare for a test",
+      "prepare a report"
+    ],
+    "examExample": "Prepare for the test by reviewing key terms.",
+    "examExampleZh": "通过复习关键词来准备考试。",
+    "dailyExample": "I prepare my bag at night.",
+    "dailyExampleZh": "我晚上准备好书包。"
+  },
+  {
+    "id": "question",
+    "en": "question",
+    "zh": "问题",
+    "example": "Ask a question if you are unsure.",
+    "exampleZh": "如果不确定就提问。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "quickly",
+    "en": "quickly",
+    "zh": "快速地",
+    "example": "She finished the task quickly.",
+    "exampleZh": "她很快完成了任务。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "快速地；很快",
+        "partOfSpeech": "副词",
+        "usageNote": "修饰动作或变化的速度"
+      }
+    ],
+    "collocations": [
+      "move quickly",
+      "change quickly"
+    ],
+    "examExample": "The number quickly increased.",
+    "examExampleZh": "数量很快增加了。",
+    "dailyExample": "She finished the task quickly.",
+    "dailyExampleZh": "她很快完成了任务。"
+  },
+  {
+    "id": "read",
+    "en": "read",
+    "zh": "阅读",
+    "example": "I read one page every day.",
+    "exampleZh": "我每天读一页。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "ready",
+    "en": "ready",
+    "zh": "准备好的",
+    "example": "I am ready to start.",
+    "exampleZh": "我准备好开始了。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "remember",
+    "en": "remember",
+    "zh": "记住",
+    "example": "Try to remember this phrase.",
+    "exampleZh": "试着记住这个短语。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "记住；想起",
+        "partOfSpeech": "动词",
+        "usageNote": "remember to do 尚未做；remember doing 已经做过"
+      }
+    ],
+    "collocations": [
+      "remember to do sth",
+      "remember a name"
+    ],
+    "examExample": "Remember to check the source.",
+    "examExampleZh": "记得检查来源。",
+    "dailyExample": "Try to remember this phrase.",
+    "dailyExampleZh": "试着记住这个短语。"
+  },
+  {
+    "id": "repeat",
+    "en": "repeat",
+    "zh": "重复",
+    "example": "Please repeat the sentence.",
+    "exampleZh": "请重复这个句子。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "review",
+    "en": "review",
+    "zh": "复习",
+    "example": "Review old words before learning new ones.",
+    "exampleZh": "学新词前先复习旧词。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "复习；审查",
+        "partOfSpeech": "动词 / 名词",
+        "usageNote": "review lessons，也可表示对文章或研究进行评述"
+      }
+    ],
+    "collocations": [
+      "review a lesson",
+      "review recent research"
+    ],
+    "examExample": "The paper reviews recent research.",
+    "examExampleZh": "这篇论文回顾了近期研究。",
+    "dailyExample": "Review old words before learning new ones.",
+    "dailyExampleZh": "学新词前先复习旧词。"
+  },
+  {
+    "id": "simple",
+    "en": "simple",
+    "zh": "简单的",
+    "example": "Start with a simple sentence.",
+    "exampleZh": "从一个简单句开始。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  },
+  {
+    "id": "speak",
+    "en": "speak",
+    "zh": "说；讲",
+    "example": "Do not be afraid to speak English.",
+    "exampleZh": "不要害怕说英语。",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "spend",
+    "en": "spend",
+    "zh": "花费（时间/钱）",
+    "example": "I spend twenty minutes reading.",
+    "exampleZh": "我花二十分钟阅读。",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "花费（时间 / 钱）",
+        "partOfSpeech": "动词",
+        "usageNote": "spend time/money on sth 或 spend time doing sth"
+      }
+    ],
+    "collocations": [
+      "spend time doing sth",
+      "spend money on sth"
+    ],
+    "examExample": "The project spends more time on practice.",
+    "examExampleZh": "这个项目把更多时间用于练习。",
+    "dailyExample": "I spend twenty minutes reading.",
+    "dailyExampleZh": "我花二十分钟阅读。"
+  },
+  {
+    "id": "start",
+    "en": "start",
+    "zh": "开始",
+    "example": "Let us start with five words.",
+    "exampleZh": "让我们从五个单词开始。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "study",
+    "en": "study",
+    "zh": "学习；研究",
+    "example": "I study after dinner.",
+    "exampleZh": "我晚饭后学习。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "sure",
+    "en": "sure",
+    "zh": "确定的",
+    "example": "Are you sure about the answer?",
+    "exampleZh": "你确定这个答案吗？",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "together",
+    "en": "together",
+    "zh": "一起",
+    "example": "We practice together.",
+    "exampleZh": "我们一起练习。",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "understand",
+    "en": "understand",
+    "zh": "理解",
+    "example": "I understand the main idea.",
+    "exampleZh": "我理解主要意思。",
+    "level": "A2",
+    "category": "学习",
+    "track": "exam",
+    "meanings": [
+      {
+        "text": "理解；明白",
+        "partOfSpeech": "动词",
+        "usageNote": "理解信息、观点或原因"
+      }
+    ],
+    "collocations": [
+      "understand the idea",
+      "understand why..."
+    ],
+    "examExample": "Readers must understand the main argument.",
+    "examExampleZh": "读者必须理解主要论点。",
+    "dailyExample": "I understand the main idea.",
+    "dailyExampleZh": "我理解主要意思。"
+  },
+  {
+    "id": "useful",
+    "en": "useful",
+    "zh": "有用的",
+    "example": "This phrase is useful in conversation.",
+    "exampleZh": "这个短语在对话中很有用。",
+    "level": "A2",
+    "category": "描述",
+    "track": "shared",
+    "meanings": [
+      {
+        "text": "有用的；实用的",
+        "partOfSpeech": "形容词",
+        "usageNote": "useful for/to 表示对某事有帮助"
+      }
+    ],
+    "collocations": [
+      "useful for learning",
+      "useful information"
+    ],
+    "examExample": "The chart is useful for comparing results.",
+    "examExampleZh": "这张图表有助于比较结果。",
+    "dailyExample": "This phrase is useful in conversation.",
+    "dailyExampleZh": "这个短语在对话中很有用。"
+  },
+  {
+    "id": "usually",
+    "en": "usually",
+    "zh": "通常",
+    "example": "I usually study after dinner.",
+    "exampleZh": "我通常晚饭后学习。",
+    "level": "A2",
+    "category": "日常",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "通常；一般",
+        "partOfSpeech": "副词",
+        "usageNote": "描述通常发生的习惯或情况"
+      }
+    ],
+    "collocations": [
+      "usually do sth",
+      "usually available"
+    ],
+    "examExample": "The process usually takes less time.",
+    "examExampleZh": "这个过程通常花费更少时间。",
+    "dailyExample": "I usually study after dinner.",
+    "dailyExampleZh": "我通常晚饭后学习。"
+  },
+  {
+    "id": "visit",
+    "en": "visit",
+    "zh": "参观；拜访",
+    "example": "We visit our grandparents on Sunday.",
+    "exampleZh": "我们周日去看望祖父母。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "wait",
+    "en": "wait",
+    "zh": "等待",
+    "example": "Please wait a moment.",
+    "exampleZh": "请稍等一下。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "walk",
+    "en": "walk",
+    "zh": "走路",
+    "example": "I walk to work every day.",
+    "exampleZh": "我每天走路上班。",
+    "level": "A1",
+    "category": "动作",
+    "track": "daily"
+  },
+  {
+    "id": "want",
+    "en": "want",
+    "zh": "想要",
+    "example": "I want to speak English well.",
+    "exampleZh": "我想把英语说好。",
+    "level": "A1",
+    "category": "交流",
+    "track": "daily"
+  },
+  {
+    "id": "watch",
+    "en": "watch",
+    "zh": "观看",
+    "example": "I watch short English videos.",
+    "exampleZh": "我看英语短视频。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "wonder",
+    "en": "wonder",
+    "zh": "想知道",
+    "example": "I wonder what this means.",
+    "exampleZh": "我想知道这是什么意思。",
+    "level": "A2",
+    "category": "交流",
+    "track": "daily",
+    "meanings": [
+      {
+        "text": "想知道；感到好奇",
+        "partOfSpeech": "动词",
+        "usageNote": "wonder whether/why/how 引出想知道的内容"
+      }
+    ],
+    "collocations": [
+      "wonder why...",
+      "wonder whether..."
+    ],
+    "examExample": "Researchers wonder why the pattern changed.",
+    "examExampleZh": "研究者想知道模式为何发生了变化。",
+    "dailyExample": "I wonder what this means.",
+    "dailyExampleZh": "我想知道这是什么意思。"
+  },
+  {
+    "id": "write",
+    "en": "write",
+    "zh": "写",
+    "example": "Write one sentence with the new word.",
+    "exampleZh": "用新单词写一个句子。",
+    "level": "A1",
+    "category": "学习",
+    "track": "exam"
+  },
+  {
+    "id": "wrong",
+    "en": "wrong",
+    "zh": "错误的",
+    "example": "There is nothing wrong with trying again.",
+    "exampleZh": "再试一次没有什么错。",
+    "level": "A1",
+    "category": "描述",
+    "track": "shared"
+  }
+]

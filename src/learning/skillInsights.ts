@@ -20,7 +20,7 @@ const RECENT_WINDOW = 5
 
 export function buildSkillInsights(history: ReviewEvent[], placementProfile?: PlacementProfile | null): SkillInsight[] {
   return SKILL_DIMENSIONS.map(skill => {
-    const evidence = history.filter(event => event.skill === skill).slice(-RECENT_WINDOW)
+    const evidence = history.filter(event => event.skill === skill && !(event.reviewReason === 'manual' && event.result === 'pass' && event.independent === false)).slice(-RECENT_WINDOW)
     const recentFailures = evidence.filter(event => event.result === 'fail').length
     const base = { skill, evidenceCount: evidence.length, recentFailures, ...(evidence.at(-1) ? { lastSeenAt: evidence.at(-1)!.at } : {}) }
     if (evidence.length < MINIMUM_EVIDENCE) {

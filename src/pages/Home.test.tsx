@@ -45,7 +45,7 @@ test('Home starts direct word typing without placement and forwards level and co
   await user.click(screen.getByRole('button', { name: '练习难度' }))
   await user.click(screen.getByRole('option', { name: 'A2' }))
   await user.click(screen.getByRole('button', { name: '减少练习数量' }))
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('words', 'A2', 5)
   expect(onStart).not.toHaveBeenCalled()
@@ -61,7 +61,7 @@ test('Home forwards the second group and exposes the final partial group', async
 
   expect(screen.getByText('第 2 / 2 组')).toBeTruthy()
   expect(screen.getByText('本组 1 个')).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 5, 1)
 })
@@ -83,7 +83,7 @@ test('Home resets the group when count or level changes and reports a small B1 g
 
   expect(screen.getByText('第 1 / 1 组')).toBeTruthy()
   expect(screen.getByText('本组 1 个')).toBeTruthy()
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
   expect(onStartTyping).toHaveBeenCalledWith('words', 'B1', 10)
 })
 
@@ -95,7 +95,7 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
   await user.click(screen.getByRole('radio', { name: '句子' }))
   expect(screen.queryByRole('button', { name: '练习难度' })).toBeNull()
   expect(screen.queryByRole('group', { name: '练习数量' })).toBeNull()
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 10)
 })
@@ -164,15 +164,15 @@ test('Home disables an empty word pool and recovers to all levels', async () => 
 
   await user.click(screen.getByRole('button', { name: '练习难度' }))
   await user.click(screen.getByRole('option', { name: 'B1' }))
-  const start = screen.getByRole('button', { name: '开始练习' }) as HTMLButtonElement
+  const start = screen.getByRole('button', { name: '加入学习列表' }) as HTMLButtonElement
   expect(start.disabled).toBe(true)
   expect(document.querySelector('.typingHomeRecovery')?.textContent).toContain('这个难度暂时没有可练单词。')
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
   expect(onStartTyping).not.toHaveBeenCalled()
 
   await user.click(screen.getByRole('button', { name: '查看全部难度' }))
-  expect((screen.getByRole('button', { name: '开始练习' }) as HTMLButtonElement).disabled).toBe(false)
-  await user.click(screen.getByRole('button', { name: '开始练习' }))
+  expect((screen.getByRole('button', { name: '加入学习列表' }) as HTMLButtonElement).disabled).toBe(false)
+  await user.click(screen.getByRole('button', { name: '加入学习列表' }))
   expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 10)
 })
 

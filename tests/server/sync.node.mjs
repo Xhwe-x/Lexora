@@ -14,7 +14,7 @@ test('sync configuration, payload validation and file store use versioned isolat
     assert.equal(config.dataDir, dataDir)
     assert.equal(loadConfig({ SYNC_TOKEN: ' ', SYNC_DATA_DIR: dataDir }).syncToken, null)
 
-    const payload = { version: 1, data: { theme: 'quiet', words: ['ability'] } }
+    const payload = { version: 1, data: { theme: 'quiet', words: ['ability'], activeSession: { pendingFeedback: { itemId: 'typing:ability', evidence: { assists: ['length'], independent: false, revealed: false } } } } }
     assert.deepEqual(validateSyncPayload(payload), payload)
     assert.throws(() => validateSyncPayload({ version: 2, data: {} }), error => error?.status === 400)
     assert.throws(() => validateSyncPayload({ version: 1, data: {}, state: {} }), error => error?.status === 400)
@@ -53,13 +53,19 @@ test('HTTP sync fails closed without a token and binds a bearer token to one nam
     })
     assert.equal(wrongToken.status, 401)
 
-    const alicePayload = { version: 1, data: { owner: 'alice' } }
+    const alicePayload = { version: 1, data: { owner: 'alice', nested: { optional: true, list: [{ key: 'value' }] } } }
     const aliceWrite = await fetch(baseUrl, {
       method: 'PUT',
       headers: { Authorization: 'Bearer secret-token', 'Content-Type': 'application/json', 'X-Lexora-User-ID': 'alice' },
       body: JSON.stringify(alicePayload)
     })
     assert.equal(aliceWrite.status, 200)
+
+    const roundTrip = await fetch(baseUrl, {
+      headers: { Authorization: 'Bearer secret-token', 'X-Lexora-User-ID': 'alice' }
+    })
+    assert.equal(roundTrip.status, 200)
+    assert.deepEqual(await roundTrip.json(), alicePayload)
 
     const changedHeader = await fetch(baseUrl, {
       headers: { Authorization: 'Bearer secret-token', 'X-Lexora-User-ID': 'bob' }

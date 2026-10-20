@@ -127,6 +127,18 @@ describe('strict Stage 0 backup files', () => {
     expect(parseBackup(JSON.stringify(backup))).toEqual(backup)
   })
 
+  test('accepts legacy three-field preferences and round-trips the new optional fields', () => {
+    const legacy = fixtureBackup()
+    expect(parseBackup(JSON.stringify(legacy)).practicePreferences).toEqual({ soundEnabled: true, soundVolume: 0.8, sentenceInputMode: 'guided' })
+
+    const preferences = {
+      soundEnabled: false, soundVolume: .72, sentenceInputMode: 'guided' as const, soundStyle: 'typewriter' as const,
+      feedbackSoundEnabled: false, autoPronounce: false, speechRate: 'slow' as const, wordLengthHint: false, firstLetterHint: true, liveColorHint: true
+    }
+    const full = createBackup(baseState(), preferences)
+    expect(parseBackup(JSON.stringify(full)).practicePreferences).toEqual(preferences)
+  })
+
   test('rejects null, future, missing, unknown, and malformed backup fields before storage writes', () => {
     const valid = fixtureBackup()
     const invalidCases: unknown[] = [
@@ -145,9 +157,88 @@ describe('strict Stage 0 backup files', () => {
     expect(storage.calls).toEqual([])
   })
 
+  test('rejects unknown and invalid optional preference fields strictly', () => {
+    const valid = fixtureBackup()
+    const preferences = { ...valid.practicePreferences! }
+    const invalidCases = [
+      { ...preferences, soundStyle: 'arcade' },
+      { ...preferences, feedbackSoundEnabled: 'yes' },
+      { ...preferences, autoPronounce: 1 },
+      { ...preferences, speechRate: 'fast' },
+      { ...preferences, wordLengthHint: 'yes' },
+      { ...preferences, firstLetterHint: 1 },
+      { ...preferences, liveColorHint: null },
+      { ...preferences, unexpected: true }
+    ]
+    for (const practicePreferences of invalidCases) expect(() => parseBackup({ ...valid, practicePreferences })).toThrow()
+  })
+
   test('does not synthesize undefined required sections while normalizing a constructor input', () => {
     const incomplete = { ...baseState(), settings: undefined } as unknown as SyncState
     expect(() => createBackup(incomplete)).toThrow()
+  })
+
+  test('round-trips practice evidence and current assistance in a backup', () => {
+    const item = {
+      id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const,
+      reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true
+    }
+    const state: SyncState = {
+      ...baseState(),
+      reviewHistory: [{
+        id: 'review-evidence', wordId: 'ability', at: '2026-08-30T10:00:00.000Z', source: 'practice', reviewReason: 'manual',
+        exerciseType: 'typing', result: 'pass', attempt: 0,
+        assists: ['length'], independent: false, revealed: false
+      }],
+      activeSession: {
+        version: 1, id: 'evidence-session', date: '2026-08-30', mode: 'review', reviewReason: 'manual', queue: [item],
+        coreTotal: 1, completedCore: 0, step: 0, results: {},
+        currentAssistance: { itemId: item.id, assists: ['length'] },
+        pendingFeedback: { itemId: item.id, result: 'right', evidence: { assists: ['length'], independent: false, revealed: false } },
+        startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:00:00.000Z'
+      }
+    }
+    const backup = createBackup(state, undefined, new Date('2026-08-30T10:00:00.000Z'))
+    const parsed = parseBackup(JSON.stringify(backup))
+    const parsedReviewHistory = parsed.state.reviewHistory
+    expect(Array.isArray(parsedReviewHistory)).toBe(true)
+    if (!Array.isArray(parsedReviewHistory)) throw new Error('parsed review history should be an array')
+    expect(parsedReviewHistory[0]).toMatchObject({ assists: ['length'], independent: false, revealed: false })
+    expect(parsed.state.activeSession).toMatchObject({
+      currentAssistance: { itemId: item.id, assists: ['length'] },
+      pendingFeedback: { evidence: { assists: ['length'], independent: false, revealed: false } }
+    })
+  })
+
+  test('round-trips the three extended manual hint kinds through backup state', () => {
+    const item = {
+      id: 'practice:ability:typing:0:1', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const,
+      reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true
+    }
+    const assists = ['part-of-speech', 'context', 'sentence-role'] as const
+    const state: SyncState = {
+      ...baseState(),
+      reviewHistory: [{
+        id: 'extended-review', wordId: 'ability', at: '2026-08-30T10:00:00.000Z', source: 'practice', reviewReason: 'manual',
+        exerciseType: 'typing', result: 'pass', attempt: 0, assists, independent: false, revealed: false
+      }],
+      activeSession: {
+        version: 1, id: 'extended-session', date: '2026-08-30', mode: 'review', reviewReason: 'manual', queue: [item],
+        coreTotal: 1, completedCore: 0, step: 0, results: {},
+        currentAssistance: { itemId: item.id, assists },
+        pendingFeedback: { itemId: item.id, result: 'right', evidence: { assists, independent: false, revealed: false } },
+        startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:00:00.000Z'
+      }
+    }
+    const parsed = parseBackup(JSON.stringify(createBackup(state, undefined, new Date('2026-08-30T10:00:00.000Z'))))
+    const parsedReviewHistory = parsed.state.reviewHistory
+    expect(Array.isArray(parsedReviewHistory)).toBe(true)
+    if (!Array.isArray(parsedReviewHistory)) throw new Error('parsed review history should be an array')
+    expect(parsedReviewHistory[0]).toMatchObject({ assists, independent: false, revealed: false })
+    expect(parsed.state.activeSession).toMatchObject({
+      currentAssistance: { itemId: item.id, assists },
+      pendingFeedback: { evidence: { assists, independent: false, revealed: false } }
+    })
   })
 })
 
@@ -202,6 +293,20 @@ describe('legacy-safe merge', () => {
     expect(result.state.learningHistory).toEqual(local.learningHistory)
     expect(mergeBackup(result.state, incoming).state).toEqual(result.state)
   })
+
+  test('merge preserves optional evidence metadata on non-conflicting review events', () => {
+    const local = { ...baseState(), reviewHistory: [{
+      id: 'local-event', wordId: 'ability', at: '2026-08-30T10:00:00.000Z', source: 'new', exerciseType: 'typing', result: 'pass', attempt: 0
+    }] } as SyncState
+    const incoming = { ...baseState(), reviewHistory: [{
+      id: 'assisted-event', wordId: 'ability', at: '2026-08-30T10:01:00.000Z', source: 'practice', reviewReason: 'manual', exerciseType: 'typing', result: 'fail', attempt: 0,
+      assists: ['first-letter'], independent: false, revealed: false
+    }] } as SyncState
+    const merged = mergeBackup(local, incoming)
+    expect(merged.state.reviewHistory).toContainEqual(expect.objectContaining({
+      id: 'assisted-event', assists: ['first-letter'], independent: false, revealed: false
+    }))
+  })
 })
 
 describe('transactional storage application', () => {
@@ -217,6 +322,22 @@ describe('transactional storage application', () => {
     expect(snapshot.state.settings).toEqual({ dailyCount: 8 })
     storage.values.delete(STORAGE_KEYS.dailyCompletion)
     expect(() => readBackupSnapshot(storage)).toThrow(/每日完成状态/)
+  })
+
+  test('replace preserves existing local preferences when the backup omits them, while merge always keeps local preferences', () => {
+    const storage = new MemoryStorage()
+    seedState(storage, baseState())
+    const localPreferences = JSON.stringify({
+      soundEnabled: false, soundVolume: .32, sentenceInputMode: 'guided', soundStyle: 'mechanical',
+      feedbackSoundEnabled: false, autoPronounce: false, speechRate: 'slow', wordLengthHint: false, firstLetterHint: true, liveColorHint: true
+    })
+    storage.put('lexora.practice.ui.v1', localPreferences)
+
+    applyBackup(createBackup(baseState()), 'replace', storage)
+    expect(storage.getItem('lexora.practice.ui.v1')).toBe(localPreferences)
+
+    applyBackup(fixtureBackup(), 'merge', storage)
+    expect(storage.getItem('lexora.practice.ui.v1')).toBe(localPreferences)
   })
 
   test('fails closed for present malformed raw records and never resurrects absent reader data', () => {

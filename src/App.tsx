@@ -5,8 +5,13 @@ import { Review } from './components/Review'
 import { Reader } from './components/Reader'
 import { PlacementOnboarding } from './components/PlacementOnboarding'
 import { Home } from './pages/Home'
+import { Study } from './pages/Study'
+import { loadStudy, saveStudy, type StudyLoad } from './features/study/storage'
+import { makeStudyId, mergeStudyEntries, type StudyEntry } from './features/study/library'
+import { sentenceLessons } from './features/sentences/data'
 import { TypingSentences } from './pages/TypingSentences'
 import { LearnSession } from './pages/LearnSession'
+import type { PracticeEvidence } from './learning/practiceEvidence'
 import { My } from './pages/My'
 import { words } from './data/words'
 import { clampDailyCount, getDueWords, rateWord, type WordSessionSource } from './features/words/scheduler'
@@ -40,6 +45,8 @@ const KNOWN_WORD_IDS = new Set(words.map(word => word.id))
 export default function App() {
   const [page, setPage] = useState<Page>('home')
   const [session, setSession] = useState<SessionState>(null)
+  const [studyOpen, setStudyOpen] = useState(false)
+  const [studyInitial, setStudyInitial] = useState<StudyLoad | null>(null)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
   const resetTriggerRef = useRef<HTMLButtonElement>(null)
   const resetCancelRef = useRef<HTMLButtonElement>(null)
@@ -135,24 +142,32 @@ export default function App() {
     setLearningHistory(prev => { const next = recordLearningDay(prev, todayKey(clockNow), delta); saveJson(STORAGE_KEYS.learningHistory, next); return next })
   }
 
-  const recordResult = (word: Word, correct: boolean, item: SessionItem) => {
+  const recordResult = (word: Word, correct: boolean, item: SessionItem, evidence?: PracticeEvidence) => {
     // Reader review enters through the practice queue so its history remains
     // distinguishable from scheduled review. It is still a real SRS handoff,
     // unlike an ad-hoc manual practice run, so successful answers must schedule
     // the word's next review.
-    const rateSource: WordSessionSource = item.source === 'retry' ? 'retry' : item.reviewReason === 'reader' || item.source === 'scheduled-review' || item.source === 'due' || item.source === 'new' ? 'scheduled-review' : 'practice'
-    persistProgress(prev => ({ ...prev, [word.id]: rateWord(prev[word.id], correct, clockNow, rateSource) }))
+    const isLegacyManualRetry = item.source === 'retry' && item.reviewReason === undefined && session?.mode === 'review' && session.reviewReason === 'manual'
+    const isManualPractice = (
+      (item.source === 'practice' && item.reviewReason === 'manual') ||
+      (item.source === 'retry' && (item.reviewReason === 'manual' || isLegacyManualRetry))
+    )
+    if (!isManualPractice) {
+      const rateSource: WordSessionSource = item.source === 'retry' ? 'retry' : item.reviewReason === 'reader' || item.source === 'scheduled-review' || item.source === 'due' || item.source === 'new' ? 'scheduled-review' : 'practice'
+      persistProgress(prev => ({ ...prev, [word.id]: rateWord(prev[word.id], correct, clockNow, rateSource) }))
+    }
     setReviewHistory(prev => {
       const event: ReviewEvent = {
         id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${word.id}-${item.attempt}`,
         wordId: word.id,
         at: new Date().toISOString(),
         source: item.source,
-        reviewReason: item.reviewReason,
+        ...(item.reviewReason ? { reviewReason: item.reviewReason } : evidence && isManualPractice ? { reviewReason: 'manual' as const } : {}),
         exerciseType: item.exerciseType,
         ...(item.skill ? { skill: item.skill } : {}),
         result: correct ? 'pass' : 'fail',
-        attempt: item.source === 'retry' ? item.attempt : 0
+        attempt: item.source === 'retry' ? item.attempt : 0,
+        ...(evidence && isManualPractice ? evidence : {})
       }
       const next = appendReviewEvent(prev, event)
       saveJson(STORAGE_KEYS.reviewHistory, next)
@@ -226,14 +241,25 @@ export default function App() {
   }
 
   const startTyping = (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex = 0) => {
-    if (mode === 'sentences') { setSession({ mode: 'sentences' }); return }
-    if (activeSession) { resumeActiveSession(activeSession); return }
     const safeCount = Math.max(1, count)
     const pool = getTypingPool(words, level)
     const safeGroup = Math.max(0, Math.min(groupIndex, Math.max(0, Math.ceil(pool.length / safeCount) - 1)))
     const selected = pool.slice(safeGroup * safeCount, safeGroup * safeCount + safeCount)
-    if (selected.length) setSession({ mode: 'review', wordIds: selected.map(word => word.id), reviewReason: 'manual' })
+    const incoming: StudyEntry[] = mode === 'sentences'
+      ? sentenceLessons.map(lesson => ({ id: makeStudyId(), type: 'sentence', en: lesson.en, zh: lesson.cn }))
+      : selected.map(word => ({ id: makeStudyId(), type: 'word', en: word.en, zh: word.zh, context: word.example, sourceWordId: word.id }))
+    const loaded = loadStudy()
+    if (loaded.writeBlocked) setStudyInitial(loaded)
+    else {
+      const merged = mergeStudyEntries(loaded.snapshot.entries, incoming)
+      const next = { ...loaded.snapshot, entries: merged.entries }
+      if (merged.added && !saveStudy(next, undefined, loaded.snapshot)) setStudyInitial({ ...loaded, issue: '浏览器未能保存，或列表已在其他页面改变；所选内容未加入学习列表。' })
+      else setStudyInitial({ snapshot: next, writeBlocked: false, issue: `已加入 ${merged.added} 条，跳过重复 ${merged.duplicates} 条。${merged.overflow ? `超过上限，未加入 ${merged.overflow} 条。` : ''}` })
+    }
+    setStudyOpen(true)
   }
+
+  const openStudy = () => { setStudyInitial(loadStudy()); setStudyOpen(true) }
 
   const openReaderReview = (wordIds?: string[], contextByWordId?: ReviewContextByWordId) => {
     const validIds = wordIds?.filter(id => words.some(word => word.id === id))
@@ -248,8 +274,10 @@ export default function App() {
 
   const handleSessionSnapshot = (snapshot: ActiveSessionSnapshot) => {
     const restored = restoreActiveSession(snapshot, clockNow, KNOWN_WORD_IDS)
-    if (!restored || !saveActiveSession(localStorage, restored)) { clearStoredActiveSession(); return }
+    if (!restored) return false
+    try { if (!saveActiveSession(localStorage, restored)) return false } catch { return false }
     setActiveSession(restored)
+    return true
   }
 
   const handleSessionComplete = () => {
@@ -346,6 +374,7 @@ export default function App() {
     setResetConfirmOpen(true)
   }
 
+  if (studyOpen && studyInitial) return <Study initial={studyInitial.snapshot} initialIssue={studyInitial.issue} writeBlocked={studyInitial.writeBlocked} onExit={() => setStudyOpen(false)}/>
   if (session?.mode === 'placement') return <PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => setSession(null)}/>
 
   if (session?.mode === 'sentences') return <TypingSentences onExit={() => { setSession(null); setPage('home') }}/>
@@ -367,7 +396,7 @@ export default function App() {
   />
 
   return <><div className={`appShell${page === 'home' ? ' appShell--home' : ''}`} data-page-theme={page}><Sidebar page={page} onChange={setPage} placementProfile={placementProfile}/><main className="mainArea">
-    {page === 'home' && <Home now={clockNow} dueCount={dueWords.length} newWords={dailyWords} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} completedToday={completedToday} placementProfile={placementProfile} activeSession={activeSession} onResume={() => resumeActiveSession()} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id), 'scheduled') : setPage('review')} onSettings={() => setPage('my')} onGoWords={() => setPage('words')} onGoReader={() => setPage('reader')} onGoReview={() => setPage('review')} onGoMy={() => setPage('my')} onStartTyping={startTyping} allWords={words}/>}
+    {page === 'home' && <Home now={clockNow} dueCount={dueWords.length} newWords={dailyWords} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} completedToday={completedToday} placementProfile={placementProfile} activeSession={activeSession} onResume={() => resumeActiveSession()} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id), 'scheduled') : setPage('review')} onSettings={() => setPage('my')} onGoWords={() => setPage('words')} onGoReader={() => setPage('reader')} onGoReview={() => setPage('review')} onGoMy={() => setPage('my')} onStudy={openStudy} onStartTyping={startTyping} allWords={words}/>}
     {page === 'words' && <Vocabulary allWords={words} progress={progress} history={reviewHistory}/>}
     {page === 'review' && <Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} activeSession={activeSession} onResume={() => resumeActiveSession()} onGoReader={() => setPage('reader')} onGoWords={() => setPage('words')}/>}
     {page === 'reader' && <Reader allWords={words} progress={progress} interactions={readerInteractions} onInteraction={saveReaderInteraction} onSaveWord={saveReaderWord} onGoReview={openReaderReview}/>}

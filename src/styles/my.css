@@ -1,5 +1,5 @@
 /* My: factual progress, plan, history and settings. Content stays solid. */
-.myPage { width: min(100%, 960px); display: flex; flex-direction: column; gap: var(--space-5); }
+.myPage { width: min(100%, 960px); margin-inline: auto; display: flex; flex-direction: column; gap: var(--space-5); }
 .profileHero, .mySection { border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow-soft); }
 .profileHero { padding: clamp(24px, 4vw, 40px); }
 .profileIdentity h1 { margin: 0; color: var(--ink); font-size: var(--font-title-size); line-height: var(--font-title-line); letter-spacing: -.035em; }

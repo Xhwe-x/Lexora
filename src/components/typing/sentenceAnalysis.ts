@@ -1,12 +1,20 @@
-export type SentenceAnalysisPart = Readonly<{ text: string; role: string; meaning: string }>
+import type { SentenceAnalysis, SentenceRoleKind, SentenceRoleSpan } from '../../features/sentences/analysis'
 
-const analyses = new Map<string, readonly SentenceAnalysisPart[]>([
-  ['I study English every day.', [{ text: 'I', role: '主语', meaning: '我' }, { text: 'study', role: '谓语', meaning: '学习' }, { text: 'English', role: '宾语', meaning: '英语' }, { text: 'every day', role: '状语', meaning: '每天' }]],
-  ['She likes reading at night.', [{ text: 'She', role: '主语', meaning: '她' }, { text: 'likes', role: '谓语', meaning: '喜欢' }, { text: 'reading', role: '宾语/动名词', meaning: '阅读' }, { text: 'at night', role: '状语', meaning: '在晚上' }]],
-  ['Can you say that again?', [{ text: 'Can', role: '助动词', meaning: '能/可以' }, { text: 'you', role: '主语', meaning: '你' }, { text: 'say', role: '谓语', meaning: '说' }, { text: 'that', role: '宾语', meaning: '那句话' }, { text: 'again', role: '状语', meaning: '再一次' }]],
-  ['I do not know what this word means.', [{ text: 'I', role: '主语', meaning: '我' }, { text: 'do not know', role: '否定谓语', meaning: '不知道' }, { text: 'what this word means', role: '宾语从句', meaning: '这个词是什么意思' }]],
-  ['If you practice every day, you will improve.', [{ text: 'If you practice every day', role: '条件从句', meaning: '如果你每天练习' }, { text: 'you will improve', role: '主句', meaning: '你会进步' }]],
-  ['Do not be afraid of making mistakes.', [{ text: 'Do not be afraid of', role: '祈使结构', meaning: '别害怕' }, { text: 'making mistakes', role: '动名词短语', meaning: '犯错误' }]]
+function span(id: string, start: number, end: number, sentence: string, kind: SentenceRoleKind, meaning: string): SentenceRoleSpan {
+  return { id, start, end, text: sentence.slice(start, end), kind, meaning }
+}
+
+function draft(sentence: string, spans: readonly SentenceRoleSpan[]): SentenceAnalysis {
+  return { sentence, reviewed: false, spans }
+}
+
+const analyses = new Map<string, SentenceAnalysis>([
+  ['I study English every day.', draft('I study English every day.', [span('subject', 0, 1, 'I study English every day.', 'subject', '我'), span('predicate', 2, 7, 'I study English every day.', 'predicate', '学习'), span('object', 8, 15, 'I study English every day.', 'object', '英语'), span('adverbial', 16, 25, 'I study English every day.', 'adverbial', '每天')])],
+  ['She likes reading at night.', draft('She likes reading at night.', [span('subject', 0, 3, 'She likes reading at night.', 'subject', '她'), span('predicate', 4, 9, 'She likes reading at night.', 'predicate', '喜欢'), span('gerund', 10, 17, 'She likes reading at night.', 'gerund-phrase', '阅读'), span('adverbial', 18, 26, 'She likes reading at night.', 'adverbial', '在晚上')])],
+  ['Can you say that again?', draft('Can you say that again?', [span('auxiliary', 0, 3, 'Can you say that again?', 'auxiliary', '能/可以'), span('subject', 4, 7, 'Can you say that again?', 'subject', '你'), span('predicate', 8, 11, 'Can you say that again?', 'predicate', '说'), span('object', 12, 16, 'Can you say that again?', 'object', '那句话'), span('adverbial', 17, 22, 'Can you say that again?', 'adverbial', '再一次')])],
+  ['I do not know what this word means.', draft('I do not know what this word means.', [span('subject', 0, 1, 'I do not know what this word means.', 'subject', '我'), span('predicate', 2, 13, 'I do not know what this word means.', 'negative-predicate', '不知道'), span('object-clause', 14, 34, 'I do not know what this word means.', 'object-clause', '这个词是什么意思')])],
+  ['If you practice every day, you will improve.', draft('If you practice every day, you will improve.', [span('conditional-clause', 0, 25, 'If you practice every day, you will improve.', 'conditional-clause', '如果你每天练习'), span('main-clause', 27, 44, 'If you practice every day, you will improve.', 'main-clause', '你会进步')])],
+  ['Do not be afraid of making mistakes.', draft('Do not be afraid of making mistakes.', [span('imperative', 0, 19, 'Do not be afraid of making mistakes.', 'imperative', '别害怕'), span('gerund', 20, 36, 'Do not be afraid of making mistakes.', 'gerund-phrase', '犯错误')])]
 ])
 
-export function getSentenceAnalysis(sentence: string): readonly SentenceAnalysisPart[] | undefined { return analyses.get(sentence) }
+export function getSentenceAnalysis(sentence: string): SentenceAnalysis | undefined { return analyses.get(sentence) }

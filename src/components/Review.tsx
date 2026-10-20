@@ -50,7 +50,7 @@ export function Review({ allWords, progress, history, dueWords, readerInteractio
   const maxBucket = Math.max(1, insights.weak.length, insights.learning.length, insights.stable.length)
   const suggestedWords = dueWords.length ? dueWords : recentErrorWords
   const suggestedReason: ReviewReason = dueWords.length ? 'scheduled' : 'mistake'
-  const activeReview = activeSession?.mode === 'review' ? activeSession : undefined
+  const activeReview = activeSession?.mode === 'review' && activeSession.reviewReason !== 'manual' ? activeSession : undefined
   const estimate = Math.max(2, Math.ceil(suggestedWords.length * .45))
   const activity = history.filter(event => event.source === 'due' || event.source === 'scheduled-review' || event.source === 'practice' || event.source === 'retry').reduce<Record<string, number>>((acc, event) => { const date = new Date(event.at); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; acc[key] = (acc[key] ?? 0) + 1; return acc }, {})
   const recentActivity = Object.entries(activity).sort(([a], [b]) => b.localeCompare(a)).slice(0, 4)
