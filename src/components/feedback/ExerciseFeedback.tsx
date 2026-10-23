@@ -8,6 +8,7 @@ import { playTypingSound } from '../typing/typingSounds'
 import { ASSIST_LABELS, type PracticeEvidence } from '../../learning/practiceEvidence'
 import { WordSpellingFollowup } from '../typing/WordSpellingFollowup'
 import { characterDiff } from '../../features/typing/characterDiff'
+import { useImmersivePracticeController } from '../typing/ImmersivePracticeContext'
 
 function differenceHint(answer: string, expected: string) {
   if (!answer) return ''
@@ -36,6 +37,8 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence
   helpers?: { length: boolean; firstLetter: boolean; liveColor: boolean }
 }) {
   const [expanded, setExpanded] = useState(false)
+  const owner = useImmersivePracticeController()
+  const registerStageActions = owner?.registerStageActions
   const [manualPhase, setManualPhase] = useState<'comparison' | 'followup'>('comparison')
   const continueRef = useRef<HTMLButtonElement>(null)
   const playedFeedbackRef = useRef<string | undefined>(undefined)
@@ -48,6 +51,10 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence
   const feedbackTitle = evidence?.revealed ? '已显示答案' : evidence && result === 'right' ? evidence.independent ? '独立回忆答对' : '辅助答对' : wrong ? '与参考表达不同' : '回忆正确'
   const followup = manualWordPractice && manualPhase === 'followup'
 
+  useEffect(() => {
+    if (followup || !registerStageActions) return
+    return registerStageActions({ check: manualWordPractice ? () => setManualPhase('followup') : onContinue, focus: () => continueRef.current?.focus(), checkLabel: '继续', revealLabel: '答案已显示' })
+  }, [followup, manualWordPractice, onContinue, registerStageActions])
   useEffect(() => { if (!followup) continueRef.current?.focus() }, [followup, item.id, result])
   useEffect(() => {
     const identity = `${item.id}:${result}`

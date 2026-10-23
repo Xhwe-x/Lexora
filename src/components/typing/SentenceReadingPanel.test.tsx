@@ -71,3 +71,16 @@ test('translation Enter is guarded during IME, repeats, and edit controls', asyn
   fireEvent.keyDown(textarea, { key: 'Enter', nativeEvent: { isComposing: true } })
   expect(screen.getByRole('textbox', { name: '整句中文' })).toBeTruthy()
 })
+
+test('sentence display casing leaves the generated reading record keyed by the raw sentence', async () => {
+  const user = userEvent.setup()
+  const sentence = 'i study english.'
+  render(<SentenceReadingPanel sentence={sentence} chinese="我学习英语。" />)
+
+  await user.click(screen.getByRole('button', { name: '生成成分分析' }))
+
+  expect(screen.getByText('I')).toBeTruthy()
+  expect(screen.getByText('english.')).toBeTruthy()
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.sentenceReading)!) as { records: Array<{ sentence: string }> }
+  expect(stored.records).toEqual([expect.objectContaining({ sentence })])
+})

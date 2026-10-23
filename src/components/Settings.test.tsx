@@ -100,3 +100,26 @@ test('sync service URL is saved only as local configuration when edited', async 
   fireEvent.blur(input)
   expect(localStorage.getItem(STORAGE_KEYS.syncServiceUrl)).toBe(JSON.stringify('http://sync.example.test'))
 })
+
+test('sync refuses to request when the service URL cannot be saved', async () => {
+  const user = userEvent.setup()
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  const originalSetItem = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (key === STORAGE_KEYS.syncServiceUrl) throw new Error('quota')
+    return originalSetItem.call(this, key, value)
+  })
+  renderSettings()
+
+  const serviceUrl = screen.getByLabelText('服务地址')
+  await user.clear(serviceUrl)
+  await user.type(serviceUrl, 'http://sync.example.test')
+  fireEvent.blur(serviceUrl)
+  expect(screen.getByRole('status').textContent).toContain('未能保存同步服务地址')
+
+  await user.type(screen.getByLabelText('Token'), 'test-token')
+  await user.click(screen.getByRole('button', { name: '上传状态' }))
+  expect(fetchMock).not.toHaveBeenCalled()
+  expect(screen.getByRole('status').textContent).toContain('未能保存同步服务地址')
+})

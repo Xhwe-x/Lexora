@@ -30,13 +30,14 @@ function nextFontSize(value: number, delta: number) { return Math.max(18, Math.m
 function widthPx(width: ReaderDocument['settings']['width']) { return width === 'narrow' ? 620 : width === 'wide' ? 760 : 690 }
 function lineHeight(value: ReaderDocument['settings']['lineHeight']) { return value === 'compact' ? 1.72 : value === 'relaxed' ? 1.98 : 1.86 }
 
-export function Reader({ allWords, progress, interactions, onInteraction, onSaveWord, onGoReview }: {
+export function Reader({ allWords, progress, interactions, onInteraction, onSaveWord, onGoReview, onPersistenceFailure }: {
   allWords: Word[]
   progress: Record<string, WordProgress>
   interactions: ReaderWordInteraction[]
   onInteraction: (interaction: ReaderWordInteraction) => void
   onSaveWord: (word: Word, interaction: ReaderWordInteraction) => void
   onGoReview?: (wordIds?: string[], contextByWordId?: ReviewContextByWordId) => void
+  onPersistenceFailure?: (snapshot: { document: ReaderDocument; reviewPack: ArticleReviewPack | null }) => void
 }) {
   const [document, setDocument] = useState<ReaderDocument>(() => loadJson(READER_DOCUMENT_KEY, makeReaderDocument(defaultReaderContent.text, defaultReaderContent.title)))
   const documentRef = useRef(document)
@@ -71,6 +72,8 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
   const [activeAudioCue, setActiveAudioCue] = useState<ReaderCue | undefined>()
   const [audioProgress, setAudioProgress] = useState<number | undefined>(() => document.audioProgress)
   const [audioTimeMs, setAudioTimeMs] = useState<number>(() => document.audioTimeMs ?? 0)
+  const [storageBlocked, setStorageBlocked] = useState(false)
+  const [storageMessage, setStorageMessage] = useState('')
 
   useEffect(() => { documentRef.current = document }, [document])
 
@@ -159,15 +162,29 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
   })
 
   const persistDocument = useCallback((next: ReaderDocument) => {
+    if (storageBlocked) return false
     documentRef.current = next
     setDocument(next)
-    saveJson(READER_DOCUMENT_KEY, next)
-  }, [])
+    if (saveJson(READER_DOCUMENT_KEY, next)) return true
+    setStorageBlocked(true)
+    setStorageMessage('浏览器未能保存阅读内容；已暂停继续写入，请先导出或恢复数据。')
+    onPersistenceFailure?.({ document: next, reviewPack })
+    return false
+  }, [onPersistenceFailure, reviewPack, storageBlocked])
 
   const clearReviewPack = useCallback(() => {
-    setReviewPack(null)
-    localStorage.removeItem(READER_REVIEW_PACK_KEY)
-  }, [])
+    if (storageBlocked) return false
+    try {
+      localStorage.removeItem(READER_REVIEW_PACK_KEY)
+      setReviewPack(null)
+      return true
+    } catch {
+      setStorageBlocked(true)
+      setStorageMessage('浏览器未能清除阅读复习包；已暂停继续写入，请先导出或恢复数据。')
+      onPersistenceFailure?.({ document: documentRef.current, reviewPack })
+      return false
+    }
+  }, [onPersistenceFailure, reviewPack, storageBlocked])
 
   const updateAudioState = useCallback((progress: number, timeMs: number) => {
     setAudioProgress(progress)
@@ -315,8 +332,12 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
       interactions: documentInteractions,
       words: allWords
     })
+    if (storageBlocked) return
     setReviewPack(pack)
-    saveJson(READER_REVIEW_PACK_KEY, pack)
+    if (saveJson(READER_REVIEW_PACK_KEY, pack)) return
+    setStorageBlocked(true)
+    setStorageMessage('浏览器未能保存阅读复习包；已暂停继续写入，请先导出或恢复数据。')
+    onPersistenceFailure?.({ document: documentRef.current, reviewPack: pack })
   }
 
   const handoffArticleReview = (contextByWordId?: ReviewContextByWordId) => {
@@ -395,6 +416,7 @@ export function Reader({ allWords, progress, interactions, onInteraction, onSave
   </>
 
   return <div className="readerPage pageEnter">
+    {storageMessage && <p role="alert" className="readerStorageAlert">{storageMessage}</p>}
     {reviewPack ? <ArticleReviewPackView pack={reviewPack} savedWords={allWords.filter(word => reviewPack.savedWordIds.includes(word.id))} onBack={() => setReviewPack(null)} onOpenReview={handoffArticleReview}/> : view === 'library' ? <ReaderLibrary contents={readerContents} currentContent={currentContent} document={document} onContinue={() => setView('reading')} onSelectContent={openContent} onOpenEditor={openEditor} onOpenImport={() => setImportOpen(true)} importTriggerRef={importTriggerRef} onUseExample={() => openContent(defaultReaderContent)}/> : readingView}
     {selectedToken && view === 'reading' && isCompactReader && <Modal open onClose={closeInspector} dialogRef={sheetRef} style={{ transform: `translateY(${sheetDrag}px)` }} className="readerSheet" backdropClassName="readerSheetBackdrop" ariaLabel={`${normalizedSelected} 词汇信息`}><div className="sheetHandle" onPointerDown={beginSheetDrag} onPointerMove={moveSheetDrag} onPointerUp={endSheetDrag} onPointerCancel={() => { sheetDragStart.current = null; setSheetDrag(0) }}/><WordInspector word={selectedWord} token={normalizedSelected} context={selectedContext} saved={isSaved} progress={selectedWord ? progress[selectedWord.id] : undefined} onSave={saveSelectedWord} onClose={closeInspector}/></Modal>}
     {editorOpen && <Modal open onClose={closeEditor} triggerRef={editorTriggerRef} initialFocusRef={editorInputRef} className="readerEditor" backdropClassName="editorBackdrop" ariaLabel="编辑阅读文本"><header><div><h2>编辑阅读文本</h2></div><button className="iconOnly" type="button" onClick={closeEditor} aria-label="关闭编辑器"><X size={20}/></button></header><label className="readerEditorTitle">标题<input value={editorTitle} onChange={event => setEditorTitle(event.target.value)} placeholder="我的阅读" /></label><textarea ref={editorInputRef} value={draft} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => setDraft(event.target.value)} placeholder="粘贴你想阅读的英文文本…"/><footer><span>{draft.trim().split(/\s+/).filter(Boolean).length} words</span><Button type="button" onClick={saveEditor}>保存并阅读</Button></footer></Modal>}

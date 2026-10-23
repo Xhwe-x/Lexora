@@ -4,6 +4,7 @@ import type { ImmersiveAttemptMeta, ImmersiveTyperActions } from './SentenceType
 
 export type ImmersiveProgress = Pick<ImmersiveAttemptMeta, 'elapsedMs' | 'errors' | 'typedCount' | 'currentWordIndex'>
 export type ImmersiveActiveInput = { text: string; zh?: string; sourceWordId?: string }
+export type ImmersiveStageActions = { check: () => void; reveal?: () => void; reset?: () => void; focus?: () => void; checkLabel?: string; revealLabel?: string }
 export type ImmersivePracticeController = {
   preferences: ImmersivePreferences
   reviewEntry?: { text: string; zh: string; sourceWordId?: string }
@@ -23,6 +24,8 @@ export type ImmersivePracticeController = {
   onComposingChange: (composing: boolean) => void
   /** Ephemeral nested-input prompt/audio target; callers receive a lease-safe cleanup. */
   registerActiveInput?: (target: ImmersiveActiveInput) => () => void
+  /** Ephemeral action owner for a feedback or follow-up stage; callers receive a lease-safe cleanup. */
+  registerStageActions?: (actions: ImmersiveStageActions) => () => void
 }
 export const ImmersivePracticeContext = createContext<ImmersivePracticeController | null>(null)
 export const useImmersivePracticeController = () => useContext(ImmersivePracticeContext)

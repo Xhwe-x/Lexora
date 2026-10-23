@@ -7,6 +7,7 @@ import type { TypingSound } from './typingSounds'
 import { ReviewRow } from './ReviewRow'
 import { WordSlot, type WordSlotState } from './WordSlot'
 import { useTyper } from './useTyper'
+import { capitalizeSentenceInitial } from '../../lib/text'
 
 export type ImmersiveAttemptMeta = { answer: string; elapsedMs: number; errors: number; typedCount: number; assists: readonly AssistKind[]; independent: boolean; revealed: boolean; currentWordIndex: number }
 export type ImmersiveTyperActions = { focus: () => void; reveal: () => void; check: () => boolean; reset: () => void; status: () => 'incomplete' | 'ready' | 'submitted' | 'save-failed' }
@@ -22,6 +23,7 @@ type Props = {
   onPlay?: () => void; onCompletionPlay?: () => void; actionsRef?: Ref<ImmersiveTyperActions>
   onComposingChange?: (composing: boolean) => void; reviewChinese?: string; sourceWordId?: string
   onCompleteStateChange?: (complete: boolean) => void; onAttemptReset?: () => void
+  displaySentenceInitial?: boolean
 }
 
 function hydrate(expected: string, value: string, punctuationOptional: boolean) { return applyImmersiveText(createImmersiveTypingState(expected, punctuationOptional), value, punctuationOptional).state }
@@ -29,7 +31,7 @@ function nativeAnswer(state: ImmersiveTypingState, punctuationOptional: boolean)
 function hasEditableTarget(target: EventTarget | null) { return target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"], [data-reading-edit-control]')) }
 
 export function SentenceTyper(props: Props) {
-  const { expected, value, disabled = false, inputError, usedAssists, label = '输入英文句子', inputId = 'immersive-sentence-input', itemKey = expected, punctuationOptional = false, submitDisabled = false, preferences = DEFAULT_IMMERSIVE_PREFERENCES } = props
+  const { expected, value, disabled = false, inputError, usedAssists, label = '输入英文句子', inputId = 'immersive-sentence-input', itemKey = expected, punctuationOptional = false, submitDisabled = false, preferences = DEFAULT_IMMERSIVE_PREFERENCES, displaySentenceInitial = false } = props
   const latest = useRef(props); latest.current = props
   const inputRef = useRef<HTMLInputElement>(null)
   const typer = useTyper(expected, value, punctuationOptional, itemKey)
@@ -52,6 +54,8 @@ export function SentenceTyper(props: Props) {
   const generation = useRef(0)
 
   const words = useMemo(() => splitImmersiveWords(expected), [expected])
+  const displayWords = useMemo(() => displaySentenceInitial ? splitImmersiveWords(capitalizeSentenceInitial(expected)) : words, [displaySentenceInitial, expected, words])
+  const initialWordIndex = useMemo(() => displaySentenceInitial && capitalizeSentenceInitial(words[0] ?? '') !== (words[0] ?? '') ? 0 : -1, [displaySentenceInitial, words])
   const rowStyle = useMemo(() => ({ '--slot-units': words.reduce((sum, word) => sum + Array.from(word).filter(char => !/\p{P}/u.test(char)).length * .55 + .5, 0), '--slot-gap-total': `${Math.max(0, words.length - 1) * 12}px` } as CSSProperties), [words])
   const elapsed = () => Math.round(performance.now() - startedAt.current)
   const sync = (next: ImmersiveTypingState, notify = true) => {
@@ -200,11 +204,12 @@ export function SentenceTyper(props: Props) {
   }
   const completed = typer.state.completed
   return <div className={`immersiveSentenceTyper${completed ? ' is-complete' : ''}${reviewVisible ? ' is-review-visible' : ''}`} onMouseDown={event => { if (!(event.target as HTMLElement).closest('button')) inputRef.current?.focus({ preventScroll: true }) }}>
-    {reviewVisible ? <div className="immersiveReviewStage" data-paused={submitDisabled || disabled} onAnimationEnd={completeAnimation}><ReviewRow expected={expected} chinese={props.reviewChinese ?? ''} sourceWordId={props.sourceWordId} onPlay={props.onPlay}/></div> : <div className="immersiveSentenceWords" style={rowStyle} aria-hidden="true">{words.map((word, index) => {
+    {reviewVisible ? <div className="immersiveReviewStage" data-paused={submitDisabled || disabled} onAnimationEnd={completeAnimation}><ReviewRow expected={expected} chinese={props.reviewChinese ?? ''} sourceWordId={props.sourceWordId} onPlay={props.onPlay} displaySentenceInitial={displaySentenceInitial}/></div> : <div className="immersiveSentenceWords" style={rowStyle} aria-hidden="true">{words.map((word, index) => {
       const slotState: WordSlotState = index < typer.state.currentWordIndex || completed ? 'done' : index === typer.state.currentWordIndex ? (errorWord === index ? 'error' : 'active') : 'todo'
       // Remount only the error slot on a repeated wrong key so CSS can replay its animations.
       const slotKey = errorWord === index ? `${index}-${word}-${typer.state.errors}` : `${index}-${word}`
-      return <span key={slotKey} onAnimationEnd={event => { if (event.animationName === 'immersiveErrorLine') setErrorWord(previous => previous === index ? undefined : previous) }}><WordSlot target={word} typed={typer.state.accepted[index] ?? ''} state={slotState} hint={hintFor(index)} /></span>
+      const display = (text: string) => index === initialWordIndex ? capitalizeSentenceInitial(text) : text
+      return <span key={slotKey} onAnimationEnd={event => { if (event.animationName === 'immersiveErrorLine') setErrorWord(previous => previous === index ? undefined : previous) }}><WordSlot target={displayWords[index] ?? word} typed={display(typer.state.accepted[index] ?? '')} state={slotState} hint={display(hintFor(index))} /></span>
     })}</div>}
     <label className="srOnly" htmlFor={inputId}>{label}</label><input ref={inputRef} id={inputId} className="immersiveSentenceNative" defaultValue={nativeBuffer.current} disabled={disabled} aria-invalid={Boolean(inputError)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en"
       onChange={event => { if (!composing.current && !discardComposition.current) consumeNative(event.currentTarget.value) }}

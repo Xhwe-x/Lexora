@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { Review } from './Review'
 import type { Word } from '../features/words/types'
 import type { ActiveSessionSnapshot } from '../learning/activeSession'
@@ -57,6 +57,15 @@ function activeReview(reviewReason?: ActiveSessionSnapshot['reviewReason']): Act
     updatedAt: '2026-10-08T10:01:00.000Z'
   }
 }
+
+afterEach(() => vi.useRealTimers())
+
+test('recent review labels use the local calendar at midnight', () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 8, 8, 0, 1))
+  render(<Review allWords={[word]} progress={{}} history={[{ id: 'r1', wordId: word.id, at: new Date(2026, 8, 8, 0, 0).toISOString(), source: 'due', exerciseType: 'typing', result: 'pass', attempt: 0 }]} dueWords={[]} readerInteractions={[]} onStart={vi.fn()} onGoReader={vi.fn()} onGoWords={vi.fn()}/>)
+  expect(screen.getByText('今天')).toBeTruthy()
+})
 
 test('reader-word review action passes a valid context keyed by word id', async () => {
   const user = userEvent.setup()

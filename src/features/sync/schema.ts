@@ -156,3 +156,8 @@ export function validateSyncState(value: unknown): value is SyncState {
 export function parseSyncState(value: unknown): SyncState | null {
   return validateSyncState(value) ? value : null
 }
+
+/** Validates one persisted state value through the existing sync schema. */
+export function isSyncStateField(field: string, value: unknown) {
+  return validateSyncState({ version: 1, [field]: value })
+}

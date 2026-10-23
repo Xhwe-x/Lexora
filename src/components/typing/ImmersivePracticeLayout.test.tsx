@@ -4,6 +4,9 @@ import * as React from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ImmersivePracticeLayout } from './ImmersivePracticeLayout'
 import { WordTypingInput } from './WordTypingInput'
+import { ExerciseFeedback } from '../feedback/ExerciseFeedback'
+import type { Word } from '../../features/words/types'
+import type { SessionItem } from '../../learning/types'
 import { speakWithRequest } from '../../lib/speech'
 
 vi.mock('../../lib/speech', () => ({
@@ -17,6 +20,8 @@ const entries = [
   { id: 'cat', text: 'cat', zh: '猫', type: 'word' as const },
   { id: 'dog', text: 'dog', zh: '狗', type: 'word' as const }
 ]
+const feedbackWord: Word = { id: 'feedback-word', en: 'ability', zh: '能力', example: 'Practice improves ability.', exampleZh: '练习提高能力。', level: 'A2', category: '学习' }
+const feedbackItem: SessionItem = { id: 'practice:feedback:choice:0:0', wordId: feedbackWord.id, exerciseType: 'choice', source: 'practice', reviewReason: 'manual', skill: 'meaning', attempt: 0, earliestStep: 0, core: true }
 
 function dispatchReviewDwell(node: Element) {
   const EventCtor = node.ownerDocument.defaultView?.AnimationEvent ?? window.AnimationEvent
@@ -29,6 +34,14 @@ function Harness({ onNavigate = vi.fn(), onPlay = vi.fn(), previousAnswer }: { o
   const [submitted, setSubmitted] = React.useState(false)
   return <ImmersivePracticeLayout id="cat" title="单词练习" chinese="猫" expected="cat" completed={0} total={2} entries={entries} onNavigate={onNavigate} onPlay={onPlay} submitted={submitted} previousAnswer={previousAnswer}>
     <WordTypingInput immersive value={value} expected="cat" itemKey="formal-cat" usedAssists={[]} helpers={{ length: false, firstLetter: false, liveColor: false }} onChange={setValue} onSubmit={() => { setSubmitted(true); return true }} onReveal={() => undefined} onAssistShown={() => undefined}/>
+  </ImmersivePracticeLayout>
+}
+
+function ActionHarness({ onSubmit }: { onSubmit: ReturnType<typeof vi.fn> }) {
+  const [value, setValue] = React.useState('')
+  const [submitted, setSubmitted] = React.useState(false)
+  return <ImmersivePracticeLayout id="cat" title="单词练习" chinese="猫" expected="cat" completed={0} total={2} entries={entries} submitted={submitted}>
+    <WordTypingInput immersive value={value} expected="cat" itemKey="action-cat" usedAssists={[]} helpers={{ length: false, firstLetter: false, liveColor: false }} onChange={setValue} onSubmit={answer => { const saved = onSubmit(answer); setSubmitted(true); return saved }} onReveal={() => undefined} onAssistShown={() => undefined}/>
   </ImmersivePracticeLayout>
 }
 
@@ -76,6 +89,76 @@ test('opening More actions does not reveal or persist an unsubmitted answer', as
   expect(screen.getByRole('dialog', { name: '更多操作' })).toBeTruthy()
   expect(document.querySelector('.is-revealed')).toBeNull()
   expect(localStorage.getItem(META_KEY)).toBeNull()
+})
+
+test('footer, physical Enter, and More check submit the same current formal target', () => {
+  vi.useFakeTimers()
+  const submit = vi.fn(() => true)
+  const view = render(<ActionHarness onSubmit={submit}/>)
+  const input = screen.getByRole('textbox', { name: '输入英文单词' })
+  for (const key of 'cat') fireEvent.keyDown(input, { key })
+  fireEvent.click(screen.getByRole('button', { name: /提交/ }))
+  expect(submit).toHaveBeenCalledTimes(1)
+  view.unmount()
+
+  submit.mockClear()
+  const secondView = render(<ActionHarness onSubmit={submit}/>)
+  const secondInput = screen.getByRole('textbox', { name: '输入英文单词' })
+  for (const key of 'cat') fireEvent.keyDown(secondInput, { key })
+  fireEvent.keyDown(secondInput, { key: 'Enter' })
+  expect(submit).toHaveBeenCalledTimes(1)
+  secondView.unmount()
+
+  submit.mockClear()
+  const thirdView = render(<ActionHarness onSubmit={submit}/>)
+  const thirdInput = screen.getByRole('textbox', { name: '输入英文单词' })
+  for (const key of 'cat') fireEvent.keyDown(thirdInput, { key })
+  fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+  const more = screen.getByRole('dialog', { name: '更多操作' })
+  fireEvent.click(within(more).getByRole('button', { name: '提交' }))
+  act(() => { vi.advanceTimersByTime(0) })
+  expect(submit).toHaveBeenCalledTimes(1)
+  thirdView.unmount()
+})
+
+test('StrictMode stage registration does not loop and stale cleanup cannot remove a replacement owner', () => {
+  const firstContinue = vi.fn()
+  const secondContinue = vi.fn()
+  const child = (onContinue: ReturnType<typeof vi.fn>) => <ExerciseFeedback result="right" word={feedbackWord} item={feedbackItem} evidence={{ assists: [], independent: true, revealed: false }} onContinue={onContinue}/>
+  const view = render(<React.StrictMode><ImmersivePracticeLayout id="feedback" title="反馈" chinese="能力" expected="ability" submitted>{child(firstContinue)}</ImmersivePracticeLayout></React.StrictMode>)
+  const region = screen.getByRole('region', { name: /反馈 沉浸式拼写/ })
+  fireEvent.keyDown(region, { key: 'Enter' })
+  expect(firstContinue).toHaveBeenCalledTimes(1)
+  expect((screen.getByRole('button', { name: /答案已显示/ }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.keyDown(region, { key: ';', ctrlKey: true })
+  expect(firstContinue).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: '更多操作' }))
+  const more = screen.getByRole('dialog', { name: '更多操作' })
+  expect((within(more).getByRole('button', { name: /答案已显示/ }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.keyDown(more, { key: 'Escape' })
+
+  view.rerender(<React.StrictMode><ImmersivePracticeLayout id="feedback" title="反馈" chinese="能力" expected="ability" submitted>{child(secondContinue)}</ImmersivePracticeLayout></React.StrictMode>)
+  fireEvent.keyDown(screen.getByRole('region', { name: /反馈 沉浸式拼写/ }), { key: 'Enter' })
+  expect(firstContinue).toHaveBeenCalledTimes(1)
+  expect(secondContinue).toHaveBeenCalledTimes(1)
+  view.unmount()
+})
+
+test('ArrowRight and the footer next control use the registered stage action before formal navigation', () => {
+  const onContinue = vi.fn()
+  const onNavigate = vi.fn()
+  const view = render(<ImmersivePracticeLayout id="feedback-arrow" title="反馈" chinese="能力" expected="ability" submitted onNavigate={onNavigate}>
+    <ExerciseFeedback result="right" word={feedbackWord} item={feedbackItem} evidence={{ assists: [], independent: true, revealed: false }} onContinue={onContinue}/>
+  </ImmersivePracticeLayout>)
+  const region = screen.getByRole('region', { name: /反馈 沉浸式拼写/ })
+
+  fireEvent.keyDown(region, { key: 'ArrowRight' })
+  expect(onContinue).toHaveBeenCalledTimes(1)
+  expect(onNavigate).not.toHaveBeenCalled()
+  fireEvent.click(region.querySelector('.immersiveFooter button[aria-label="确认并前进"]')!)
+  expect(onContinue).toHaveBeenCalledTimes(2)
+  expect(onNavigate).not.toHaveBeenCalled()
+  view.unmount()
 })
 
 test('manual ArrowRight advances formal work, while autoNext true advances a temporary item locally', async () => {

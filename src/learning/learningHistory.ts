@@ -1,3 +1,6 @@
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+import { todayKey } from '../lib/calendar.ts'
+
 export type LearningDayRecord = {
   date: string
   coreExercises: number
@@ -28,13 +31,6 @@ export function recordLearningDay(history: LearningDayRecord[], date: string, de
   return next.length > limit ? next.slice(next.length - limit) : next
 }
 
-function localDateKey(date: Date) {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
 function addDays(date: Date, days: number) {
   const next = new Date(date)
   next.setDate(next.getDate() + days)
@@ -51,7 +47,7 @@ export function getWeekActivity(history: LearningDayRecord[], now = new Date()) 
   const monday = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), mondayOffset)
   return Array.from({ length: 7 }, (_, index) => {
     const date = addDays(monday, index)
-    const key = localDateKey(date)
+    const key = todayKey(date)
     const record = history.find(item => item.date === key)
     return { date: key, record, active: isActiveDay(record) }
   })
@@ -60,9 +56,9 @@ export function getWeekActivity(history: LearningDayRecord[], now = new Date()) 
 export function calculateStreak(history: LearningDayRecord[], now = new Date()) {
   const active = new Set(history.filter(isActiveDay).map(record => record.date))
   let cursor = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  if (!active.has(localDateKey(cursor))) cursor = addDays(cursor, -1)
+  if (!active.has(todayKey(cursor))) cursor = addDays(cursor, -1)
   let streak = 0
-  while (active.has(localDateKey(cursor))) {
+  while (active.has(todayKey(cursor))) {
     streak += 1
     cursor = addDays(cursor, -1)
   }

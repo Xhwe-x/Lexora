@@ -1,5 +1,6 @@
 /** Every local record Lexora owns. Keep reset, migration, and sync callers aligned. */
 export const STORAGE_KEYS = {
+  theme: 'lexora:theme',
   placementProfile: 'lexora:placement-profile',
   progress: 'lexora:word-progress',
   settings: 'lexora:settings',

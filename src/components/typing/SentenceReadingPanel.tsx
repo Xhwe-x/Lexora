@@ -7,7 +7,7 @@ import { SentenceAnswerCards } from './SentenceAnswerCards'
 import { Button } from '../ui/button'
 
 /** Local reading edits never alter the frozen exercise or its grading answer. */
-export function SentenceReadingPanel({ sentence, chinese, analysis, highlightWord }: { sentence: string; chinese?: string; analysis?: SentenceAnalysis; highlightWord?: string }) {
+export function SentenceReadingPanel({ sentence, chinese, analysis, highlightWord, displaySentenceInitial = true }: { sentence: string; chinese?: string; analysis?: SentenceAnalysis; highlightWord?: string; displaySentenceInitial?: boolean }) {
   const [saved, setSaved] = useState(() => loadSentenceReading(sentence))
   const translation = saved.translationEdited ? saved.translation ?? '' : chinese || saved.translation || ''
   const [editing, setEditing] = useState(false)
@@ -35,7 +35,7 @@ export function SentenceReadingPanel({ sentence, chinese, analysis, highlightWor
     setSaved(loadSentenceReading(sentence)); setMessage('成分分析已生成并保存到本浏览器。')
   }
   return <div className="sentenceReadingPanel">
-    <SentenceAnswerCards sentence={sentence} analysis={analysis} parts={saved.sentenceParts} source={saved.source} highlightWord={highlightWord}/>
+    <SentenceAnswerCards sentence={sentence} analysis={analysis} parts={saved.sentenceParts} source={saved.source} highlightWord={highlightWord} displaySentenceInitial={displaySentenceInitial}/>
     {editing ? <form className="sentenceTranslationEditor" onSubmit={event => { event.preventDefault(); save() }} onKeyDown={event => {
       event.stopPropagation()
       if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); if (!composing.current && !event.nativeEvent.isComposing && event.keyCode !== 229 && !event.repeat && performance.now() >= commitUntil.current) save() }

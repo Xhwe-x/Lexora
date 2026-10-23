@@ -608,3 +608,38 @@ test('helper toggles record explicit assistance without changing the default bla
   expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color', 'length', 'first-letter'])
   expect(view.container.querySelector('.immersiveWordSlotHint')?.textContent).toBe('c')
 })
+
+test('sentence casing is display-only across target, typed, hint, and review text', () => {
+  vi.useFakeTimers()
+  const onChange = vi.fn()
+  const onSubmit = vi.fn()
+  const { container } = renderTyper({
+    expected: 'i study english',
+    displaySentenceInitial: true,
+    onChange,
+    onSubmit,
+    preferences: { mode: 'easy', autoNext: false, showHints: true }
+  })
+  const input = screen.getByRole('textbox', { name: '输入英文句子' }) as HTMLInputElement
+
+  expect([...container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['I', 'study', 'english'])
+  press(input, 'i study english')
+
+  expect(input.value).toBe('i study english')
+  expect(onChange).toHaveBeenLastCalledWith('i study english')
+  expect([...container.querySelectorAll('.immersiveWordSlotTyped')].map(node => node.textContent)).toEqual(['I', 'study', 'english'])
+
+  act(() => { vi.advanceTimersByTime(500) })
+  expect(container.querySelector('.immersiveReviewFallback p')?.textContent).toBe('I study english')
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onSubmit).toHaveBeenCalledWith('i study english')
+})
+
+test('word and phrase displays keep their authored initial when sentence casing is not requested', () => {
+  const word = renderTyper({ expected: 'ability', displaySentenceInitial: false, preferences: { mode: 'easy', autoNext: false, showHints: true } })
+  expect([...word.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['ability'])
+  word.unmount()
+
+  const phrase = renderTyper({ expected: 'take a break', displaySentenceInitial: false, preferences: { mode: 'easy', autoNext: false, showHints: true } })
+  expect([...phrase.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['take', 'a', 'break'])
+})

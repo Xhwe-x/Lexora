@@ -46,6 +46,8 @@ export type WordTypingInputProps = {
   actionsRef?: Ref<ImmersiveTyperActions>
   reviewChinese?: string
   sourceWordId?: string
+  /** Applies sentence casing to visual slots and review only. */
+  displaySentenceInitial?: boolean
 }
 type Glyph = { char: string; offset: number; end: number; index: number }
 type Group = { glyphs: Glyph[]; start: number; end: number }

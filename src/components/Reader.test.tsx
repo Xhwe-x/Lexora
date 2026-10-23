@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, expect, test, vi, beforeEach } from 'vitest'
 import { Reader } from './Reader'
 import type { Word } from '../features/words/types'
 import { makeReaderDocument } from '../features/reader/state'
@@ -22,6 +22,10 @@ function mockReaderViewport(compact: boolean, narrow: boolean) {
 beforeEach(() => {
   localStorage.clear()
   Object.defineProperty(window, 'matchMedia', { configurable: true, value: () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }) })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
 })
 
 test('Reader desktop view has no inspector modal and restores clicked occurrence focus on Escape', async () => {
@@ -86,6 +90,56 @@ test('Reader preserves the selected font preference across remounts', async () =
   render(<Reader {...props}/>)
   await user.click(screen.getByRole('button', { name: /继续阅读/ }))
   expect(document.querySelector('.readingCanvas')?.classList.contains('sans')).toBe(true)
+})
+
+test('Reader reports a document save failure with the changed in-memory document', async () => {
+  const readerDocument = makeReaderDocument('A short ability sentence.', 'Save failure')
+  localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
+  const onPersistenceFailure = vi.fn()
+  const originalSetItem = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+    if (key === STORAGE_KEYS.readerDocument) throw new Error('quota')
+    return originalSetItem.call(this, key, value)
+  })
+  const user = userEvent.setup()
+  render(<Reader allWords={[]} progress={{}} interactions={[]} onInteraction={vi.fn()} onSaveWord={vi.fn()} onPersistenceFailure={onPersistenceFailure}/>)
+
+  await user.click(screen.getByRole('button', { name: /继续阅读/ }))
+  await user.click(screen.getByRole('button', { name: '阅读设置' }))
+  const settings = screen.getByRole('dialog', { name: '阅读设置' })
+  await user.click(within(settings).getByRole('button', { name: '字体' }))
+  await user.click(screen.getByRole('option', { name: 'Sans' }))
+
+  expect(screen.getByRole('alert').textContent).toContain('未能保存阅读内容')
+  expect(onPersistenceFailure).toHaveBeenCalledWith(expect.objectContaining({ document: expect.objectContaining({ settings: expect.objectContaining({ font: 'sans' }) }), reviewPack: null }))
+  expect(localStorage.getItem(STORAGE_KEYS.readerDocument)).toBe(JSON.stringify(readerDocument))
+})
+
+test('Reader reports review-pack removal failure and preserves the raw pack', async () => {
+  const pack = createArticleReviewPack({
+    contentId: defaultReaderContent.id,
+    title: defaultReaderContent.title,
+    savedWordIds: ['ability'],
+    prompts: [{ id: 'understanding', type: 'comprehension', prompt: 'What matters?' }]
+  })
+  localStorage.setItem(STORAGE_KEYS.readerReviewPack, JSON.stringify(pack))
+  const onPersistenceFailure = vi.fn()
+  const onGoReview = vi.fn()
+  const originalRemoveItem = Storage.prototype.removeItem
+  vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key: string) {
+    if (key === STORAGE_KEYS.readerReviewPack) throw new Error('blocked')
+    return originalRemoveItem.call(this, key)
+  })
+  const user = userEvent.setup()
+  const word: Word = { id: 'ability', en: 'ability', zh: '能力', example: 'Ability matters.', exampleZh: '能力很重要。', level: 'A2', category: '学习' }
+  render(<Reader allWords={[word]} progress={{}} interactions={[]} onInteraction={vi.fn()} onSaveWord={vi.fn()} onGoReview={onGoReview} onPersistenceFailure={onPersistenceFailure}/>)
+
+  await user.click(screen.getByRole('button', { name: '跳过 / 继续' }))
+  await user.click(screen.getByRole('button', { name: /完成并进入复习/ }))
+
+  expect(screen.getByRole('alert').textContent).toContain('未能清除阅读复习包')
+  expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).toBe(JSON.stringify(pack))
+  expect(onPersistenceFailure).toHaveBeenCalledWith(expect.objectContaining({ reviewPack: pack }))
 })
 
 test('valid article review handoff calls unified review and clears the persisted pack', async () => {

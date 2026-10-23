@@ -1,35 +1,41 @@
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
-export function loadJson<T>(key: string, fallback: T, storage: StorageLike = localStorage): T {
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+export { todayKey } from './calendar.ts'
+
+function getStorage(storage?: StorageLike) {
+  return storage ?? window.localStorage
+}
+
+export function loadJson<T>(key: string, fallback: T, storage?: StorageLike): T {
   try {
-    const raw = storage.getItem(key)
+    const raw = getStorage(storage).getItem(key)
     return raw ? (JSON.parse(raw) as T) : fallback
   } catch {
     return fallback
   }
 }
 
-export function loadMigratedJson<T>(key: string, legacyKey: string, fallback: T, storage: StorageLike = localStorage): T {
+export function loadMigratedJson<T>(key: string, legacyKey: string, fallback: T, storage?: StorageLike): T {
   try {
-    const current = storage.getItem(key)
+    const target = getStorage(storage)
+    const current = target.getItem(key)
     if (current) return JSON.parse(current) as T
-    const legacy = storage.getItem(legacyKey)
+    const legacy = target.getItem(legacyKey)
     if (!legacy) return fallback
     const parsed = JSON.parse(legacy) as T
-    storage.setItem(key, JSON.stringify(parsed))
+    target.setItem(key, JSON.stringify(parsed))
     return parsed
   } catch {
     return fallback
   }
 }
 
-export function saveJson<T>(key: string, value: T, storage: StorageLike = localStorage) {
-  storage.setItem(key, JSON.stringify(value))
-}
-
-export function todayKey(date = new Date()) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+export function saveJson<T>(key: string, value: T, storage?: StorageLike) {
+  try {
+    getStorage(storage).setItem(key, JSON.stringify(value))
+    return true
+  } catch {
+    return false
+  }
 }

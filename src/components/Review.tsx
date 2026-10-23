@@ -10,13 +10,14 @@ import { SkillInsights } from './common/SkillInsights'
 import { makeContextExercise } from '../learning/contextExercises'
 import type { ReviewContextByWordId } from '../learning/sessionQueue'
 import { Button } from './ui/button'
+import { todayKey } from '../lib/calendar'
 
 export type ReviewReason = SessionReviewReason
 
 function dateLabel(date: string) {
-  const today = new Date(); const key = today.toISOString().slice(0, 10)
+  const today = new Date(); const key = todayKey(today)
   const yesterday = new Date(today); yesterday.setDate(yesterday.getDate() - 1)
-  const yesterdayKey = yesterday.toISOString().slice(0, 10)
+  const yesterdayKey = todayKey(yesterday)
   if (date === key) return '今天'
   if (date === yesterdayKey) return '昨天'
   return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(`${date}T12:00:00`))

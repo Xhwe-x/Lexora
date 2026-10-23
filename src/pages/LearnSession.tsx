@@ -25,13 +25,10 @@ import { setSpeechRate } from '../lib/speech'
 import type { ImmersiveAttemptMeta } from '../components/typing/SentenceTyper'
 import { ImmersivePracticeLayout } from '../components/typing/ImmersivePracticeLayout'
 import { WordPracticeFeedback } from '../components/typing/WordPracticeFeedback'
+import { todayKey } from '../lib/calendar'
 
 function buildInitialQueue(mode: 'daily' | 'review', dueWords: Word[], newWords: Word[], reviewReason?: SessionReviewReason, reviewHistory?: ReviewEvent[], reviewContextByWordId?: ReviewContextByWordId) {
   return mode === 'review' ? createReviewSessionItems(dueWords, { reason: reviewReason, history: reviewHistory, contextByWordId: reviewContextByWordId }) : createDailySessionItems(dueWords, newWords)
-}
-
-function localDateKey(date = new Date()) {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
 
 function manualAssistLabel(event: ReviewEvent) {
@@ -113,7 +110,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     const snapshot: ActiveSessionSnapshot = {
       version: 1,
       id: sessionIdRef.current,
-      date: initialSnapshot?.date ?? localDateKey(),
+      date: initialSnapshot?.date ?? todayKey(),
       mode,
       ...(reviewReason ? { reviewReason } : {}),
       queue: nextQueue,

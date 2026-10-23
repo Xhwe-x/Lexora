@@ -17,12 +17,12 @@ test('sidebar exposes named navigation controls and marks only the current page'
   render(<Sidebar page="home" onChange={onChange} />)
 
   const navigation = screen.getByRole('navigation', { name: '主要导航' })
-  const home = screen.getByRole('button', { name: '今日' })
+  const home = screen.getByRole('button', { name: '练习' })
   const reader = screen.getByRole('button', { name: '阅读' })
   expect(navigation.contains(home)).toBe(true)
   expect(home.getAttribute('aria-current')).toBe('page')
   expect(reader.hasAttribute('aria-current')).toBe(false)
-  expect(home.getAttribute('title')).toBe('今日')
+  expect(home.getAttribute('title')).toBe('练习')
   expect(reader.getAttribute('title')).toBe('阅读')
 
   const indicator = navigation.querySelector('.sidebarNavIndicator')

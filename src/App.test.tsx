@@ -34,6 +34,7 @@ const activeSession = {
 afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
 })
 
 test('root reset confirmation opens before data effects and cancel/Escape preserve storage and restore focus', async () => {
@@ -43,6 +44,7 @@ test('root reset confirmation opens before data effects and cancel/Escape preser
   render(<App />)
 
   await user.click(screen.getByRole('button', { name: '我的' }))
+  await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   const resetTrigger = screen.getByRole('button', { name: '重置所有记录' })
   await user.click(resetTrigger)
@@ -75,6 +77,7 @@ test('backup export reads fresh raw progress and omits a reader record deleted b
   render(<App />)
 
   await user.click(screen.getByRole('button', { name: '我的' }))
+  await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({ ability: { status: 'known', correct: 9, wrong: 0 } }))
   localStorage.removeItem(STORAGE_KEYS.readerDocument)
@@ -99,6 +102,7 @@ test('malformed reader storage blocks backup download and leaves the raw record 
   localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
   render(<App />)
   await user.click(screen.getByRole('button', { name: '我的' }))
+  await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   localStorage.setItem(STORAGE_KEYS.readerDocument, '{broken')
 

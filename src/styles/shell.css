@@ -15,7 +15,7 @@
 
 .sidebar nav { display: flex; flex-direction: column; gap: 2px; }
 
-.sidebar nav button { min-height: 38px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--ink-muted); padding: 8px 10px; border-radius: var(--radius-sm); text-align: left; cursor: pointer; font-size: 13px; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
+.sidebar nav button { min-height: 44px; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; color: var(--ink-muted); padding: 8px 10px; border-radius: var(--radius-sm); text-align: left; cursor: pointer; font-size: 13px; transition: background var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
 
 .sidebar nav button:hover { background: var(--surface-strong); color: var(--ink); }
 
@@ -180,9 +180,9 @@
 
 .dangerPanel strong, .dangerPanel span { display: block; }
 
-.dangerPanel strong { color: #755049; font-size: 12px; }
+.dangerPanel strong { color: #755049; font-size: 13px; }
 
-.dangerPanel span { color: #9a7770; font-size: 10px; margin-top: 4px; max-width: 520px; line-height: 1.5; }
+.dangerPanel span { color: #9a7770; font-size: 13px; margin-top: 4px; max-width: 520px; line-height: 1.5; }
 
 @keyframes pageEnter { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -210,21 +210,21 @@
 
 .trackCardTop > div { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 
-.trackBadge { padding: 6px 9px; border-radius: 999px; background: #e7f2e9; color: #2f684a; font-size: 11px; font-weight: 800; }
+.trackBadge { padding: 6px 9px; border-radius: 999px; background: #e7f2e9; color: #2f684a; font-size: 13px; font-weight: 800; }
 
 .trackCardExam .trackBadge { background: #f3eee3; color: #766345; }
 
-.trackRole { color: #8a938b; font-size: 11px; }
+.trackRole { color: #6E6E73; font-size: 13px; }
 
 .trackCardTop > strong { color: #40584a; font-family: Georgia, serif; font-size: 24px; font-weight: 500; }
 
 .trackCard h3 { margin: 24px 0 8px; color: #34463a; font-size: 19px; letter-spacing: -.2px; }
 
-.trackCard p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.trackCard p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 
-.trackCardAction { align-self: flex-start; margin-top: auto; min-height: 39px; padding: 8px 12px; font-size: 12px; }
+.trackCardAction { align-self: flex-start; margin-top: auto; min-height: 44px; padding: 8px 12px; font-size: 13px; }
 
-.trackCardHint { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; color: #718077; font-size: 11px; }
+.trackCardHint { display: inline-flex; align-items: center; gap: 6px; margin-top: auto; color: #6E6E73; font-size: 13px; }
 
 /* V3 P0 shared surfaces and state language */
 html, body { background: var(--page); color: var(--ink); }
@@ -400,7 +400,7 @@ html, body { background: var(--page); color: var(--ink); }
 
 .segmentedControl { position: relative; display: inline-flex; min-height: 44px; padding: 3px; gap: 2px; overflow: hidden; border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-panel-bg); box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-soft); isolation: isolate; }
 .segmentedControlIndicator { position: absolute; inset: 3px auto auto 3px; z-index: 0; border: 1px solid color-mix(in srgb, var(--primary) 16%, var(--glass-border)); border-radius: var(--radius-pill); background: var(--glass-panel-bg-strong); box-shadow: inset 0 1px 0 var(--glass-highlight), 0 2px 6px rgba(15, 23, 42, .05); transition: transform var(--motion-spring), opacity var(--motion-control) ease; pointer-events: none; }
-.segmentedControl button { position: relative; min-width: 68px; min-height: 36px; padding: 0 13px; border: 0; border-radius: var(--radius-pill); color: var(--ink-muted); background: transparent; cursor: pointer; font-size: 12px; font-weight: 600; transition: color var(--motion-control) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
+.segmentedControl button { position: relative; min-width: 68px; min-height: 44px; padding: 0 13px; border: 0; border-radius: var(--radius-pill); color: var(--ink-muted); background: transparent; cursor: pointer; font-size: 13px; font-weight: 600; transition: color var(--motion-control) var(--ease-standard), transform var(--motion-fast) var(--ease-standard); }
 .segmentedControl button:hover { color: var(--ink); }
 .segmentedControl button.active { color: var(--ink); font-weight: 650; }
 .segmentedControl button:active { transform: scale(.98); }

@@ -36,6 +36,12 @@ test('Home exposes the active daily session as the primary resume CTA', async ()
   expect(onResume).toHaveBeenCalledTimes(1)
 })
 
+test('Home shows the due count in both daily and review entry labels', () => {
+  render(<Home dueCount={3} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onGoReview={() => undefined} />)
+  expect(screen.getByRole('button', { name: /3 个待复习/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '复习巩固（3）' })).toBeTruthy()
+})
+
 test('Home starts direct word typing without placement and forwards level and count', async () => {
   const user = userEvent.setup()
   const onStartTyping = vi.fn()
@@ -47,7 +53,7 @@ test('Home starts direct word typing without placement and forwards level and co
   await user.click(screen.getByRole('button', { name: '减少练习数量' }))
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
-  expect(onStartTyping).toHaveBeenCalledWith('words', 'A2', 5)
+  expect(onStartTyping).toHaveBeenCalledWith('words', 'A2', 5, 0)
   expect(onStart).not.toHaveBeenCalled()
 })
 
@@ -84,7 +90,7 @@ test('Home resets the group when count or level changes and reports a small B1 g
   expect(screen.getByText('第 1 / 1 组')).toBeTruthy()
   expect(screen.getByText('本组 1 个')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
-  expect(onStartTyping).toHaveBeenCalledWith('words', 'B1', 10)
+  expect(onStartTyping).toHaveBeenCalledWith('words', 'B1', 10, 0)
 })
 
 test('Home hides word-only controls for sentence typing and forwards the sentence mode', async () => {
@@ -97,7 +103,7 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
   expect(screen.queryByRole('group', { name: '练习数量' })).toBeNull()
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
-  expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 10)
+  expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 6, 0)
 })
 
 test('Home resumes an active snapshot instead of replacing it with a new typing launch', async () => {
@@ -173,7 +179,33 @@ test('Home disables an empty word pool and recovers to all levels', async () => 
   await user.click(screen.getByRole('button', { name: '查看全部难度' }))
   expect((screen.getByRole('button', { name: '加入学习列表' }) as HTMLButtonElement).disabled).toBe(false)
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
-  expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 10)
+  expect(onStartTyping).toHaveBeenCalledWith('words', 'all', 10, 0)
+})
+
+test('Home sends the selected word-only group to the manual practice entry', async () => {
+  const user = userEvent.setup()
+  const onStartManualPractice = vi.fn()
+  const group = [typingWord(1), typingWord(2)]
+  const existingProgress = { status: 'learning' as const, correct: 4, wrong: 1, correctStreak: 2, nextReviewAt: '2099-01-01T00:00:00.000Z', lastReviewedAt: '2026-10-01T00:00:00.000Z' }
+  render(<Home dueCount={0} newWords={[]} allWords={group} progress={{ [group[0].id]: existingProgress }} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartManualPractice={onStartManualPractice}/>)
+
+  await user.click(screen.getByRole('button', { name: '词库补练' }))
+
+  expect(onStartManualPractice).toHaveBeenCalledTimes(1)
+  expect(onStartManualPractice).toHaveBeenCalledWith(group.map(word => word.id))
+})
+
+test('Home keeps the manual entry available while an active session is present for App to resume', async () => {
+  const user = userEvent.setup()
+  const onStartManualPractice = vi.fn()
+  const activeSession = { version: 1 as const, id: 'active-review', date: '2026-10-20', mode: 'review' as const, queue: [], coreTotal: 1, completedCore: 0, step: 0, results: {}, startedAt: '2026-10-20T10:00:00.000Z', updatedAt: '2026-10-20T10:01:00.000Z' }
+  const group = [typingWord(1)]
+  render(<Home dueCount={0} newWords={[]} allWords={group} progress={{}} completedToday={false} activeSession={activeSession} onResume={() => undefined} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartManualPractice={onStartManualPractice}/> )
+
+  await user.click(screen.getByRole('button', { name: '词库补练' }))
+
+  expect(onStartManualPractice).toHaveBeenCalledWith([group[0].id])
+  expect(screen.getByRole('button', { name: '继续练习' })).toBeTruthy()
 })
 
 test('Home marks only days with learning evidence as active in the current week', () => {

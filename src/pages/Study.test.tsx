@@ -28,6 +28,11 @@ async function revealAndSubmit(user: ReturnType<typeof userEvent.setup>, label: 
   await user.keyboard('{Enter}')
 }
 
+async function clickStudyFeedbackAction(user: ReturnType<typeof userEvent.setup>, name: RegExp) {
+  const action = await within(screen.getByRole('status')).findByRole('button', { name })
+  await user.click(action)
+}
+
 beforeEach(() => {
   localStorage.clear()
   vi.stubGlobal('crypto', { randomUUID: vi.fn(() => `study-${Math.random()}`) })
@@ -116,17 +121,17 @@ test('a three-type frozen run keeps its content through live edits and records w
   await user.type(wordInput, 'abilty')
   await user.keyboard('{Enter}')
   await revealAndSubmit(user, /^输入英文单词/)
-  await user.click(screen.getByRole('button', { name: /下一题/ }))
+  await clickStudyFeedbackAction(user, /下一题/)
 
   const phraseInput = screen.getByRole('textbox', { name: /^输入英文短语/ })
   await revealAndSubmit(user, /^输入英文短语/)
   expect(screen.getByRole('status').textContent).toContain('已查看答案')
-  await user.click(screen.getByRole('button', { name: /下一题/ }))
+  await clickStudyFeedbackAction(user, /下一题/)
 
   await user.type(screen.getByRole('textbox', { name: /^输入英文句子/ }), sentence.en)
   await user.keyboard('{Enter}')
   expect(screen.getByRole('status').textContent).toContain('回答正确')
-  await user.click(screen.getByRole('button', { name: /查看测试结果/ }))
+  await clickStudyFeedbackAction(user, /查看测试结果/)
   expect(screen.getByRole('heading', { name: '测试结果' })).toBeTruthy()
   expect(screen.getByText('该词所在短语的拼写')).toBeTruthy()
   expect(screen.getByText('该词所在例句的拼写')).toBeTruthy()
@@ -174,10 +179,10 @@ test('a frozen run continues after every live entry is edited away and reads fro
 
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), word.en)
   await user.keyboard('{Enter}')
-  await user.click(screen.getByRole('button', { name: /下一题/ }))
+  await clickStudyFeedbackAction(user, /下一题/)
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), second.en)
   await user.keyboard('{Enter}')
-  await user.click(screen.getByRole('button', { name: /查看测试结果/ }))
+  await clickStudyFeedbackAction(user, /查看测试结果/)
   await user.click(screen.getByRole('button', { name: '进入品读' }))
 
   expect(document.body.textContent).toContain('ability')
@@ -234,6 +239,41 @@ test('a persisted completed run requires explicit results continuation after rel
   expect(screen.getByRole('heading', { name: '测试结果' })).toBeTruthy()
 })
 
+test('Study recent attempts use frozen run entries and results without the global review ledger', async () => {
+  const user = userEvent.setup()
+  const liveEntry: StudyEntry = { id: 'live-only', type: 'word', en: 'changed', zh: '已编辑内容' }
+  const history = JSON.stringify([{ id: 'manual-history', wordId: word.id, at: '2026-10-20T00:00:00.000Z', result: 'pass' }])
+  localStorage.setItem(STORAGE_KEYS.reviewHistory, history)
+  const snapshot: StudySnapshot = {
+    version: 1,
+    entries: [liveEntry],
+    run: {
+      entries: [word, phrase, sentence], index: 0,
+      results: [
+        { id: word.id, answer: 'abilty', correct: false, revealed: false, assists: ['length', 'live-color'] },
+        { id: phrase.id, answer: '', correct: false, revealed: true, assists: ['answer'] }
+      ],
+      draft: 'abilty', assists: ['length', 'live-color'], stage: 'test'
+    }
+  }
+  renderStudy(snapshot)
+
+  await user.click(screen.getByRole('button', { name: '继续本次测试' }))
+  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  const recent = await screen.findByRole('dialog', { name: '最近手动作答' })
+
+  expect(within(recent).getByRole('heading', { name: '本次测试作答' })).toBeTruthy()
+  expect(within(recent).getByText('第 1 题 · 单词')).toBeTruthy()
+  expect(within(recent).getByText('第 2 题 · 短语')).toBeTruthy()
+  expect(recent.textContent).toContain('abilty')
+  expect(recent.textContent).toContain('take a break')
+  expect(within(recent).getByText('已查看答案')).toBeTruthy()
+  expect(within(recent).queryByText('第 3 题 · 句子')).toBeNull()
+  expect(within(recent).queryByText('暂无手动作答记录')).toBeNull()
+  expect(within(recent).queryByText(/2026|分钟前|刚刚/)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.reviewHistory)).toBe(history)
+})
+
 test('Study immersive input rejects nonmatching characters while the legacy buffer contract remains separate', async () => {
   const user = userEvent.setup()
   renderStudy({ version: 1, entries: [word] })
@@ -249,3 +289,33 @@ test('Study immersive input rejects nonmatching characters while the legacy buff
   await user.keyboard('{Enter}')
   expect(screen.getByRole('status').textContent).toContain('回答正确')
 }, 30000)
+
+test('sentence comparison capitalizes only the reference while frozen storage keeps raw casing', async () => {
+  const user = userEvent.setup()
+  const rawSentence: StudyEntry = { id: 'sentence-raw', type: 'sentence', en: 'i study english.', zh: '我学习英语。' }
+  const nextWord: StudyEntry = { id: 'word-next', type: 'word', en: 'ability', zh: '能力' }
+  const snapshot: StudySnapshot = {
+    version: 1,
+    entries: [],
+    run: {
+      entries: [rawSentence, nextWord],
+      index: 0,
+      results: [{ id: rawSentence.id, answer: 'i study english.', correct: true, revealed: false, assists: [] }],
+      draft: 'i study english.',
+      assists: [],
+      stage: 'test'
+    }
+  }
+  renderStudy(snapshot)
+
+  await user.click(screen.getByRole('button', { name: '继续本次测试' }))
+  const answerRow = screen.getByText('你的答案').parentElement!
+  const referenceRow = screen.getByText('参考表达').parentElement!
+  expect(answerRow.textContent).toContain('i study english.')
+  expect(answerRow.textContent).not.toContain('I study english.')
+  expect(referenceRow.textContent).toContain('I study english.')
+
+  const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  expect(stored.run?.entries[0]?.en).toBe('i study english.')
+  expect(stored.run?.results[0]?.answer).toBe('i study english.')
+})

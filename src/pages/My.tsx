@@ -12,6 +12,7 @@ import { buildSkillInsights } from '../learning/skillInsights'
 import { SkillInsights } from '../components/common/SkillInsights'
 import { SegmentedControl } from '../components/common/SegmentedControl'
 import { Button } from '../components/ui/button'
+import { todayKey } from '../lib/calendar'
 
 const DAY_LABELS = ['一', '二', '三', '四', '五', '六', '日']
 
@@ -23,7 +24,7 @@ function findSevenDayMilestone(history: LearningDayRecord[]) {
     if (!previous) streak = 1
     else {
       const prev = new Date(`${previous}T12:00:00`); prev.setDate(prev.getDate() + 1)
-      streak = prev.toISOString().slice(0, 10) === date ? streak + 1 : 1
+      streak = todayKey(prev) === date ? streak + 1 : 1
     }
     if (streak >= 7) return date
     previous = date
@@ -57,8 +58,8 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
   const titleRef = useRef<HTMLHeadingElement>(null)
   const week = useMemo(() => getWeekActivity(learningHistory), [learningHistory])
   const today = new Date()
-  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
-  const [selectedDay, setSelectedDay] = useState(() => week.find(day => day.date === todayKey)?.date ?? week[0]?.date)
+  const currentDayKey = todayKey(today)
+  const [selectedDay, setSelectedDay] = useState(() => week.find(day => day.date === currentDayKey)?.date ?? week[0]?.date)
   const selectedRecord = learningHistory.find(record => record.date === selectedDay)
   const streak = calculateStreak(learningHistory)
   const learned = allWords.filter(word => progress[word.id]?.status === 'learning' || progress[word.id]?.status === 'known').length
@@ -73,7 +74,7 @@ export function My({ allWords, progress, reviewHistory, learningHistory, dailyCo
   const milestones = [
     firstSession ? { title: '记录第一次练习', date: firstSession } : undefined,
     sevenDayDate ? { title: '连续学习 7 天', date: sevenDayDate } : undefined,
-    recallEvents.length >= 100 ? { title: '完成 100 次主动回忆', date: recallEvents[99].at.slice(0, 10) } : undefined
+    recallEvents.length >= 100 ? { title: '完成 100 次主动回忆', date: todayKey(new Date(recallEvents[99].at)) } : undefined
   ].filter((item): item is { title: string; date: string } => Boolean(item))
   const suggestedMinutes = Math.max(6, Math.ceil(dailyCount * 1.1))
   const skillInsights = buildSkillInsights(reviewHistory, placementProfile)

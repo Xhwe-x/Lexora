@@ -7,6 +7,7 @@ import { todayKey } from './lib/storage'
 
 afterEach(() => {
   localStorage.clear()
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
 })
 
 test('built-in selections enter Study Stage A while leaving SRS progress untouched', async () => {
@@ -17,7 +18,7 @@ test('built-in selections enter Study Stage A while leaving SRS progress untouch
   render(<App />)
 
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
-  expect(screen.getByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy()
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy())
   const study = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as { entries: Array<{ type: string }> }
   expect(study.entries.length).toBeGreaterThan(0)
   expect(study.entries.every(entry => entry.type === 'word')).toBe(true)
@@ -36,7 +37,7 @@ test('legacy active sessions keep their queue and history while the Study entry 
   render(<App />)
 
   await user.click(screen.getByRole('button', { name: '录入学习内容' }))
-  expect(screen.getByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy()
+  await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy())
   expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(raw)
 })
 
@@ -46,6 +47,7 @@ test('reset removes the local Study library together with the existing learning 
   render(<App />)
 
   await user.click(screen.getByRole('button', { name: '我的' }))
+  await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   await user.click(screen.getByRole('button', { name: '重置所有记录' }))
   await user.click(screen.getByRole('button', { name: '重置学习记录' }))

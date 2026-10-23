@@ -36,6 +36,9 @@
   font-variant-numeric: tabular-nums;
   color-scheme: light;
 }
+:root[data-theme='dark'] .immersivePractice {
+  --bg: #111418; --text: #f3f4f6; --text-muted: #a3acb9; --border: #49515d; --line: #667085; --done: #c7d0dc; --practice-hover: #263244; --success: #4ade80; --progress: #4ade80; --error: #f87171; --practice-mode-tint: #21344e; --practice-mode-shadow: 0 3px 12px #00000030; color-scheme: dark;
+}
 .immersivePractice *, .immersivePractice *::before, .immersivePractice *::after { box-sizing: border-box; }
 .immersivePractice button, .immersivePractice input, .immersivePractice select { font: inherit; }
 .immersivePractice button { cursor: pointer; color: inherit; }
@@ -70,9 +73,9 @@
 .immersivePromptGroup:has(.immersiveSentenceTyper.is-review-visible) > .immersiveChinese { display: none; }
 .immersiveSentenceTyper { position: relative; border: 0; background: transparent; padding: 0; }
 .immersiveSentencePrompt { display: none; }
-.immersiveSentenceWords { --slot-gap: 12px; width: min(92vw, 1400px); margin: 0 auto; display: flex; justify-content: center; align-items: flex-end; gap: 24px var(--slot-gap); flex-wrap: wrap; font-size: clamp(28px, min(var(--practice-word-size), calc((min(92vw, 1400px) - var(--slot-gap-total, 0px)) / var(--slot-units, 1))), 56px); font-weight: 350; line-height: 1.32; letter-spacing: -.025em; }
+.immersiveSentenceWords { --slot-gap: 12px; width: min(100%, 1400px); max-width: 100%; margin: 0 auto; display: flex; justify-content: center; align-items: flex-end; gap: 24px var(--slot-gap); flex-wrap: wrap; font-size: clamp(28px, min(var(--practice-word-size), calc((min(92vw, 1400px) - var(--slot-gap-total, 0px)) / var(--slot-units, 1))), 56px); font-weight: 350; line-height: 1.32; letter-spacing: -.025em; }
 .immersiveSentenceWords > span { display: contents; }
-.immersiveWordSlot { position: relative; display: inline-block; min-width: min(100%, calc(var(--n) * .55em + .5em)); padding: 0 0 10px; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
+.immersiveWordSlot { position: relative; display: inline-block; min-width: min(100%, calc(var(--n) * .55em + .5em)); min-height: calc(1.32em + 10px); padding: 0 0 10px; overflow-wrap: anywhere; word-break: break-word; white-space: normal; }
 .immersiveWordSlotTyped { color: var(--accent); }.immersiveWordSlotHint { color: var(--line, #d1d5db); }
 .immersiveWordSlot[data-state='active'] .immersiveWordSlotTyped::after, .immersiveWordSlot[data-state='error'] .immersiveWordSlotTyped::after, .immersiveWordSlot[data-state='active'] .immersiveWordSlotHint::after, .immersiveWordSlot[data-state='error'] .immersiveWordSlotHint::after { content: ''; display: var(--slot-caret-visible, none); height: .82em; margin-left: .05em; border-left: 2px solid var(--accent); vertical-align: -.08em; }
 .immersiveWordSlotUnderline { position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: var(--line); transform: scaleY(0.667); transform-origin: bottom; transition: background-color 150ms ease, transform 150ms ease; }
@@ -116,19 +119,49 @@
 .immersiveShortcutHelp > div { display: grid; grid-template-columns: 100px 1fr; gap: 12px; margin-bottom: 18px; }
 .immersiveShortcutHelp dd { margin: 0; line-height: 1.5; }
 /* Scoped legacy reset plus equal-or-higher manual-flow specificity. */
-.immersivePractice .sessionShell, .immersivePractice .exerciseStage, .immersivePractice .studyTest, .immersivePractice .typingSentences, .immersivePractice .typingSentenceStage, .immersivePractice .typingSentenceContent, .immersivePractice .exerciseWithFeedback, .immersivePractice .manualFlowStage, .immersivePractice .wordFollowup, .immersivePractice .followupStageContent, .immersivePractice .followupSpellingContent, .immersivePractice .typingSentenceReveal, .immersivePractice .feedbackDock { width: auto; min-width: 0; min-height: 0; max-height: none; height: auto; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
-.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow { width: auto; min-height: 0; margin: 0; gap: 0; }
-.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage { width: auto; height: auto; min-height: 0; max-height: none; display: block; margin: 0; padding: 0; border-radius: 0; background: transparent; overflow: visible; }
-.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .manualStageScroll, .immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .followupStageContent { flex: none; min-height: 0; max-height: min(36vh, 340px); overflow: auto; padding: 0; }
-.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .wordFollowup, .immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .followupSpellingContent { height: auto; min-height: 0; max-height: none; overflow: visible; }
+.immersivePractice .sessionShell, .immersivePractice .exerciseStage, .immersivePractice .studyTest, .immersivePractice .typingSentences, .immersivePractice .typingSentenceStage, .immersivePractice .typingSentenceContent, .immersivePractice .exerciseWithFeedback, .immersivePractice .wordFollowup, .immersivePractice .followupStageContent, .immersivePractice .followupSpellingContent, .immersivePractice .typingSentenceReveal, .immersivePractice .feedbackDock { width: auto; min-width: 0; min-height: 0; max-height: none; height: auto; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow { width: 100%; min-height: 0; margin: 0; gap: 0; }
+.immersiveMain:has(.manualFlow) { display: block; }
+/* The anchor is based on viewport height: at 1366×768 the Chinese heading begins
+   at y=300, while every manual state starts its content from the same row below it. */
+.immersiveMain:has(.manualFlow) .immersivePromptGroup { --manual-anchor-top: max(32px, calc(50dvh - 188px)); width: min(100%, 920px); height: 100%; min-height: 0; max-height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; row-gap: clamp(28px, 5dvh, 40px); margin: 0 auto; padding-top: var(--manual-anchor-top); transform: none; }
+.immersiveMain:has(.manualFlow) .immersiveChinese { min-height: calc(var(--practice-chinese-size) * 1.45); margin: 0; overflow-wrap: anywhere; }
+.immersiveMain:has(.manualFlow) .immersivePreviousAnswer.is-empty { display: none; }
+.immersiveMain:has(.manualFlow) .exerciseStage, .immersiveMain:has(.manualFlow) .sessionShell, .immersiveMain:has(.manualFlow) .exerciseWithFeedback.manualFlow { min-height: 0; height: 100%; }
+.immersiveMain:has(.manualFlow) .exerciseStage, .immersiveMain:has(.manualFlow) .sessionShell { display: flex; flex: 1 1 auto; padding: 0; }
+.immersiveMain:has(.manualFlow) .exerciseWithFeedback.manualFlow { flex: 1 1 auto; justify-content: flex-start; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage { width: 100%; height: 100%; min-height: 0; max-height: 100%; display: flex; margin: 0 auto; padding: 0 20px; border: 0; border-radius: 0; background: transparent; overflow: hidden; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage:not(.manualComparison) { height: 100%; min-height: 0; justify-content: flex-start; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage:not(.manualComparison):not(:has(.wordFollowup-reading)) { padding: 0; }
+.immersivePractice .exerciseStage { max-width: none; width: 100%; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage.manualComparison { width: min(100%, 510px); height: 100%; align-self: center; justify-content: flex-start; }
+.immersivePractice .manualComparison .answerCompare span { font-size: 18px; line-height: 24px; }
+.immersivePractice .manualComparison .answerCompare strong { font-size: 24px; line-height: 32px; }
+.immersivePractice .manualComparison .retryPromise { margin-top: clamp(20px, 3.6dvh, 28px); justify-content: center; text-align: center; font-size: 18px; line-height: 25px; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .manualStageScroll, .immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .followupStageContent { flex: 1; min-height: 0; max-height: none; overflow: auto; scrollbar-gutter: stable both-edges; padding: 0; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualComparison .manualStageScroll { flex: 1 1 auto; max-height: none; padding-top: clamp(24px, 4dvh, 40px); }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .wordFollowup, .immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .followupSpellingContent { height: auto; min-height: 0; max-height: 100%; overflow: hidden; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .wordFollowup { flex: 1 1 auto; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .followupSpellingContent { flex: 0 1 auto; overflow: auto; }
+/* Keep optional reference help below the active row rather than above the typing target. */
+.immersivePractice .manualFlowStage .followupInlinePreview { order: 1; align-self: center; }
+.immersivePractice .manualFlowStage .wordFollowup-reading > .exerciseKicker { display: none; }
+.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage .wordFollowup-reading { height: 100%; }
 .immersivePractice .sessionShell .exerciseWithFeedback.manualFlow > .manualAttemptLog { margin: 0; }
 .immersivePractice .sessionHeader, .immersivePractice .studyTest > header, .immersivePractice .studyTest > h1, .immersivePractice .studyTest > .studyType, .immersivePractice .studyTest > .studyInstruction, .immersivePractice .studyTest > .studyLocalNotice, .immersivePractice .typingSentences > header, .immersivePractice .typingSentenceProgress, .immersivePractice .typingSentenceStage > h1, .immersivePractice .typingSentenceInstruction, .immersivePractice .typingSentenceKicker, .immersivePractice .sentencePreviousSpacer, .immersivePractice .manualFeedbackPrompt, .immersivePractice .wordFollowupInstruction, .immersivePractice .wordFollowupStageHeading, .immersivePractice .followupPreviousAnswer, .immersivePractice .manualAttemptLog { display: none; }
-.immersivePractice .feedbackDockMain, .immersivePractice .readingFooter, .immersivePractice .wordFollowupActions { justify-content: center; }
+.immersivePractice .feedbackDockMain { justify-content: center; }
+.immersivePractice .manualFlowStage .followupStageContent > .wordPracticeFeedback { width: min(100%, 640px); margin-inline: auto; }
+.immersivePractice .manualFlowStage .wordPracticeFeedback .sentencePartsCards, .immersivePractice .manualFlowStage .wordPracticeFeedback .wordPracticeFeedbackWord { justify-content: center; }
+.immersivePractice .manualFlowStage .readingFooter, .immersivePractice .manualFlowStage .wordFollowupActions { display: flex; width: min(100%, 372px); align-self: center; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.immersivePractice .manualFlowStage .readingFooter [data-slot='button'], .immersivePractice .manualFlowStage .wordFollowupActions [data-slot='button'] { width: auto; flex: 0 1 180px; }
+.immersivePractice .manualFlowStage .feedbackContinue, .immersivePractice .manualFlowStage [data-followup-primary] { color: #fff; }
 .immersivePractice .feedbackContinue, .immersivePractice .readingFooter, .immersivePractice .wordFollowupActions { margin-top: 18px; }
+@media (max-width: 375px) { .immersiveMain:has(.manualFlow) { padding-inline: 12px; }.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage { padding-inline: 0; } }
 @media (max-width: 1023px) { .immersivePractice { --practice-word-size: clamp(32px, 4vw, 40px); }.immersiveMetrics { padding-inline: 14px; }.immersiveMetricsLeft { gap: 7px; }.immersiveMetricsLeft strong { font-size: 16px; margin-left: 4px; }.immersiveModeTools { gap: 4px; }.immersiveModeTools > button:not(:first-child), .immersiveModeTools > span { display: none; } }
-@media (max-width: 767px) { .immersivePractice { --practice-chinese-size: clamp(22px, 6vw, 28px); --practice-prompt-gap: clamp(28px, 5vh, 40px); }.immersiveTopbar { padding-inline: 8px; gap: 4px; }.immersiveCourse { gap: 0; font-size: 14px; }.immersiveCourse small { font-size: 11px; }.immersiveTools { gap: 0; }.immersiveTools > button:not(.immersiveMore) { display: none; }.immersiveTools > .immersiveMore { display: inline-flex; }.immersiveMetrics { font-size: 11px; }.immersiveMetricsLeft span:nth-last-child(-n + 2) { display: none; }.immersiveFooter { padding-inline: 10px; }.immersiveFooterKeys { display: none; }.immersivePanel { width: 100%; }.immersiveComparison { grid-template-columns: 1fr; gap: 16px; } }
-@media (max-height: 599px) { .immersivePromptGroup { transform: translateY(0); }.immersiveChinese { margin-bottom: clamp(20px, 4vh, 32px); }.immersivePreviousAnswer { margin-top: 20px; }.immersiveSentenceStatus, .immersiveSentenceError { margin-top: 10px; } }
-@media (prefers-color-scheme: dark) { .immersivePractice { --bg: #111418; --text: #f3f4f6; --text-muted: #a3acb9; --border: #49515d; --practice-hover: #263244; --success: #4ade80; --progress: #4ade80; --error: #f87171; --practice-mode-tint: #21344e; --practice-mode-shadow: 0 3px 12px #00000030; color-scheme: dark; }.immersivePractice kbd { background: #1b2027; } }
+@media (max-width: 767px) { .immersivePractice { --practice-chinese-size: clamp(22px, 6vw, 28px); --practice-prompt-gap: clamp(28px, 5vh, 40px); }.immersiveTopbar { padding-inline: 8px; gap: 4px; }.immersiveCourse { gap: 0; font-size: 14px; }.immersiveCourse small { font-size: 11px; }.immersiveTools { gap: 0; }.immersiveTools > button:not(.immersiveMore) { display: none; }.immersiveTools > .immersiveMore { display: inline-flex; }.immersiveMetrics { font-size: 11px; }.immersiveMetricsLeft span:nth-last-child(-n + 2) { display: none; }.immersiveFooter { padding-inline: 10px; }.immersiveFooterKeys { display: none; }.immersivePanel { width: 100%; }.immersiveComparison { grid-template-columns: 1fr; gap: 16px; }.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualFlowStage.manualComparison { width: 100%; }.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualComparison .manualStageScroll { padding-top: 24px; } }
+@media (max-height: 599px) { .immersivePromptGroup { transform: translateY(0); }.immersiveChinese { margin-bottom: clamp(20px, 4vh, 32px); }.immersiveMain:has(.manualFlow) .immersivePromptGroup { --manual-anchor-top: clamp(24px, calc(50dvh - 188px), 88px); row-gap: clamp(20px, 4dvh, 28px); }.immersivePractice .sessionShell .exerciseWithFeedback.manualFlow .manualComparison .manualStageScroll { padding-top: 24px; }.immersivePreviousAnswer { margin-top: 20px; }.immersiveSentenceStatus, .immersiveSentenceError { margin-top: 10px; } }
+:root[data-theme='dark'] .immersivePractice kbd { background: #1b2027; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) .immersivePractice { --bg: #111418; --text: #f3f4f6; --text-muted: #a3acb9; --border: #49515d; --line: #667085; --done: #c7d0dc; --practice-hover: #263244; --success: #4ade80; --progress: #4ade80; --error: #f87171; --practice-mode-tint: #21344e; --practice-mode-shadow: 0 3px 12px #00000030; color-scheme: dark; } :root:not([data-theme]) .immersivePractice kbd { background: #1b2027; } }
 @media (prefers-reduced-motion: reduce) {
   .immersivePractice *, .immersivePractice *::before, .immersivePractice *::after { animation: none !important; transition: none !important; }
   /* Keep lifecycle animation events: the dwell is motionless but remains 300ms. */

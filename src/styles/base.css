@@ -1,5 +1,6 @@
 * { box-sizing: border-box; }
 html { background: var(--canvas); color: var(--ink); scrollbar-gutter: stable; }
+html:has(.immersivePractice) { scrollbar-gutter: auto; }
 body { min-width: 0; margin: 0; background: radial-gradient(ellipse 52% 34% at 76% -8%, rgba(0, 113, 227, .045), transparent 72%), var(--canvas); color: var(--ink); line-height: 1.5; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
 button, input, textarea, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
@@ -17,3 +18,17 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: .4; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+/* Storage recovery blocks normal learning actions until the user can retain or restore data. */
+.storageSafetyNotice { max-width: 680px; margin: 8vh auto; padding: 32px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-float); }
+.storageSafetyNotice h1 { margin: 0 0 12px; font-size: 1.5rem; }
+.storageSafetyNotice p { color: var(--ink-muted); line-height: 1.65; }
+.storageSafetyActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.storageSafetyConfirm { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
+.storageSafetyConfirm button + button { margin-left: 8px; }
+/* Route chunks retain a calm, usable boundary while optional screens load or fail. */
+.pageLoadStatus { display: grid; place-items: center; align-content: center; min-height: 42vh; gap: 12px; padding: 32px; text-align: center; color: var(--ink-muted); }
+.pageLoadStatus h1, .pageLoadStatus p { margin: 0; }
+.pageLoadStatus h1 { color: var(--ink); font-size: 1.35rem; }
+.pageLoadStatus button { padding: 9px 14px; color: var(--primary-ink, var(--ink)); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.pageLoadSpinner { width: 24px; height: 24px; border: 2px solid var(--line); border-top-color: var(--primary); border-radius: 50%; animation: pageLoadSpin .8s linear infinite; }
+@keyframes pageLoadSpin { to { transform: rotate(360deg); } }

@@ -8,11 +8,15 @@
 .typingHomeConfig, .typingActiveSession { display: grid; justify-items: stretch; gap: 16px; padding: clamp(24px, 3vw, 36px); border: 1px solid var(--line); border-radius: var(--radius-card); background: var(--surface); }
 .typingHomeConfig h2, .typingActiveSession h2 { margin: 0; font-size: 22px; line-height: 28px; letter-spacing: -.02em; }
 .typingActiveSession p { margin: -8px 0 0; color: var(--ink-muted); font-size: 15px; }
-.typingHomeModes { width: fit-content; max-width: 100%; }
-.typingHomeModes button { min-height: 44px; font-size: 15px; }
+.typingHomeModes { display: inline-grid; width: fit-content; max-width: 100%; grid-template-columns: repeat(2, max-content); }
+.typingHomeModes button { min-width: 0; min-height: 44px; font-size: 15px; }
 .typingHomeControls { display: grid; grid-template-columns: minmax(0, 1fr) 180px; width: 100%; gap: 12px; }
 .typingHomeControls label { display: grid; gap: 7px; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
+.typingSentenceControls { grid-template-columns: minmax(0, 180px) minmax(0, 1fr); align-items: end; }
+.typingSentenceControls p { margin: 0 0 12px; color: var(--ink-muted); font-size: 13px; line-height: 18px; }
 .typingHomeControls .glassSelectTrigger { background: var(--surface-muted); border-color: var(--line); box-shadow: none; }
+.typingHomeControls .glassSelectTrigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.typingHomeConfig > [data-slot='button']:not(.typingHomeStart) { justify-self: start; }
 .countStepper { display: grid; grid-template-columns: 44px minmax(44px, 1fr) 44px; min-height: 44px; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--surface-muted); }
 .countStepper button { min-width: 44px; min-height: 44px; border: 0; background: transparent; color: var(--ink); font-size: 20px; line-height: 1; cursor: pointer; }
 .countStepper button:hover:not(:disabled) { background: var(--surface-strong); }
@@ -34,7 +38,7 @@
 .typingWeekDay b { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; font-weight: 600; }
 .typingWeekDay.is-active b { color: var(--ink); background: var(--surface-muted); }
 .typingWeekDay.is-today b { color: #fff; background: var(--action-color); }
-@media (max-width: 620px) { .typingHome { width: 100%; } .typingHomeMain { margin-top: 24px; } .typingHomeConfig, .typingActiveSession { padding: 20px; } .typingHomeControls { grid-template-columns: 1fr; } .typingHomeStart { width: 100%; } .typingHomeLinks { gap: 10px 16px; } }
+@media (max-width: 620px) { .typingHome { width: 100%; } .typingHomeMain { margin-top: 24px; } .typingHomeConfig, .typingActiveSession { padding: 20px; } .typingHomeControls, .typingSentenceControls { grid-template-columns: 1fr; } .typingSentenceControls p { margin: 0; } .typingHomeStart { width: 100%; } .typingHomeLinks { gap: 10px 16px; } }
 @media (max-width: 320px) { .typingHomeConfig, .typingActiveSession { padding: 16px; } .typingGroupControl { width: 100%; justify-content: space-between; gap: 6px; } .typingGroupControl span { text-align: center; } }
 @media (max-width: 300px) { .typingHomeWeek { max-width: 100%; flex-wrap: wrap; gap: 4px; } .typingHomeWeek > span { margin-right: 0; } .typingWeekDay { width: 26px; } }
 @media (prefers-reduced-transparency: reduce) { .typingHomeConfig, .typingActiveSession { background: var(--surface); } }

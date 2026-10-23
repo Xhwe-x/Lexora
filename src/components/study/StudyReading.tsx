@@ -58,13 +58,13 @@ function StudyReadingEntry({ entry, helpers, onSound, onNext, register }: { entr
     <small>{STUDY_TYPE_LABELS[entry.type]}</small>
     <div className="studyReadingContent">
     {retrying ? <><h2>{entry.zh}</h2><p className="studyInstruction">根据中文，再拼写一次；本次练习不改变测试结果。</p>
-      <WordTypingInput immersive localPractice value={answer} expected={entry.en} punctuationOptional={entry.type !== 'word'} inputId={`study-reading-input-${entry.id}`} helpers={helpers} usedAssists={[]}
+      <WordTypingInput immersive localPractice value={answer} expected={entry.en} displaySentenceInitial={entry.type === 'sentence'} punctuationOptional={entry.type !== 'word'} inputId={`study-reading-input-${entry.id}`} helpers={helpers} usedAssists={[]}
         targetLabel={entry.type === 'sentence' ? '请拼写整句' : entry.type === 'phrase' ? '请拼写短语' : '请拼写单词'} label={`输入英文${STUDY_TYPE_LABELS[entry.type]}`}
         inputError={tooLong ? `输入最多 ${STUDY_MAX_ANSWER} 字符，当前 ${answer.length} 字符。内容已完整保留，请缩短后再检查。` : error} submitDisabled={tooLong}
         onChange={value => { setAnswer(value); setError('') }} onAttemptComplete={meta => { attemptMeta.current = meta }} onSubmit={submit} onReveal={() => { setNotice('已显示本次参考答案。'); setRetrying(false) }} onAssistShown={() => undefined} onSound={onSound} showHelperStatus={false}/>
       <Button type="button" variant="secondary" onClick={() => { setNotice('已返回品读。'); setRetrying(false) }}>返回品读</Button>
     </> : <>
-      {entry.type === 'word' ? <><h2 lang="en">{entry.en}</h2><p>{entry.zh}</p></> : <SentenceReadingPanel key={entry.en} sentence={entry.en} chinese={entry.zh} analysis={getExampleAnalysis(entry.en)}/>}
+      {entry.type === 'word' ? <><h2 lang="en">{entry.en}</h2><p>{entry.zh}</p></> : <SentenceReadingPanel key={entry.en} sentence={entry.en} chinese={entry.zh} analysis={getExampleAnalysis(entry.en)} displaySentenceInitial={entry.type === 'sentence'}/>}
       <SpeechButton text={entry.en} size="small"/>
       {entry.context && <p className="studyContext">语境：{entry.context}</p>}
       {notice && <p role="status" className="studyReadingNotice">{notice}</p>}

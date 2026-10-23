@@ -18,6 +18,21 @@ vi.hoisted(() => {
     Object.defineProperty(window, 'AnimationEvent', { configurable: true, value: TestAnimationEvent })
     Object.defineProperty(globalThis, 'AnimationEvent', { configurable: true, value: TestAnimationEvent })
   }
+  if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false
+      })
+    })
+  }
 })
 
 afterEach(() => cleanup())

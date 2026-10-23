@@ -23,9 +23,13 @@ const bothGoalProfile = scorePlacement(
 )
 const dailyGoalProfile = { ...bothGoalProfile, goal: 'daily' as const, primaryTrack: 'daily' as const, dailyRatio: 100, examRatio: 0 }
 
+function localDate(year: number, month: number, day: number, hour = 12, minute = 0) {
+  return new Date(year, month - 1, day, hour, minute)
+}
+
 function input(overrides: Record<string, unknown> = {}) {
   return {
-    now: new Date('2026-08-30T23:59:00.000+08:00'),
+    now: localDate(2026, 8, 30, 23, 59),
     plan: stablePlan,
     completion: incomplete,
     dailyCount: 2,
@@ -49,7 +53,7 @@ test('same-day daily reconciliation keeps an existing plan stable', async () => 
 test('daily reconciliation rebuilds the plan and resets completion after midnight', async () => {
   const mod = await loadDailyState()
   assert.equal(typeof mod.reconcileDailyState, 'function', 'reconcileDailyState should exist')
-  const result = mod.reconcileDailyState!(input({ now: new Date('2026-08-31T00:01:00.000+08:00') }))
+  const result = mod.reconcileDailyState!(input({ now: localDate(2026, 8, 31, 0, 1) }))
 
   assert.equal(result.changed, true)
   assert.equal(result.plan.date, '2026-08-31')
@@ -72,7 +76,7 @@ test('changing dailyCount does not revoke a completed same-day plan', async () =
 test('visibility resume on the next day uses the new date instead of stale in-memory state', async () => {
   const mod = await loadDailyState()
   assert.equal(typeof mod.reconcileDailyState, 'function', 'reconcileDailyState should exist')
-  const result = mod.reconcileDailyState!(input({ now: new Date('2026-08-31T08:00:00.000+08:00') }))
+  const result = mod.reconcileDailyState!(input({ now: localDate(2026, 8, 31, 8) }))
 
   assert.equal(result.plan.date, '2026-08-31')
   assert.equal(result.completion.date, '2026-08-31')

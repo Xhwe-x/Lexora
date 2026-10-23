@@ -6,6 +6,8 @@ import { isCurrentAssistance, isPracticeEvidence, type CurrentAssistance, type P
 import { selectNextItem } from './sessionQueue.ts'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
 import { STORAGE_KEYS } from '../lib/storageKeys.ts'
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+import { todayKey } from '../lib/calendar.ts'
 
 export const ACTIVE_SESSION_STORAGE_KEY = STORAGE_KEYS.activeSession
 
@@ -97,10 +99,6 @@ function isLocalDate(value: unknown): value is string {
   return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
 }
 
-function localDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-}
-
 export function isActiveSessionSnapshot(value: unknown): value is ActiveSessionSnapshot {
   if (!isRecord(value) || !hasOnlyKeys(value, sessionKeys)) return false
   if (value.version !== 1 || !isNonEmptyString(value.id) || !isLocalDate(value.date) || (value.mode !== 'daily' && value.mode !== 'review')) return false
@@ -140,7 +138,7 @@ function isManualTypingItem(snapshot: { mode: unknown; reviewReason: unknown }, 
 
 export function restoreActiveSession(value: unknown, now: Date, knownWordIds: Set<string>): ActiveSessionSnapshot | null {
   if (!isActiveSessionSnapshot(value)) return null
-  if (value.mode === 'daily' && value.date !== localDateKey(now)) return null
+  if (value.mode === 'daily' && value.date !== todayKey(now)) return null
   const referencedWordIds = [
     ...value.queue.map(item => item.wordId),
     ...Object.keys(value.results),

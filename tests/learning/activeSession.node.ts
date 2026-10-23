@@ -42,6 +42,10 @@ const snapshot = {
   updatedAt: '2026-08-30T09:05:00.000Z'
 }
 
+function localDate(year: number, month: number, day: number, hour = 12, minute = 0) {
+  return new Date(year, month - 1, day, hour, minute)
+}
+
 test('active session snapshot validates its schema and preserves retry/results state', async () => {
   const mod = await loadActiveSession()
   assert.equal(typeof mod.isActiveSessionSnapshot, 'function', 'isActiveSessionSnapshot should exist')
@@ -54,7 +58,7 @@ test('active session snapshot validates its schema and preserves retry/results s
 test('same-day active session restores queue, retry state and results', async () => {
   const mod = await loadActiveSession()
   assert.equal(typeof mod.restoreActiveSession, 'function', 'restoreActiveSession should exist')
-  const restored = mod.restoreActiveSession!(snapshot, new Date('2026-08-30T23:59:00.000+08:00'), new Set(['ability']))
+  const restored = mod.restoreActiveSession!(snapshot, localDate(2026, 8, 30, 23, 59), new Set(['ability']))
 
   assert.deepEqual(restored, snapshot)
 })
@@ -62,7 +66,7 @@ test('same-day active session restores queue, retry state and results', async ()
 test('daily active session is discarded when the local date changes', async () => {
   const mod = await loadActiveSession()
   assert.equal(typeof mod.restoreActiveSession, 'function', 'restoreActiveSession should exist')
-  assert.equal(mod.restoreActiveSession!(snapshot, new Date('2026-08-31T00:01:00.000+08:00'), new Set(['ability'])), null)
+  assert.equal(mod.restoreActiveSession!(snapshot, localDate(2026, 8, 31, 0, 1), new Set(['ability'])), null)
 })
 
 test('active session fails closed when a snapshot references an invalid word ID', async () => {
@@ -70,7 +74,7 @@ test('active session fails closed when a snapshot references an invalid word ID'
   assert.equal(typeof mod.restoreActiveSession, 'function', 'restoreActiveSession should exist')
   const malformed = { ...snapshot, queue: [...snapshot.queue, { ...snapshot.queue[0], id: 'new:missing:intro:0:2', wordId: 'missing' }] }
 
-  assert.equal(mod.restoreActiveSession!(malformed, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability'])), null)
+  assert.equal(mod.restoreActiveSession!(malformed, localDate(2026, 8, 30, 12), new Set(['ability'])), null)
 })
 
 test('completing a session clears the persisted active-session snapshot', async () => {
@@ -125,7 +129,7 @@ test('active session restores context and cloze items with their optional skill 
     reviewReason: 'reader' as const
   }
   assert.equal(mod.isActiveSessionSnapshot!(contextSnapshot), true)
-  assert.deepEqual(mod.restoreActiveSession!(contextSnapshot, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability'])), contextSnapshot)
+  assert.deepEqual(mod.restoreActiveSession!(contextSnapshot, localDate(2026, 8, 30, 12), new Set(['ability'])), contextSnapshot)
 })
 
 test('pending feedback is valid and survives restore so a graded item cannot be submitted twice', async () => {
@@ -135,7 +139,7 @@ test('pending feedback is valid and survives restore so a graded item cannot be 
     pendingFeedback: { itemId: snapshot.queue[0].id, result: 'wrong' as const, submittedAnswer: 'wrong answer' }
   }
   assert.equal(mod.isActiveSessionSnapshot!(withFeedback), true)
-  const restored = mod.restoreActiveSession!(withFeedback, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability']))
+  const restored = mod.restoreActiveSession!(withFeedback, localDate(2026, 8, 30, 12), new Set(['ability']))
   assert.equal(restored?.pendingFeedback?.itemId, snapshot.queue[0].id)
   assert.equal(restored?.pendingFeedback?.result, 'wrong')
 })
@@ -162,7 +166,7 @@ test('active session round-trips current assistance and pending practice evidenc
     }
   }
   assert.equal(mod.isActiveSessionSnapshot!(withEvidence), true)
-  const restored = mod.restoreActiveSession!(withEvidence, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability']))
+  const restored = mod.restoreActiveSession!(withEvidence, localDate(2026, 8, 30, 12), new Set(['ability']))
   assert.deepEqual(restored?.currentAssistance, withEvidence.currentAssistance)
   assert.deepEqual(restored?.pendingFeedback?.evidence, withEvidence.pendingFeedback.evidence)
 
@@ -237,7 +241,7 @@ test('active session round-trips the extended hint evidence kinds without changi
     pendingFeedback: { itemId: item.id, result: 'wrong' as const, evidence: { assists: ['answer', 'part-of-speech', 'context', 'sentence-role'] as const, independent: false, revealed: true } }
   }
   assert.equal(mod.isActiveSessionSnapshot!(extended), true)
-  const restored = mod.restoreActiveSession!(extended, new Date('2026-08-30T12:00:00.000+08:00'), new Set(['ability']))
+  const restored = mod.restoreActiveSession!(extended, localDate(2026, 8, 30, 12), new Set(['ability']))
   assert.deepEqual(restored?.currentAssistance?.assists, ['answer', 'part-of-speech', 'context', 'sentence-role'])
   assert.deepEqual(restored?.pendingFeedback?.evidence?.assists, ['answer', 'part-of-speech', 'context', 'sentence-role'])
 })

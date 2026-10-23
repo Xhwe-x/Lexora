@@ -32,8 +32,13 @@ async function parseResponse(response: Response): Promise<SyncResponse> {
     const message = payload && typeof payload === 'object' && typeof (payload as { error?: unknown }).error === 'string' ? (payload as { error: string }).error : `同步服务请求失败（HTTP ${response.status}）。`
     throw new Error(message)
   }
-  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || (payload as { version?: unknown }).version !== 1 || !(payload as { data?: unknown }).data || typeof (payload as { data?: unknown }).data !== 'object' || Array.isArray((payload as { data?: unknown }).data)) throw new Error('同步服务返回的数据格式无效。')
-  return payload as SyncResponse
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload) || (payload as { version?: unknown }).version !== 1) throw new Error('同步服务返回的数据格式无效。')
+  const envelope = payload as { data?: unknown; state?: unknown }
+  const hasData = Object.hasOwn(envelope, 'data')
+  const hasState = Object.hasOwn(envelope, 'state')
+  const data = hasData ? envelope.data : hasState ? envelope.state : undefined
+  if (hasData === hasState || !data || typeof data !== 'object' || Array.isArray(data)) throw new Error('同步服务返回的数据格式无效。')
+  return { version: 1, data: data as SyncState }
 }
 
 export async function uploadSyncState(state: SyncState, options: SyncClientOptions) {

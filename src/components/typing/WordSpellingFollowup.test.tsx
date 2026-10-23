@@ -9,6 +9,7 @@ import type { Word } from '../../features/words/types'
 vi.mock('../../lib/speech', () => ({
   setSpeechRate: vi.fn(),
   speakWithRequest: vi.fn(() => ({ token: 1, started: true })),
+  cancelSpeechRequest: vi.fn(),
 }))
 
 const word: Word = {
@@ -95,6 +96,23 @@ test('Reveal on a collocation exposes that step target before moving to reading'
   expect(screen.getByText('improve your ability')).toBeTruthy()
 })
 
+test('collocation hints keep authored casing while example hints use sentence initial display casing', async () => {
+  const user = userEvent.setup()
+  const lowerExampleWord = { ...word, example: 'practice improves your ability to speak.' }
+  render(<WordSpellingFollowup word={lowerExampleWord} onContinue={() => undefined} helpers={{ length: false, firstLetter: true, liveColor: false }} />)
+
+  await user.click(await waitFor(() => screen.getByRole('button', { name: '开始拼写' })))
+  const collocationInput = await waitFor(() => screen.getByRole('textbox', { name: '输入搭配拼写' }))
+  await user.type(collocationInput, 'improve your ability')
+  expect(document.body.querySelector('.immersiveWordSlotTyped')?.textContent).toBe('improve')
+  await user.keyboard('{Enter}')
+
+  await user.click(await waitFor(() => screen.getByRole('button', { name: '开始拼写' })))
+  const exampleInput = await waitFor(() => screen.getByRole('textbox', { name: '输入例句拼写' }))
+  await user.type(exampleInput, 'practice improves your ability to speak.')
+  expect(document.body.querySelector('.immersiveWordSlotTyped')?.textContent).toBe('Practice')
+})
+
 test('nested follow-up owns the sentence prompt and completion voice without changing formal progress', async () => {
   const user = userEvent.setup()
   const onContinue = vi.fn()
@@ -123,4 +141,36 @@ test('nested follow-up owns the sentence prompt and completion voice without cha
 
   await waitFor(() => expect(screen.getByRole('region', { name: '品读' })).toBeTruthy())
   expect(main.querySelector('.immersiveChinese')?.textContent).toBe('能力')
+})
+
+test('nested spelling owns ArrowRight and footer actions until reading, then advances once and retries in place', async () => {
+  const onContinue = vi.fn()
+  const onNavigate = vi.fn()
+  const singleStepWord = { ...word, collocations: undefined }
+  render(<ImmersivePracticeLayout id="ability" title="正式练习" chinese="能力" expected="ability" completed={2} total={4} submitted onNavigate={onNavigate}>
+    <WordSpellingFollowup startInSpelling word={singleStepWord} onContinue={onContinue}/>
+  </ImmersivePracticeLayout>)
+
+  const input = await waitFor(() => screen.getByRole('textbox', { name: '输入例句拼写' }))
+  fireEvent.keyDown(input, { key: 'ArrowRight' })
+  expect(onContinue).not.toHaveBeenCalled()
+  expect(onNavigate).not.toHaveBeenCalled()
+  expect(screen.getByRole('status').textContent).toContain('请先完成当前句')
+
+  fireEvent.click(screen.getByRole('button', { name: '确认并前进' }))
+  expect(onContinue).not.toHaveBeenCalled()
+  expect(onNavigate).not.toHaveBeenCalled()
+
+  fireEvent.keyDown(input, { key: ';', ctrlKey: true })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(screen.getByRole('region', { name: '品读' })).toBeTruthy())
+  expect(screen.getAllByText(singleStepWord.example).length).toBeGreaterThan(0)
+
+  fireEvent.keyDown(screen.getByRole('region', { name: '品读' }), { key: 'ArrowRight' })
+  expect(onContinue).toHaveBeenCalledTimes(1)
+  expect(onNavigate).not.toHaveBeenCalled()
+  fireEvent.keyDown(screen.getAllByText(singleStepWord.example)[0], { key: ';', ctrlKey: true })
+  const retryInput = await waitFor(() => screen.getByRole('textbox', { name: '输入单词拼写' }))
+  expect(retryInput).toBeTruthy()
+  expect(onContinue).toHaveBeenCalledTimes(1)
 })

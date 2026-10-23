@@ -53,3 +53,18 @@ test('replays the sentence through the existing callback', () => {
   fireEvent.click(screen.getByRole('button', { name: '播放发音' }))
   expect(onPlay).toHaveBeenCalledTimes(1)
 })
+
+test('sentence display casing handles a quote prefix and leaves numeric initials unchanged', () => {
+  const { unmount } = render(<ReviewRow expected={'"i study english."'} chinese="我学习英语。" displaySentenceInitial />)
+  expect(screen.getByText('"I study english."')).toBeTruthy()
+  expect(screen.queryByText('"i study english."')).toBeNull()
+
+  unmount()
+  render(<ReviewRow expected="3 days later" chinese="三天后" displaySentenceInitial />)
+  expect(screen.getByText('3 days later')).toBeTruthy()
+})
+
+test('phrase fallback keeps its authored initial when sentence display casing is off', () => {
+  render(<ReviewRow expected="take a break" chinese="休息一下" />)
+  expect(screen.getByText('take a break')).toBeTruthy()
+})

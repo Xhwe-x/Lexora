@@ -4,6 +4,8 @@ import { words as defaultWords } from '../data/words.ts'
 import { getDailyNewWordsForProfile, type PlacementRatios } from '../features/words/scheduler.ts'
 import type { Word, WordProgress } from '../features/words/types.ts'
 import type { PlacementProfile } from './placement.ts'
+// @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
+import { todayKey } from '../lib/calendar.ts'
 
 export type DailyPlan = {
   date: string
@@ -35,13 +37,6 @@ export type ReconciledDailyState = {
 
 const DEFAULT_PLACEMENT_RATIOS: PlacementRatios = { dailyRatio: 60, examRatio: 40 }
 const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/
-
-function todayKey(now: Date) {
-  const year = now.getFullYear()
-  const month = String(now.getMonth() + 1).padStart(2, '0')
-  const day = String(now.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)

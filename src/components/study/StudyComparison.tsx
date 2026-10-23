@@ -3,10 +3,12 @@ import { spellingDifference } from '../../features/typing/spellingDifference'
 import { wordDiff } from '../typing/wordDiff'
 import { ASSIST_LABELS } from '../../learning/practiceEvidence'
 import type { StudyEntry, StudyResult } from '../../features/study/library'
+import { capitalizeSentenceInitial } from '../../lib/text'
 
 export function StudyComparison({ entry, result }: { entry: StudyEntry; result: StudyResult }) {
+  const displayExpected = entry.type === 'sentence' ? capitalizeSentenceInitial(entry.en) : entry.en
   const characters = entry.type === 'word' ? characterDiff(entry.en, result.answer) : undefined
-  const words = entry.type !== 'word' ? wordDiff(entry.en, result.answer) : undefined
+  const words = entry.type !== 'word' ? wordDiff(displayExpected, result.answer) : undefined
   return <div className="studyComparison">
     <p>{result.revealed ? '已查看答案' : result.correct ? '回答正确' : spellingDifference(entry.en, result.answer, entry.type !== 'word')}</p>
     <div><span>你的答案</span><p lang="en">{!result.answer ? '（未输入）' : characters

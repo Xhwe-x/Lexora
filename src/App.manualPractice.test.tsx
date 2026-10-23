@@ -1,6 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import App from './App'
 import type { WordProgress } from './features/words/types'
 import type { ActiveSessionSnapshot } from './learning/activeSession'
@@ -86,8 +86,13 @@ function storedHistory() {
   return JSON.parse(localStorage.getItem(STORAGE_KEYS.reviewHistory) ?? '[]') as Array<Record<string, unknown>>
 }
 
+beforeEach(() => {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
+})
+
 afterEach(() => {
   localStorage.clear()
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
 })
 
 test('manual core wrong then retry success preserves progress while recording both attempts', async () => {
@@ -117,6 +122,45 @@ test('manual core wrong then retry success preserves progress while recording bo
     { source: 'practice', reviewReason: 'manual', skill: 'recall', result: 'fail', attempt: 0 },
     { source: 'retry', reviewReason: 'manual', skill: 'recall', result: 'pass', attempt: 1 }
   ])
+})
+
+test('Home word-library practice resumes an existing active session instead of replacing it', async () => {
+  const snapshot = activeSession(baseItem)
+  seedSession(snapshot)
+  const beforeProgress = localStorage.getItem(STORAGE_KEYS.progress)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: '词库补练' }))
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
+
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession) ?? '{}')).toMatchObject({
+    id: snapshot.id,
+    mode: snapshot.mode,
+    reviewReason: snapshot.reviewReason,
+    queue: snapshot.queue,
+    coreTotal: snapshot.coreTotal,
+    completedCore: snapshot.completedCore,
+    step: snapshot.step,
+    results: snapshot.results
+  })
+  expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(beforeProgress)
+  expect(localStorage.getItem(STORAGE_KEYS.reviewHistory)).toBeNull()
+})
+
+test('fresh Home word-library practice enters the manual flow and leaves existing progress unchanged', async () => {
+  const before = JSON.stringify({ ability: baseProgress })
+  localStorage.setItem(STORAGE_KEYS.progress, before)
+  const user = userEvent.setup()
+  render(<App />)
+
+  await user.click(screen.getByRole('button', { name: '词库补练' }))
+  const input = await waitFor(() => screen.getByRole('textbox', { name: /^输入英文单词/ }))
+  await user.type(input, 'ability')
+  await user.keyboard('{Enter}')
+
+  await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
+  expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'pass', attempt: 0 })])
 })
 
 test('manual core correct leaves an existing word progress record byte-for-byte unchanged', async () => {

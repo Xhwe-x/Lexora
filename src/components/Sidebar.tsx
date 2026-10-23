@@ -5,7 +5,7 @@ import type { PlacementProfile } from '../learning/placement'
 export type Page = 'home' | 'words' | 'review' | 'reader' | 'my'
 
 const items: Array<{ id: Page; label: string; icon: typeof Home }> = [
-  { id: 'home', label: '今日', icon: Home },
+  { id: 'home', label: '练习', icon: Home },
   { id: 'words', label: '单词', icon: Languages },
   { id: 'reader', label: '阅读', icon: BookOpen },
   { id: 'review', label: '复习', icon: Brain },
