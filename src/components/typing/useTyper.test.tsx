@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { useTyper } from './useTyper'
+import type { Item } from '../../features/typing/types'
 
-function Harness() {
-  const typer = useTyper('cat dog')
+const item: Item = { id: 'cat-dog', cue: '猫狗', target: 'cat dog' }
+
+function Harness({ value = item }: { value?: Item }) {
+  const typer = useTyper(value)
   return <>
     <output aria-label="word-index">{typer.state.currentWordIndex}</output>
     <output aria-label="typed">{typer.state.accepted.join('|')}</output>
@@ -44,4 +47,14 @@ test('accepts a batched multi-key input atomically across word boundaries', () =
   expect(screen.getByLabelText('word-index').textContent).toBe('2')
   expect(screen.getByLabelText('typed').textContent).toBe('cat|dog')
   expect(screen.getByLabelText('errors').textContent).toBe('0')
+})
+
+test('does not reset typed state when an equal Item value rerenders', () => {
+  const view = render(<Harness />)
+  fireEvent.click(screen.getByRole('button', { name: 'type-first' }))
+
+  view.rerender(<Harness value={{ id: 'cat-dog', cue: '猫狗', target: 'cat dog' }} />)
+
+  expect(screen.getByLabelText('word-index').textContent).toBe('1')
+  expect(screen.getByLabelText('typed').textContent).toBe('cat|')
 })

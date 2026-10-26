@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createElement, memo, type ComponentProps, type ReactElement } from 'react'
 import { SentenceTyper, type ImmersiveAttemptMeta } from './SentenceTyper'
 import type { ImmersivePreferences } from '../../features/typing/immersivePreferences'
+import type { Item } from '../../features/typing/types'
 
 type SlotProps = { target: string; typed: string; state: 'todo' | 'active' | 'done' | 'error'; hint?: string }
 const slotInstrumentation = vi.hoisted(() => ({ renders: new Map<string, number>() }))
@@ -23,11 +24,14 @@ vi.mock('./WordSlot', async () => {
 
 const helpers = { length: false, firstLetter: false, liveColor: false }
 const normal: ImmersivePreferences = { mode: 'normal', autoNext: true }
+function testItem(target: string, id = target): Item { return { id, cue: '', target } }
+type TestOverrides = Partial<Omit<ComponentProps<typeof SentenceTyper>, 'item'>> & { item?: Item; expected?: string }
 
-function renderTyper(overrides: Partial<ComponentProps<typeof SentenceTyper>> = {}) {
+function renderTyper(overrides: TestOverrides = {}) {
+  const { expected, item, ...rest } = overrides
   const props: ComponentProps<typeof SentenceTyper> = {
     value: '',
-    expected: 'cat dog',
+    item: item ?? testItem(expected ?? 'cat dog'),
     usedAssists: [],
     onChange: vi.fn(),
     onSubmit: vi.fn(),
@@ -35,7 +39,7 @@ function renderTyper(overrides: Partial<ComponentProps<typeof SentenceTyper>> = 
     onAssistShown: vi.fn(),
     helpers,
     preferences: normal,
-    ...overrides
+    ...rest
   }
   return { ...render(<SentenceTyper {...props}/>), props }
 }
@@ -170,22 +174,22 @@ test('pauses before reveal and during CSS dwell, then resumes without duplicate 
   const input = screen.getByRole('textbox', { name: '输入英文句子' })
   press(input, 'cat')
 
-  view.rerender(<SentenceTyper value="cat" expected="cat" itemKey="cat" usedAssists={[]} submitDisabled onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} itemKey="cat" usedAssists={[]} submitDisabled onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
   act(() => { vi.advanceTimersByTime(500) })
   expect(view.container.querySelector('.immersiveReviewStage')).toBeNull()
 
-  view.rerender(<SentenceTyper value="cat" expected="cat" itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
   act(() => { vi.advanceTimersByTime(500) })
   const stage = view.container.querySelector('.immersiveReviewStage')!
   expect(stage.getAttribute('data-paused')).toBe('false')
 
-  view.rerender(<SentenceTyper value="cat" expected="cat" itemKey="cat" usedAssists={[]} submitDisabled onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} itemKey="cat" usedAssists={[]} submitDisabled onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
   expect(view.container.querySelector('.immersiveReviewStage')?.getAttribute('data-paused')).toBe('true')
   const EventCtor = stage.ownerDocument.defaultView?.AnimationEvent ?? window.AnimationEvent
   act(() => { stage.dispatchEvent(new EventCtor('animationend', { bubbles: true, animationName: 'immersiveReviewDwell' })) })
   expect(onNavigate).not.toHaveBeenCalled()
 
-  view.rerender(<SentenceTyper value="cat" expected="cat" itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} onNavigate={onNavigate} />)
   const resumedStage = view.container.querySelector('.immersiveReviewStage')!
   act(() => { resumedStage.dispatchEvent(new EventCtor('animationend', { bubbles: true, animationName: 'immersiveReviewDwell' })) })
   expect(onNavigate).toHaveBeenCalledTimes(1)
@@ -223,7 +227,7 @@ test('native direct change and paste consume only the new suffix and preserve th
   expect(onSubmit).toHaveBeenCalledWith('cat dog')
   expect(onSubmit).toHaveBeenCalledTimes(1)
 
-  rerender(<SentenceTyper value="" expected="cat" itemKey="new-item" usedAssists={[]} onChange={onChange} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }}/> )
+  rerender(<SentenceTyper value="" item={testItem('cat', 'new-item')} itemKey="new-item" usedAssists={[]} onChange={onChange} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }}/> )
   const nextInput = screen.getByRole('textbox', { name: '输入英文句子' }) as HTMLInputElement
   fireEvent.change(nextInput, { target: { value: 'cat' } })
   fireEvent.keyDown(nextInput, { key: 'Enter' })
@@ -320,7 +324,10 @@ test('keyboard shortcuts mark locally, navigate explicitly, play audio, and keep
 
   fireEvent.keyDown(input, { key: "'", ctrlKey: true })
   fireEvent.keyDown(input, { key: 'm', ctrlKey: true })
-  fireEvent.keyDown(input, { key: 'n', ctrlKey: true })
+  const webCtrlN = createEvent.keyDown(input, { key: 'n', ctrlKey: true })
+  fireEvent(input, webCtrlN)
+  expect(webCtrlN.defaultPrevented).toBe(false)
+  fireEvent.keyDown(input, { key: 'n', altKey: true })
   fireEvent.keyDown(input, { key: 'ArrowLeft' })
   fireEvent.keyDown(input, { key: 'ArrowRight' })
 
@@ -335,7 +342,7 @@ test('keeps one document keydown listener while props and preferences rerender',
   const remove = vi.spyOn(document, 'removeEventListener')
   try {
     const view = renderTyper()
-    view.rerender(<SentenceTyper value="" expected="cat dog" itemKey="changed" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={{ length: true, firstLetter: true, liveColor: true }} preferences={{ mode: 'easy', autoNext: false, showHints: true }} />)
+    view.rerender(<SentenceTyper value="" item={testItem('cat dog', 'changed')} itemKey="changed" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={{ length: true, firstLetter: true, liveColor: true }} preferences={{ mode: 'easy', autoNext: false, showHints: true }} />)
 
     const keydownAdds = add.mock.calls.filter(([type]) => type === 'keydown')
     expect(keydownAdds).toHaveLength(1)
@@ -370,7 +377,7 @@ test('turning auto-next off during the completion window cancels navigation unti
   const input = screen.getByRole('textbox', { name: '输入英文句子' })
 
   press(input, 'cat')
-  view.rerender(<SentenceTyper value="cat" expected="cat" itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} onAttemptComplete={onAttemptComplete} onNavigate={onNavigate} />)
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} itemKey="cat" usedAssists={[]} onChange={() => undefined} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} onAttemptComplete={onAttemptComplete} onNavigate={onNavigate} />)
   act(() => { vi.advanceTimersByTime(500) })
 
   expect(onAttemptComplete).not.toHaveBeenCalled()
@@ -390,7 +397,7 @@ test('changing itemKey cancels old navigation and resets state for the same text
   const view = renderTyper({ expected: 'cat', itemKey: 'first', onNavigate: oldNavigate })
   press(screen.getByRole('textbox', { name: '输入英文句子' }), 'cat')
 
-  view.rerender(<SentenceTyper value="" expected="cat" itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onNavigate={newNavigate} helpers={helpers} preferences={normal}/> )
+  view.rerender(<SentenceTyper value="" item={testItem('cat', 'second')} itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onNavigate={newNavigate} helpers={helpers} preferences={normal}/> )
   expect(view.container.querySelector('.immersiveWordSlotTyped')).toBeNull()
   act(() => { vi.advanceTimersByTime(500) })
   expect(oldNavigate).not.toHaveBeenCalled()
@@ -420,7 +427,7 @@ test('a fresh navigation callback is used after a rerender before delayed naviga
   const view = renderTyper({ expected: 'cat', onNavigate: oldNavigate })
   press(screen.getByRole('textbox', { name: '输入英文句子' }), 'cat')
 
-  view.rerender(<SentenceTyper value="cat" expected="cat" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onNavigate={freshNavigate} helpers={helpers} preferences={normal}/> )
+  view.rerender(<SentenceTyper value="cat" item={testItem('cat')} usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onNavigate={freshNavigate} helpers={helpers} preferences={normal}/> )
   act(() => { vi.advanceTimersByTime(500) })
   const stage = view.container.querySelector('.immersiveReviewStage')!
   const EventCtor = stage.ownerDocument.defaultView?.AnimationEvent ?? window.AnimationEvent
@@ -438,11 +445,11 @@ test('hydrates initial and external values, and focuses on mount and item change
   expect(view.container.querySelector('.immersiveWordSlotTyped')?.textContent).toBe('c')
   expect(document.activeElement).toBe(input)
 
-  view.rerender(<SentenceTyper value="ca" expected="cat dog" itemKey="first" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} />)
+  view.rerender(<SentenceTyper value="ca" item={testItem('cat dog', 'first')} itemKey="first" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} />)
   expect(input.value).toBe('ca')
   expect(view.container.querySelector('.immersiveWordSlotTyped')?.textContent).toBe('ca')
 
-  view.rerender(<SentenceTyper value="" expected="cat dog" itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} />)
+  view.rerender(<SentenceTyper value="" item={testItem('cat dog', 'second')} itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={normal} />)
   expect(document.activeElement).toBe(input)
 })
 
@@ -546,7 +553,7 @@ test('an empty IME composition still commits the native buffer, and an old compo
   expect(view.container.querySelector('.immersiveWordSlotTyped')?.textContent).toBe('cat')
 
   fireEvent.compositionStart(input)
-  view.rerender(<SentenceTyper value="" expected="dog" itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} />)
+  view.rerender(<SentenceTyper value="" item={testItem('dog', 'second')} itemKey="second" usedAssists={[]} onChange={() => undefined} onSubmit={onSubmit} onReveal={() => undefined} onAssistShown={() => undefined} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} />)
   input = screen.getByRole('textbox', { name: '输入英文句子' }) as HTMLInputElement
   input.value = 'd'
   fireEvent.compositionEnd(input, { data: '' })
@@ -563,7 +570,7 @@ test('a late composition end after disabling cannot mutate the accepted prefix',
   const input = screen.getByRole('textbox', { name: '输入英文句子' }) as HTMLInputElement
 
   fireEvent.compositionStart(input)
-  view.rerender(<SentenceTyper value="c" expected="cat" itemKey="first" disabled usedAssists={[]} onChange={onChange} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onComposingChange={onComposingChange} onProgress={onProgress} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} />)
+  view.rerender(<SentenceTyper value="c" item={testItem('cat', 'first')} itemKey="first" disabled usedAssists={[]} onChange={onChange} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={() => undefined} onComposingChange={onComposingChange} onProgress={onProgress} helpers={helpers} preferences={{ mode: 'normal', autoNext: false }} />)
   input.value = 'cat'
   fireEvent.compositionEnd(input, { data: '' })
 
@@ -602,8 +609,8 @@ test('helper toggles record explicit assistance without changing the default bla
   expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color'])
   expect([...view.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['', ''])
 
-  view.rerender(<SentenceTyper value="" expected="cat dog" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: false, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
-  view.rerender(<SentenceTyper value="" expected="cat dog" usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: true, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
+  view.rerender(<SentenceTyper value="" item={testItem('cat dog')} usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: false, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
+  view.rerender(<SentenceTyper value="" item={testItem('cat dog')} usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: true, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
 
   expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color', 'length', 'first-letter'])
   expect(view.container.querySelector('.immersiveWordSlotHint')?.textContent).toBe('c')

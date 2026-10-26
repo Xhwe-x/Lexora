@@ -28,6 +28,21 @@ function BoundaryHarness({ backdropClosable = true }: { backdropClosable?: boole
   </>
 }
 
+function DisclosureHarness() {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  return <>
+    <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>Open disclosure modal</button>
+    <Modal open={open} onClose={() => setOpen(false)} triggerRef={triggerRef} ariaLabel="Disclosure modal">
+      <details>
+        <summary>More details</summary>
+        <button type="button">Closed child action</button>
+      </details>
+      <button type="button">Final action</button>
+    </Modal>
+  </>
+}
+
 test('Modal traps Tab, closes on Escape, and restores the trigger focus', async () => {
   const user = userEvent.setup()
   render(<Harness />)
@@ -73,4 +88,23 @@ test('Modal closes only at the backdrop boundary when enabled and releases overl
   fireEvent.keyDown(disabledBoundaryDialog, { key: 'Escape' })
   expect(screen.queryByRole('dialog', { name: 'Boundary modal' })).toBeNull()
   expect(document.documentElement.dataset.glassOverlay).toBeUndefined()
+})
+
+test('Modal includes the native summary in the focus trap and skips closed disclosure descendants', async () => {
+  const user = userEvent.setup()
+  render(<DisclosureHarness />)
+  await user.click(screen.getByRole('button', { name: 'Open disclosure modal' }))
+
+  const summary = screen.getByText('More details')
+  const final = screen.getByRole('button', { name: 'Final action' })
+  const closedChild = screen.getByRole('button', { name: 'Closed child action' })
+  summary.focus()
+  expect(document.activeElement).toBe(summary)
+  await user.tab()
+  expect(document.activeElement).toBe(final)
+  expect(document.activeElement).not.toBe(closedChild)
+
+  await user.click(summary)
+  await user.tab()
+  expect(document.activeElement).toBe(closedChild)
 })

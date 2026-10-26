@@ -5,7 +5,7 @@
 ## 应用与界面
 
 - `src/App.tsx` — 应用状态、页面路由、localStorage 持久化、Daily/Review 会话与可恢复活动会话。
-- `src/pages/Home.tsx` — 打字优先首页、单词/句子入口与练习分组预览。
+- `src/pages/Home.tsx` — 导航抽屉内的单词/句子课程配置与分组；首页实际练习由 App 挂载 LearnSession。
 - `src/pages/LearnSession.tsx` — 单词学习与复习会话。
 - `src/pages/TypingSentences.tsx` — 固定目标句打字练习。
 - `src/pages/Vocabulary.tsx`、`src/pages/My.tsx` — 单词浏览、学习统计与设置入口。
@@ -15,7 +15,7 @@
 ## 学习与数据
 
 - `src/data/words.ts` — 内置词汇目录与词条内容。
-- `src/features/typing/` — 单词打字分组的纯领域函数。
+- `src/features/typing/` — Item/Chunk 契约、共用逐词 typerReducer、快捷键映射、分组与本地词卡适配。
 - `src/features/words/` — 词汇类型、筛选、展示与 SRS 调度。
 - `src/features/reader/` — 阅读内容、导入、音频、阅读状态与文章复习包。
 - `src/features/sentences/` — 固定句子课程数据，以及句子成分 span/目标位置的审核门禁；草稿分析不作为已审核语法结论。
@@ -44,6 +44,7 @@
 - `README.md` — 使用入口、行为边界、开发命令与公开说明。
 - `CHANGELOG.md` — 当前发布记录。
 - `docs/TYPING_PRIMARY_IMPLEMENTATION.md` — 打字优先改动的实现、验证与限制。
+- `docs/WEB_PHASE1_AUDIT.md`、`docs/WEB_PHASE1_ACCEPTANCE.md`、`docs/screenshots/web-phase1/` — 2026-10-26 网页优化的审计、指标、分工、测试和截图；桌面打包与 AI 尚未开始。
 - `docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md`、`docs/screenshots/apple-glass/` — 本地 Apple Glass 更新的代码、实际截图、测试、兼容性与未验证项。
 - `docs/STAGE0_BACKUP_IMPLEMENTATION.md`、`docs/screenshots/backup-stage0/` — Stage 0 本地备份的实现边界、真实浏览器验收截图、验证结果与未验证项。
 - `docs/TYPING_STAGE_IMPLEMENTATION.md`、`docs/screenshots/typing-stage/` — 2026-10-10 当前打字阶段的实施边界、自动化与视觉证据，以及明确的未验证项；它不表示后续练习包或 AI 功能已经完成。

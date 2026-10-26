@@ -1,3 +1,4 @@
+import { navigateApp } from './phase1TestUtils'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
@@ -100,14 +101,20 @@ test('a valid but expired active session is cleared after bootstrap', async () =
 
   render(<App />)
 
-  await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull())
+  await waitFor(() => {
+    const current = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
+    expect(current.id).not.toBe(snapshot.id)
+    expect(current.mode).toBe('review')
+    expect(current.reviewReason).toBe('manual')
+    expect(current.date).toBe('2026-10-21')
+  })
   expect(screen.queryByRole('button', { name: '继续练习' })).toBeNull()
 })
 
 test('StrictMode quota failure pauses once and recovery export includes the changed in-memory settings', async () => {
   const user = userEvent.setup()
   render(<StrictMode><App /></StrictMode>)
-  await user.click(screen.getByRole('button', { name: '我的' }))
+  await navigateApp(user, 'my')
 
   const originalSetItem = Storage.prototype.setItem
   const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
@@ -143,14 +150,14 @@ test('Reader review-pack deletion is authoritative in the next App sync snapshot
   localStorage.setItem(STORAGE_KEYS.readerReviewPack, JSON.stringify(pack))
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '阅读' }))
+  await navigateApp(user, 'reader')
   await waitFor(() => expect(screen.getByRole('button', { name: '返回文章' })).toBeTruthy())
   await user.click(screen.getByRole('button', { name: '返回文章' }))
   await user.click(screen.getAllByRole('button', { name: /继续阅读/ })[0])
   await user.click(screen.getByRole('button', { name: '内容库' }))
   expect(localStorage.getItem(STORAGE_KEYS.readerReviewPack)).toBeNull()
 
-  await user.click(screen.getByRole('button', { name: '我的' }))
+  await navigateApp(user, 'my')
   await user.click(screen.getByText('数据与隐私'))
   let exported: Blob | undefined
   Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn((value: Blob) => { exported = value; return 'blob:backup' }) })

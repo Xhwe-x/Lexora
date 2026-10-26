@@ -41,7 +41,7 @@ test('sentence typing focuses Next after grading and Enter advances to the next 
   await waitFor(() => expect(document.activeElement).toBe(next))
   expect(screen.getByLabelText('已完成 1 / 6')).toBeTruthy()
   await user.keyboard('{Enter}')
-  expect(screen.getByRole('heading', { name: sentenceLessons[1].cn })).toBeTruthy()
+  expect(screen.getByText(sentenceLessons[1].cn, { selector: '.immersiveChinese' })).toBeTruthy()
 })
 
 test('sentence retries each wrong core lesson at most once without exceeding core progress', async () => {

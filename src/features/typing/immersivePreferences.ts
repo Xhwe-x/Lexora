@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 
 export type ImmersiveMode = 'easy' | 'normal' | 'hard'
-export type ImmersivePreferences = { mode: ImmersiveMode; autoNext: boolean; showHints?: boolean }
+export type AnswerMode = 'follow' | 'free'
+export type ImmersivePreferences = { mode: ImmersiveMode; autoNext: boolean; showHints?: boolean; answerMode?: AnswerMode }
 
 export const IMMERSIVE_PREFERENCES_KEY = 'lexora.practice.immersive.v1'
 /** Hints are opt-in: a remembered “normal” mode no longer leaks its first letter by default. */
-export const DEFAULT_IMMERSIVE_PREFERENCES: ImmersivePreferences = { mode: 'normal', autoNext: true, showHints: false }
+export const DEFAULT_IMMERSIVE_PREFERENCES: ImmersivePreferences = { mode: 'normal', autoNext: true, showHints: false, answerMode: 'follow' }
 
 export function readImmersivePreferences(storage?: Storage): ImmersivePreferences {
   try {
@@ -16,7 +17,8 @@ export function readImmersivePreferences(storage?: Storage): ImmersivePreference
     return {
       mode: value.mode === 'easy' || value.mode === 'hard' || value.mode === 'normal' ? value.mode : DEFAULT_IMMERSIVE_PREFERENCES.mode,
       autoNext: typeof value.autoNext === 'boolean' ? value.autoNext : DEFAULT_IMMERSIVE_PREFERENCES.autoNext,
-      showHints: typeof value.showHints === 'boolean' ? value.showHints : DEFAULT_IMMERSIVE_PREFERENCES.showHints
+      showHints: typeof value.showHints === 'boolean' ? value.showHints : DEFAULT_IMMERSIVE_PREFERENCES.showHints,
+      answerMode: value.answerMode === 'free' || value.answerMode === 'follow' ? value.answerMode : DEFAULT_IMMERSIVE_PREFERENCES.answerMode
     }
   } catch { return DEFAULT_IMMERSIVE_PREFERENCES }
 }
@@ -29,6 +31,7 @@ export function useImmersivePreferences() {
   return {
     preferences,
     setMode: (mode: ImmersiveMode) => setPreferences(value => ({ ...value, mode })),
+    setAnswerMode: (answerMode: AnswerMode) => setPreferences(value => ({ ...value, answerMode })),
     setAutoNext: (autoNext: boolean) => setPreferences(value => ({ ...value, autoNext })),
     setShowHints: (showHints: boolean) => setPreferences(value => ({ ...value, showHints }))
   }

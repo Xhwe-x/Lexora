@@ -1,3 +1,4 @@
+import { openRecentAttempts } from '../phase1TestUtils'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
@@ -218,7 +219,7 @@ test('manual exercise shows the latest eight manual history records in the recen
   }} reviewReason="manual" reviewHistory={reviewHistory} onExit={vi.fn()} onRate={vi.fn()}/>)
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await openRecentAttempts(user)
   const drawer = screen.getByRole('dialog', { name: '最近手动作答' })
   const log = drawer.querySelector('dl')!
   expect([...log.querySelectorAll('dt')].map(node => node.textContent)).toEqual(['history-8', 'history-7', 'history-6', 'history-5', 'history-4', 'history-3', 'history-2', 'history-1'])
@@ -241,7 +242,7 @@ test('malformed persisted manual assistance is rendered safely in the recent dra
   }} reviewReason="manual" reviewHistory={malformedHistory} onExit={vi.fn()} onRate={vi.fn()}/> )
 
   const user = userEvent.setup()
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await openRecentAttempts(user)
   const drawer = screen.getByRole('dialog', { name: '最近手动作答' })
   const log = drawer.querySelector('dl')!
   expect(log.querySelectorAll('div')).toHaveLength(5)

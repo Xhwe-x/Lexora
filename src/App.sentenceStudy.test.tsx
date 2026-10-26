@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { sentenceLessons } from './features/sentences/data'
+import { openCourseConfiguration } from './phase1TestUtils'
 
 beforeEach(() => {
   localStorage.clear()
@@ -20,6 +21,7 @@ test('Home sentence groups add only the selected two lessons to Study', async ()
   const user = userEvent.setup()
   render(<App />)
 
+  await openCourseConfiguration(user)
   await user.click(screen.getByRole('radio', { name: '句子' }))
   const stepper = screen.getByRole('group', { name: '句子练习数量' })
   await user.click(stepper.querySelector('button[aria-label="减少练习数量"]')!)
@@ -36,6 +38,7 @@ test('editing a sentence then adding the original lesson preserves both entries'
   const user = userEvent.setup()
   render(<App />)
 
+  await openCourseConfiguration(user)
   await user.click(screen.getByRole('radio', { name: '句子' }))
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
   expect(await screen.findByRole('heading', { name: '录入学习内容', level: 1 })).toBeTruthy()
@@ -50,7 +53,8 @@ test('editing a sentence then adding the original lesson preserves both entries'
   expect(screen.getByText(`${original.en} with a note`)).toBeTruthy()
 
   await user.click(screen.getByRole('button', { name: '返回主页' }))
-  expect(await screen.findByRole('heading', { name: '练习' })).toBeTruthy()
+  expect(await screen.findByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
+  await openCourseConfiguration(user)
   await user.click(screen.getByRole('radio', { name: '句子' }))
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
   expect(await screen.findByRole('heading', { name: '录入学习内容', level: 1 })).toBeTruthy()

@@ -44,3 +44,6 @@
 @media (prefers-reduced-transparency: reduce) { .typingHomeConfig, .typingActiveSession { background: var(--surface); } }
 
 .typingHomeEntry { justify-self: start; width: auto; max-width: 100%; }
+.typingCourseConfig { display: grid; gap: 20px; }
+.typingCourseConfig > label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.typingCourseConfig > p { font-size: 13px; color: var(--ink-muted); }

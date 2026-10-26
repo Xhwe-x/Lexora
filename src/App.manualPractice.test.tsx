@@ -1,3 +1,4 @@
+import { openRecentAttempts } from './phase1TestUtils'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -55,7 +56,6 @@ function seedSession(snapshot: ActiveSessionSnapshot, progress: WordProgress = b
 async function openSeededSession() {
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
   return user
 }
@@ -131,7 +131,6 @@ test('Home word-library practice resumes an existing active session instead of r
   const user = userEvent.setup()
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '词库补练' }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
 
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession) ?? '{}')).toMatchObject({
@@ -154,7 +153,6 @@ test('fresh Home word-library practice enters the manual flow and leaves existin
   const user = userEvent.setup()
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '词库补练' }))
   const input = await waitFor(() => screen.getByRole('textbox', { name: /^输入英文单词/ }))
   await user.type(input, 'ability')
   await user.keyboard('{Enter}')
@@ -198,7 +196,6 @@ test('a manual session with pending feedback remains continuable from Home', asy
   const user = await userEvent.setup()
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
   expect(screen.getByRole('status')).toBeTruthy()
   expect(screen.getByText('与参考表达不同')).toBeTruthy()
 })
@@ -233,7 +230,6 @@ test('a restored manual correct pending feedback can continue from a zero-progre
   const user = userEvent.setup()
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
   expect(screen.getByText('回忆正确')).toBeTruthy()
   await skipManualFollowup(user)
 
@@ -248,7 +244,6 @@ test('manual redo of a weak word stays manual and leaves SRS progress untouched'
   }))
   const user = userEvent.setup()
   render(<App />)
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
   await waitFor(() => expect(screen.getByRole('button', { name: /再练错词/ })).toBeTruthy())
   await user.click(screen.getByRole('button', { name: /再练错词/ }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
@@ -269,7 +264,7 @@ test('manual reveal records canonical answer assistance as a failed attempt with
 
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
   expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'fail', independent: false, revealed: true, assists: ['length', 'live-color', 'answer'] })])
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await openRecentAttempts(user)
   const recentDrawer = await screen.findByRole('dialog', { name: '最近手动作答' })
   expect(within(recentDrawer).getByText(/已显示答案/)).toBeTruthy()
   await user.click(within(recentDrawer).getByRole('button', { name: '关闭面板' }))
@@ -289,7 +284,7 @@ test('manual L6 hint uses the existing answer reveal failure flow and keeps prog
     source: 'practice', reviewReason: 'manual', result: 'fail', independent: false, revealed: true,
     assists: ['length', 'live-color', 'answer']
   })])
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await openRecentAttempts(user)
   const recentDrawer = await screen.findByRole('dialog', { name: '最近手动作答' })
   expect(within(recentDrawer).getByText(/已显示答案/)).toBeTruthy()
   await user.click(within(recentDrawer).getByRole('button', { name: '关闭面板' }))
@@ -305,7 +300,6 @@ async function runManualSecondChoiceRetry(user: ReturnType<typeof userEvent.setu
   localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false }))
   seedSession(activeSession(baseItem))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
 
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'abilty')
@@ -348,7 +342,7 @@ test.each([{ label: 'passes', correct: true }, { label: 'fails', correct: false 
   await runManualSecondChoiceRetry(userEvent.setup(), correct)
 }, 10000)
 
-test('legacy manual retry without an item reason remains manual and does not schedule progress', async () => {
+test('Home legacy manual retry without an item reason remains manual and does not schedule progress', async () => {
   const retry: SessionItem = {
     id: 'retry:ability:typing:1:2',
     wordId: 'ability',
@@ -373,7 +367,7 @@ test('legacy manual retry without an item reason remains manual and does not sch
   expect(storedHistory()[1]).toEqual(expect.objectContaining({ source: 'retry', reviewReason: 'manual', result: 'pass', attempt: 1 }))
 })
 
-test('an undefined-reason retry in a non-manual session still updates SRS progress', async () => {
+test('Home ordinary scheduled retry without an item reason still updates SRS progress', async () => {
   const retry: SessionItem = {
     id: 'retry:ability:typing:1:3',
     wordId: 'ability',

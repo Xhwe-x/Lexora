@@ -1,3 +1,4 @@
+import { openRecentAttempts } from '../phase1TestUtils'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -259,7 +260,7 @@ test('Study recent attempts use frozen run entries and results without the globa
   renderStudy(snapshot)
 
   await user.click(screen.getByRole('button', { name: '继续本次测试' }))
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await openRecentAttempts(user)
   const recent = await screen.findByRole('dialog', { name: '最近手动作答' })
 
   expect(within(recent).getByRole('heading', { name: '本次测试作答' })).toBeTruthy()

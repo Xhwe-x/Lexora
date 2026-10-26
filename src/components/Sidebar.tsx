@@ -1,58 +1,25 @@
-import { BookOpen, Brain, Home, Languages, ListChecks, UserRound } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Menu, X } from 'lucide-react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { PlacementProfile } from '../learning/placement'
+import { Modal } from './common/Modal'
+import { ThemeToggle } from './common/ThemeToggle'
 
 export type Page = 'home' | 'words' | 'review' | 'reader' | 'my'
-
-const items: Array<{ id: Page; label: string; icon: typeof Home }> = [
-  { id: 'home', label: '练习', icon: Home },
-  { id: 'words', label: '单词', icon: Languages },
-  { id: 'reader', label: '阅读', icon: BookOpen },
-  { id: 'review', label: '复习', icon: Brain },
-  { id: 'my', label: '我的', icon: UserRound }
+const items: readonly { id: Page; label: string }[] = [
+  { id: 'home', label: '跟打练习' }, { id: 'words', label: '单词学习' },
+  { id: 'reader', label: '阅读练习' }, { id: 'review', label: '复习巩固' }, { id: 'my', label: '学习统计 / 全局设置' }
 ]
-
-export function Sidebar({ page, onChange, placementProfile }: { page: Page; onChange: (page: Page) => void; placementProfile?: PlacementProfile | null }) {
-  const navRef = useRef<HTMLElement>(null)
-  const itemRefs = useRef(new Map<Page, HTMLButtonElement>())
-  const [indicator, setIndicator] = useState({ left: 0, top: 0, width: 0, height: 0, ready: false })
-  const updateIndicator = useCallback(() => {
-    const nav = navRef.current
-    const active = itemRefs.current.get(page)
-    if (!nav || !active) return
-    const navBox = nav.getBoundingClientRect()
-    const activeBox = active.getBoundingClientRect()
-    setIndicator({
-      left: activeBox.left - navBox.left,
-      top: activeBox.top - navBox.top,
-      width: activeBox.width,
-      height: activeBox.height,
-      ready: true
-    })
-  }, [page])
-
-  useLayoutEffect(() => { updateIndicator() }, [updateIndicator])
-
-  useEffect(() => {
-    const nav = navRef.current
-    const active = itemRefs.current.get(page)
-    if (!nav) return
-    const onResize = () => updateIndicator()
-    window.addEventListener('resize', onResize)
-    if (typeof ResizeObserver === 'undefined') return () => window.removeEventListener('resize', onResize)
-    const observer = new ResizeObserver(updateIndicator)
-    observer.observe(nav)
-    if (active) observer.observe(active)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', onResize)
-    }
-  }, [page, updateIndicator])
-
-  return <aside className="sidebar glass glassSidebar" data-page-theme={page}>
-    <div className="brand"><div className="brandMark" aria-hidden="true">L</div><div><strong>Lexora</strong><span>Learn in one flow</span></div></div>
-    <nav ref={navRef} aria-label="主要导航"><span className="sidebarNavIndicator navLiquidIndicator" aria-hidden="true" style={{ width: indicator.width, height: indicator.height, transform: `translate3d(${indicator.left}px, ${indicator.top}px, 0)`, opacity: indicator.ready ? 1 : 0 }}/>{items.map(({ id, label, icon: Icon }) => <button type="button" ref={node => { if (node) itemRefs.current.set(id, node); else itemRefs.current.delete(id) }} key={id} onClick={() => onChange(id)} className={page === id ? 'active' : ''} aria-current={page === id ? 'page' : undefined} aria-label={label} title={label}><Icon aria-hidden="true" size={19}/><span>{label}</span></button>)}</nav>
-    {placementProfile && <div className="sidebarProfile" aria-label={`当前学习起点 ${placementProfile.level === 'B1' ? 'A2 主线与 B1 挑战' : placementProfile.level}，主路径 ${placementProfile.primaryTrack === 'daily' ? '日常英语' : '考试英语'}`}><div><span>当前起点</span><strong>{placementProfile.level === 'B1' ? 'A2 + B1' : placementProfile.level}</strong></div><p>{placementProfile.primaryTrack === 'daily' ? '日常英语' : '考试英语'} · 主路径</p><small>日常 {placementProfile.dailyRatio}% · 考试 {placementProfile.examRatio}%</small></div>}
-    <div className="sidebarNote"><ListChecks size={17}/><span>默认保存在此浏览器。</span></div>
-  </aside>
+export function Sidebar({ page, onChange, placementProfile, onDaily, onStudy, courseConfiguration }: { page: Page; onChange: (page: Page) => void; placementProfile?: PlacementProfile | null; onDaily?: () => void; onStudy?: () => void; courseConfiguration?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  function select(action: () => void) { setOpen(false); action() }
+  return <><button ref={trigger} type="button" className="appMenuTrigger" aria-label="打开导航菜单" aria-expanded={open} onClick={() => setOpen(true)}><Menu size={20}/><span>Lexora</span></button>
+    <Modal open={open} onClose={() => setOpen(false)} triggerRef={trigger} ariaLabel="导航菜单" className="appNavigationDrawer" backdropClassName="appNavigationBackdrop">
+      <header><strong>Lexora</strong><ThemeToggle/><button type="button" aria-label="关闭导航菜单" onClick={() => setOpen(false)}><X size={20}/></button></header>
+      <nav aria-label="主要导航">{items.map(item => <button type="button" key={item.id} aria-current={page === item.id ? 'page' : undefined} onClick={() => select(() => onChange(item.id))}>{item.label}</button>)}{onDaily && <button type="button" onClick={() => select(onDaily)}>每日学习 / 继续进度</button>}{onStudy && <button type="button" onClick={() => select(onStudy)}>录入学习内容</button>}</nav>
+      {courseConfiguration && <details><summary>课程与练习设置</summary>{courseConfiguration}</details>}
+      {placementProfile && <p>当前起点 {placementProfile.level} · {placementProfile.primaryTrack === 'daily' ? '日常英语' : '考试英语'}</p>}
+      <small>默认保存在此浏览器。</small>
+    </Modal>
+  </>
 }

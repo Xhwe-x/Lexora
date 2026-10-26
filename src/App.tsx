@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Sidebar, type Page } from './components/Sidebar'
 import { Home } from './pages/Home'
+import { AppPracticeNavigationContext } from './components/typing/AppPracticeNavigation'
+import type { ComponentProps, ReactNode } from 'react'
 import { loadStudy, saveStudy, type StudyLoad } from './features/study/storage'
 import { makeStudyId, mergeStudyEntries, type StudyEntry } from './features/study/library'
 import { sentenceLessons } from './features/sentences/data'
@@ -77,6 +79,15 @@ function readInitialStorage(safety: StorageSafety): InitialStorage {
   }
 }
 
+type ResultContext = Pick<ActiveSessionSnapshot, 'mode' | 'reviewReason'>
+
+function HomePracticeSession({ snapshot, onFinish, onRateInContext, ...props }: Omit<ComponentProps<typeof LearnSession>, 'mode' | 'initialSnapshot' | 'onSessionComplete' | 'onRate'> & { snapshot: ActiveSessionSnapshot | null; onFinish: (mode: 'daily' | 'review') => void; onRateInContext: (context: ResultContext, ...args: Parameters<ComponentProps<typeof LearnSession>['onRate']>) => void }) {
+  const initial = useRef(snapshot)
+  const mode = initial.current?.mode ?? 'review'
+  const reviewReason = initial.current ? initial.current.reviewReason : 'manual'
+  return <LearnSession {...props} mode={mode} initialSnapshot={initial.current ?? undefined} reviewReason={reviewReason} onRate={(...args) => onRateInContext({ mode, reviewReason }, ...args)} onSessionComplete={() => onFinish(mode)}/>
+}
+
 export default function App() {
   const safetyRef = useRef<StorageSafety | null>(null)
   if (!safetyRef.current) safetyRef.current = createStorageSafety()
@@ -86,6 +97,7 @@ export default function App() {
   const bootstrap = bootstrapRef.current
   const [, setStorageSafetyVersion] = useState(0)
   const [page, setPage] = useState<Page>('home')
+  const [routeReady, setRouteReady] = useState(false)
   const [session, setSession] = useState<SessionState>(null)
   const [studyOpen, setStudyOpen] = useState(false)
   const [studyInitial, setStudyInitial] = useState<StudyLoad | null>(null)
@@ -125,6 +137,7 @@ export default function App() {
   const dailyPlanRef = useRef(dailyPlan)
   const dailyCompletionRef = useRef(dailyCompletion)
   const needsActiveSessionClearRef = useRef(false)
+  const defaultHomeSessionIdRef = useRef<string | null>(null)
   const [activeSession, setActiveSession] = useState<ActiveSessionSnapshot | null>(() => {
     if (safety.isWritePaused()) return null
     const restored = restoreActiveSession(bootstrap.activeSession, new Date(), KNOWN_WORD_IDS)
@@ -232,12 +245,13 @@ export default function App() {
     commitLearningHistory(recordLearningDay(learningHistoryRef.current, todayKey(clockNow), delta))
   }
 
-  const recordResult = (word: Word, correct: boolean, item: SessionItem, evidence?: PracticeEvidence) => {
+  const recordResult = (word: Word, correct: boolean, item: SessionItem, evidence?: PracticeEvidence, context?: ResultContext) => {
     // Reader review enters through the practice queue so its history remains
     // distinguishable from scheduled review. It is still a real SRS handoff,
     // unlike an ad-hoc manual practice run, so successful answers must schedule
     // the word's next review.
-    const isLegacyManualRetry = item.source === 'retry' && item.reviewReason === undefined && session?.mode === 'review' && session.reviewReason === 'manual'
+    const resultContext = context ?? session
+    const isLegacyManualRetry = item.source === 'retry' && item.reviewReason === undefined && resultContext?.mode === 'review' && resultContext.reviewReason === 'manual'
     const isManualPractice = (
       (item.source === 'practice' && item.reviewReason === 'manual') ||
       (item.source === 'retry' && (item.reviewReason === 'manual' || isLegacyManualRetry))
@@ -317,8 +331,10 @@ export default function App() {
     pushHashRoute({ kind: 'placement' })
   }
 
+  const isUnstartedHomePractice = () => activeSession?.id === defaultHomeSessionIdRef.current && activeSession?.step === 0 && !activeSession?.pendingFeedback
+
   const startReview = (wordIds?: string[], reviewReason: SessionReviewReason = 'manual', reviewContextByWordId?: ReviewContextByWordId) => {
-    if (activeSession) { resumeActiveSession(activeSession); return }
+    if (activeSession && !isUnstartedHomePractice()) { resumeActiveSession(activeSession); return }
     const validIds = wordIds?.filter(id => words.some(word => word.id === id))
     clearStoredActiveSession()
     setSession({ mode: 'review', wordIds: validIds?.length ? validIds : undefined, reviewReason, reviewContextByWordId })
@@ -431,13 +447,10 @@ export default function App() {
     pushHashRoute({ kind: 'session' })
   }
 
-  const startManualPractice = (wordIds: string[]) => {
-    if (activeSession) { resumeActiveSession(activeSession); return }
-    startReview(wordIds, 'manual')
-  }
+  const startManualPractice = (wordIds: string[]) => startReview(wordIds, 'manual')
 
   const startDaily = () => {
-    if (activeSession) {
+    if (activeSession && !isUnstartedHomePractice()) {
       resumeActiveSession(activeSession)
       return
     }
@@ -485,6 +498,7 @@ export default function App() {
       if (session?.mode !== route.kind) setSession(route.kind === 'placement' ? { mode: 'placement' } : { mode: 'sentences' })
     }
     applyHashRoute()
+    setRouteReady(true)
     window.addEventListener('hashchange', applyHashRoute)
     return () => window.removeEventListener('hashchange', applyHashRoute)
   }, [activeSession, safety, session, studyOpen])
@@ -495,6 +509,9 @@ export default function App() {
     snapshot={syncSnapshot}
     onRestore={file => { applyBackup(file, 'replace', localStorage); location.reload() }}
   />
+
+  // Resolve an explicit URL before mounting Home's automatic practice session.
+  if (!routeReady) return <PageLoadingFallback/>
 
   const completePlacement = (profile: PlacementProfile) => {
     const reconciled = reconcileDailyState({ now: clockNow, plan: null, completion: null, dailyCount, progress, readerPriorityIds, placementProfile: profile, allWords: words })
@@ -516,12 +533,28 @@ export default function App() {
     setResetConfirmOpen(true)
   }
 
-  if (studyOpen && studyInitial) return <PageLoadBoundary key="study"><Suspense fallback={<PageLoadingFallback/>}><Study initial={studyInitial.snapshot} initialIssue={studyInitial.issue} writeBlocked={studyInitial.writeBlocked} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>
+  const courseConfiguration = <Home dueCount={dueWords.length} newWords={dailyWords} progress={progress} completedToday={completedToday} onStart={startDaily} onReview={() => navigatePage('review')} onSettings={() => navigatePage('my')} onStudy={openStudy} onStartTyping={startTyping} onStartManualPractice={startManualPractice} allWords={words}/>
+  const navigation = {
+    items: [
+      { label: '跟打练习', onSelect: () => navigatePage('home') },
+      { label: '每日学习 / 继续进度', onSelect: startDaily },
+      { label: '单词学习', onSelect: () => navigatePage('words') },
+      { label: '阅读练习', onSelect: () => navigatePage('reader') },
+      { label: '复习巩固', onSelect: () => navigatePage('review') },
+      { label: '学习统计 / 全局设置', onSelect: () => navigatePage('my') },
+      { label: '录入学习内容', onSelect: openStudy }
+    ],
+    courseConfiguration,
+    fallbackMenu: <Sidebar page={page} onChange={navigatePage} placementProfile={placementProfile} onDaily={startDaily} onStudy={openStudy} courseConfiguration={courseConfiguration}/>
+  }
+  const withNavigation = (content: ReactNode) => <AppPracticeNavigationContext.Provider value={navigation}>{content}</AppPracticeNavigationContext.Provider>
+
+  if (studyOpen && studyInitial) return withNavigation(<PageLoadBoundary key="study"><Suspense fallback={<PageLoadingFallback/>}><Study initial={studyInitial.snapshot} initialIssue={studyInitial.issue} writeBlocked={studyInitial.writeBlocked} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>)
   if (session?.mode === 'placement') return <PageLoadBoundary key="placement"><Suspense fallback={<PageLoadingFallback/>}><PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>
 
-  if (session?.mode === 'sentences') return <PageLoadBoundary key="sentences"><Suspense fallback={<PageLoadingFallback/>}><TypingSentences onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>
+  if (session?.mode === 'sentences') return withNavigation(<PageLoadBoundary key="sentences"><Suspense fallback={<PageLoadingFallback/>}><TypingSentences onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>)
 
-  if (session) return <LearnSession
+  if (session) return withNavigation(<LearnSession key={session.snapshot?.id ?? 'explicit-session'}
     mode={session.mode}
     allWords={words}
     dueWords={session.mode === 'review' ? selectedReviewWords : dueWords}
@@ -535,13 +568,15 @@ export default function App() {
     onSessionComplete={handleSessionComplete}
     reviewHistory={reviewHistory}
     reviewContextByWordId={session.reviewContextByWordId}
-  />
+  />)
 
-  return <><div className={`appShell${page === 'home' ? ' appShell--home' : ''}`} data-page-theme={page}><Sidebar page={page} onChange={navigatePage} placementProfile={placementProfile}/><main className="mainArea">
-    {page === 'home' && <Home now={clockNow} dueCount={dueWords.length} newWords={dailyWords} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} completedToday={completedToday} placementProfile={placementProfile} activeSession={activeSession} onResume={() => resumeActiveSession()} onStart={startDaily} onReview={() => dueWords.length > 0 ? startReview(dueWords.map(word => word.id), 'scheduled') : navigatePage('review')} onSettings={() => navigatePage('my')} onGoWords={() => navigatePage('words')} onGoReader={() => navigatePage('reader')} onGoReview={() => navigatePage('review')} onGoMy={() => navigatePage('my')} onStudy={openStudy} onStartTyping={startTyping} onStartManualPractice={startManualPractice} allWords={words}/>}
+  if (page === 'home') return withNavigation(<HomePracticeSession snapshot={activeSession} allWords={words} dueWords={words.slice(0, 10)} newWords={[]} onExit={() => navigatePage('my')} onRateInContext={(context, ...args) => recordResult(...args, context)} onSessionSnapshot={snapshot => { if (!activeSession) defaultHomeSessionIdRef.current = snapshot.id; return handleSessionSnapshot(snapshot) }} reviewHistory={reviewHistory} onFinish={mode => { if (mode === 'daily') completeDailySession(); clearStoredActiveSession() }}/>)
+
+  return withNavigation(<><div className="appShell" data-page-theme={page}><Sidebar page={page} onChange={navigatePage} placementProfile={placementProfile} onDaily={startDaily} onStudy={openStudy} courseConfiguration={courseConfiguration}/><main className="mainArea">
+
     {page === 'words' && <PageLoadBoundary key="words"><Suspense fallback={<PageLoadingFallback/>}><Vocabulary allWords={words} progress={progress} history={reviewHistory}/></Suspense></PageLoadBoundary>}
     {page === 'review' && <PageLoadBoundary key="review"><Suspense fallback={<PageLoadingFallback/>}><Review allWords={words} progress={progress} history={reviewHistory} dueWords={dueWords} readerInteractions={readerInteractions} onStart={startReview} activeSession={activeSession} onResume={() => resumeActiveSession()} onGoReader={() => navigatePage('reader')} onGoWords={() => navigatePage('words')}/></Suspense></PageLoadBoundary>}
     {page === 'reader' && <PageLoadBoundary key="reader"><Suspense fallback={<PageLoadingFallback/>}><Reader allWords={words} progress={progress} interactions={readerInteractions} onInteraction={saveReaderInteraction} onSaveWord={saveReaderWord} onGoReview={openReaderReview} onPersistenceFailure={snapshot => { setUnsavedReaderSnapshot(snapshot); safety.reportWriteFailure(STORAGE_KEYS.readerDocument); setStorageSafetyVersion(value => value + 1) }}/></Suspense></PageLoadBoundary>}
     {page === 'my' && <PageLoadBoundary key="my"><Suspense fallback={<PageLoadingFallback/>}><My allWords={words} progress={progress} reviewHistory={reviewHistory} learningHistory={learningHistory} dailyCount={dailyCount} maxDaily={words.length} placementProfile={placementProfile} onCount={updateDailyCount} onReset={requestReset} onStartToday={startDaily} onGoReader={() => navigatePage('reader')} onRetakePlacement={retakePlacement} onAdjustGoals={updatePlacementGoal} syncSnapshot={syncSnapshot} onSyncDownload={applySyncState} backup={{ getSnapshot: getBackupSnapshot, onApply: applyLocalBackup, onRestore: restoreLocalBackup }}/></Suspense></PageLoadBoundary>}
-  </main></div><Modal open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} triggerRef={resetTriggerRef} initialFocusRef={resetCancelRef} labelledBy="reset-learning-title" className="confirmationDialog"><h2 id="reset-learning-title">重置学习记录？</h2><p>这会清除 Lexora 与旧版本 English Garden 保存在此浏览器中的学习记录和设置。此操作无法撤销。</p><div className="confirmationActions"><Button ref={resetCancelRef} variant="secondary" type="button" onClick={() => setResetConfirmOpen(false)}>取消</Button><Button variant="destructive" type="button" onClick={resetAll}>重置学习记录</Button></div></Modal></>
+  </main></div><Modal open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} triggerRef={resetTriggerRef} initialFocusRef={resetCancelRef} labelledBy="reset-learning-title" className="confirmationDialog"><h2 id="reset-learning-title">重置学习记录？</h2><p>这会清除 Lexora 与旧版本 English Garden 保存在此浏览器中的学习记录和设置。此操作无法撤销。</p><div className="confirmationActions"><Button ref={resetCancelRef} variant="secondary" type="button" onClick={() => setResetConfirmOpen(false)}>取消</Button><Button variant="destructive" type="button" onClick={resetAll}>重置学习记录</Button></div></Modal></>)
 }

@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest'
-import { getReviewModel } from './reviewCards'
+import { getReviewModel, toTypingItem } from './reviewCards'
 import { saveSentenceReading } from '../sentences/reading'
 
 beforeEach(() => localStorage.clear())
@@ -80,4 +80,53 @@ test('keeps local sentence-reading overrides and their grouping order', () => {
   expect(model.translation).toBe('旧翻译')
   expect(model.cards.map(card => card.role)).toEqual(['主语', '谓语', '宾语'])
   expect(model.cards[2]?.words.map(word => word.text)).toEqual(['English', 'every', 'day.'])
+})
+
+test('converts existing metadata into presentation chunks while preserving the target contract', () => {
+  const item = toTypingItem('sentence', 'I study English every day.', '我每天学习英语。')
+
+  expect(item).toMatchObject({ id: 'sentence', cue: '我每天学习英语。', target: 'I study English every day.' })
+  expect(item.chunks?.map(chunk => ({ text: chunk.text, kind: chunk.kind }))).toEqual([
+    { text: 'I', kind: 'word' },
+    { text: 'study', kind: 'word' },
+    { text: 'English', kind: 'word' },
+    { text: 'every day.', kind: 'phrase' }
+  ])
+})
+
+test('fallback conversion does not fabricate chunks or alter target slots', () => {
+  const item = toTypingItem('unknown', 'an unlisted sentence.', '未收录句子')
+
+  expect(item).toEqual({ id: 'unknown', cue: '未收录句子', target: 'an unlisted sentence.' })
+})
+
+test('phrase chunks preserve literal component metadata and omit incomplete rows', () => {
+  const target = 'Take a minute.'
+  expect(saveSentenceReading(target, {
+    translation: '花一分钟。', source: 'local-generator',
+    sentenceParts: [
+      { role: '谓语', words: [{ text: 'Take', ipa: '/teɪk/', zh: '花费', pos: '动词' }] },
+      { role: '宾语', words: [{ text: 'a', ipa: '/ə/', zh: '一', pos: '限定词' }, { text: 'minute.', ipa: '/ˈmɪnɪt/', zh: '分钟', pos: '名词' }] }
+    ]
+  })).toBe(true)
+  expect(toTypingItem('grouped', target, '旧翻译').chunks?.[1]).toEqual({ text: 'a minute.', kind: 'phrase', phonetic: '/ə/ · /ˈmɪnɪt/', meaning: '一 · 分钟', pos: '限定词 · 名词' })
+  expect(saveSentenceReading(target, {
+    source: 'local-generator',
+    sentenceParts: [{ role: '宾语', words: [{ text: 'Take', ipa: '', zh: '', pos: '' }, { text: 'a', ipa: '/ə/', zh: '一', pos: '限定词' }, { text: 'minute.', ipa: '/ˈmɪnɪt/', zh: '分钟', pos: '名词' }] }]
+  })).toBe(true)
+  expect(toTypingItem('incomplete', target, '花一分钟。').chunks?.[0]).toEqual({ text: target, kind: 'phrase' })
+})
+
+test('uses an edited local translation as cue while retaining the raw target and metadata keys', () => {
+  const target = 'I study English every day.'
+  expect(saveSentenceReading(target, {
+    translation: '我每天都在学习英语。'
+  })).toBe(true)
+
+  const item = toTypingItem('edited', target, '旧翻译')
+
+  expect(item.id).toBe('edited')
+  expect(item.target).toBe(target)
+  expect(item.cue).toBe('我每天都在学习英语。')
+  expect(item.chunks?.[0]).toEqual({ text: 'I', kind: 'word', pos: '代词', phonetic: '/aɪ/', meaning: '我' })
 })

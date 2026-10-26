@@ -1,3 +1,4 @@
+import { navigateApp, openAppMenu } from './phase1TestUtils'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -23,13 +24,15 @@ test('sidebar navigation is reflected in the hash and browser back/forward resto
   const user = userEvent.setup()
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '单词' }))
+  await navigateApp(user, 'words')
   await waitFor(() => expect(window.location.hash).toBe('#/words'))
   expect(await screen.findByRole('heading', { name: '单词库' })).toBeTruthy()
 
-  await user.click(screen.getByRole('button', { name: '阅读' }))
+  await navigateApp(user, 'reader')
   await waitFor(() => expect(window.location.hash).toBe('#/reader'))
-  expect(screen.getByRole('button', { name: '阅读' }).getAttribute('aria-current')).toBe('page')
+  await openAppMenu(user)
+  expect(screen.getByRole('button', { name: '阅读练习' }).getAttribute('aria-current')).toBe('page')
+  await user.keyboard('{Escape}')
 
   window.history.back()
   await waitFor(() => expect(window.location.hash).toBe('#/words'))
@@ -37,13 +40,15 @@ test('sidebar navigation is reflected in the hash and browser back/forward resto
 
   window.history.forward()
   await waitFor(() => expect(window.location.hash).toBe('#/reader'))
-  expect(screen.getByRole('button', { name: '阅读' }).getAttribute('aria-current')).toBe('page')
+  await openAppMenu(user)
+  expect(screen.getByRole('button', { name: '阅读练习' }).getAttribute('aria-current')).toBe('page')
 })
 
 test('a direct workflow hash restores after remount and rejects a session route without a session', async () => {
   window.history.replaceState(null, '', `${window.location.pathname}#/study`)
   const first = render(<App />)
   expect(await screen.findByRole('heading', { name: '录入学习内容', level: 1 })).toBeTruthy()
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
   first.unmount()
 
   render(<App />)
@@ -51,7 +56,10 @@ test('a direct workflow hash restores after remount and rejects a session route 
 
   window.location.hash = '#/session'
   await waitFor(() => expect(window.location.hash).toBe('#/'))
-  expect(await screen.findByRole('heading', { name: '练习' })).toBeTruthy()
+  expect(await screen.findByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
+  const fresh = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
+  expect(fresh.mode).toBe('review')
+  expect(fresh.reviewReason).toBe('manual')
 })
 
 test('session and sentence workflow hashes switch modes in both directions', async () => {

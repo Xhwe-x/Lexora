@@ -436,6 +436,51 @@ test('immersive adapter forwards punctuation tolerance and reveal assistance wit
   expect(container.querySelector('.immersiveWordSlotHint')?.textContent).toBe("I'm")
 })
 
+test('free answer metrics count Unicode inserts cumulatively without subtracting replacement or deletion', () => {
+  const onProgress = vi.fn()
+  const { container } = renderInput({
+    expected: 'ability',
+    immersive: true,
+    immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' },
+    onProgress
+  })
+  const input = screen.getByRole('textbox', { name: '输入英文单词' }) as HTMLInputElement
+  const progress = () => onProgress.mock.calls.at(-1)?.[0] as { typedCount: number; errors: number }
+
+  fireEvent.change(input, { target: { value: 'a😀' } })
+  expect(progress().typedCount).toBe(2)
+  fireEvent.change(input, { target: { value: 'a😀x' } })
+  expect(progress().typedCount).toBe(3)
+  fireEvent.change(input, { target: { value: 'a' } })
+  expect(progress().typedCount).toBe(3)
+  expect(container.querySelector('.wordCellCard')).toBeTruthy()
+})
+
+test('free grading records one error per nonempty incorrect draft revision and not per unchanged retry', () => {
+  const onProgress = vi.fn()
+  const onSubmit = vi.fn()
+  renderInput({
+    expected: 'ability',
+    immersive: true,
+    immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' },
+    onProgress,
+    onSubmit
+  })
+  const input = screen.getByRole('textbox', { name: '输入英文单词' })
+  const form = input.closest('form')!
+  const progress = () => onProgress.mock.calls.at(-1)?.[0] as { errors: number }
+
+  fireEvent.change(input, { target: { value: 'wrong' } })
+  fireEvent.submit(form)
+  expect(progress().errors).toBe(1)
+  fireEvent.submit(form)
+  expect(progress().errors).toBe(1)
+  fireEvent.change(input, { target: { value: 'wrong again' } })
+  fireEvent.submit(form)
+  expect(progress().errors).toBe(2)
+  expect(onSubmit).toHaveBeenCalledTimes(3)
+})
+
 test('immersive adapter can toggle false to true to false without a hooks-order failure', () => {
   const view = renderInput({ expected: 'cat', onSubmit: vi.fn() })
 

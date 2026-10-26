@@ -1,36 +1,34 @@
 import { useEffect, useReducer, useRef } from 'react'
-import { applyImmersiveText, backspaceImmersiveText, createImmersiveTypingState, splitImmersiveWords, type ImmersiveInputResult, type ImmersiveTypingState } from '../../features/typing/immersiveTyping'
+import type { ImmersiveInputResult, ImmersiveTypingState } from '../../features/typing/immersiveTyping'
+import { applyTyperInput, createTyperState, selectCompleted, selectCurrentChar, typerReducer, typingSlots, type TyperAction, type TyperState } from '../../features/typing/typerReducer'
+import type { Item } from '../../features/typing/types'
 
 /** The only authoritative input state. The expanded shape below is a read-only adapter for old graders. */
-type MinimalState = { wi: number; typed: readonly string[]; errors: number }
-const compact = (state: ImmersiveTypingState): MinimalState => ({ wi: state.currentWordIndex, typed: state.accepted, errors: state.errors })
-function view(state: MinimalState, expected: string, punctuationOptional: boolean, acceptedCount: number): ImmersiveTypingState {
-  const seed = createImmersiveTypingState(expected, punctuationOptional)
-  const words = splitImmersiveWords(expected)
-  const current = Math.min(state.wi, words.length)
-  return { ...seed, accepted: state.typed, currentWordIndex: current, currentCharIndex: Array.from(state.typed[current] ?? '').length, errors: state.errors, typedCount: acceptedCount, completed: current >= words.length }
+type MinimalState = TyperState
+function view(item: Item, state: MinimalState, punctuationOptional: boolean, acceptedCount: number): ImmersiveTypingState {
+  return { words: typingSlots(item), accepted: state.typed, currentWordIndex: state.wi, currentCharIndex: selectCurrentChar(item, state, punctuationOptional), errors: state.errors, typedCount: acceptedCount, completed: selectCompleted(item, state) }
 }
 
-export function useTyper(expected: string, initialValue = '', punctuationOptional = false, itemKey = expected) {
-  const makeInitial = () => compact(applyImmersiveText(createImmersiveTypingState(expected, punctuationOptional), initialValue, punctuationOptional).state)
-  const [renderState, dispatch] = useReducer((_state: MinimalState, next: MinimalState) => next, undefined, makeInitial)
+export function useTyper(item: Item, initialValue = '', punctuationOptional = false, itemKey?: string) {
+  const resolvedKey = itemKey ?? item.id
+  const makeInitial = () => applyTyperInput(item, createTyperState(item, punctuationOptional), initialValue, punctuationOptional).state
+  const [renderState, dispatch] = useReducer((state: MinimalState, action: TyperAction) => typerReducer(item, state, action, punctuationOptional), undefined, makeInitial)
   const current = useRef(renderState)
   const acceptedCount = useRef(renderState.typed.reduce((sum, text) => sum + Array.from(text).length, 0))
-  const commit = (next: MinimalState) => { current.current = next; dispatch(next) }
-  const currentView = () => view(current.current, expected, punctuationOptional, acceptedCount.current)
+  const commit = (action: TyperAction, next: MinimalState) => { current.current = next; dispatch(action) }
   const reset = (nextValue = '') => {
-    const next = compact(applyImmersiveText(createImmersiveTypingState(expected, punctuationOptional), nextValue, punctuationOptional).state)
-    acceptedCount.current = next.typed.reduce((sum, text) => sum + Array.from(text).length, 0); commit(next); return view(next, expected, punctuationOptional, acceptedCount.current)
+    const next = applyTyperInput(item, createTyperState(item, punctuationOptional), nextValue, punctuationOptional).state
+    acceptedCount.current = next.typed.reduce((sum, text) => sum + Array.from(text).length, 0); commit({ type: 'replace', state: next }, next); return view(item, next, punctuationOptional, acceptedCount.current)
   }
   useEffect(() => { reset(initialValue) /* replay/target only */
-  }, [expected, itemKey, punctuationOptional])
+  }, [item.id, item.target, resolvedKey, punctuationOptional])
   const input = (text: string): ImmersiveInputResult => {
-    const before = currentView(); const result = applyImmersiveText(before, text, punctuationOptional)
-    acceptedCount.current += Math.max(0, result.state.typedCount - before.typedCount)
-    commit(compact(result.state)); return { ...result, state: view(compact(result.state), expected, punctuationOptional, acceptedCount.current) }
+    const result = applyTyperInput(item, current.current, text, punctuationOptional)
+    acceptedCount.current += result.acceptedDelta
+    commit({ type: 'input', text }, result.state); return { state: view(item, result.state, punctuationOptional, acceptedCount.current), mismatch: Boolean(result.rejected), completedNow: result.completedNow, ...(result.rejected ? { rejected: result.rejected } : {}) }
   }
-  const backspace = () => { const next = backspaceImmersiveText(currentView(), punctuationOptional); commit(compact(next)); return view(compact(next), expected, punctuationOptional, acceptedCount.current) }
+  const backspace = () => { const next = typerReducer(item, current.current, { type: 'backspace' }, punctuationOptional); commit({ type: 'backspace' }, next); return view(item, next, punctuationOptional, acceptedCount.current) }
   /** Native replacement never subtracts accepted keystrokes; it only adds newly accepted characters. */
-  const replace = (next: ImmersiveTypingState, acceptedDelta = 0) => { acceptedCount.current += Math.max(0, acceptedDelta); commit(compact(next)); return view(compact(next), expected, punctuationOptional, acceptedCount.current) }
-  return { state: view(renderState, expected, punctuationOptional, acceptedCount.current), input, backspace, replace, reset, acceptedCount }
+  const replace = (next: ImmersiveTypingState, acceptedDelta = 0) => { const compact: MinimalState = { wi: next.currentWordIndex, typed: next.accepted, errors: next.errors }; acceptedCount.current += Math.max(0, acceptedDelta); commit({ type: 'replace', state: compact }, compact); return view(item, compact, punctuationOptional, acceptedCount.current) }
+  return { state: view(item, renderState, punctuationOptional, acceptedCount.current), input, backspace, replace, reset, acceptedCount }
 }

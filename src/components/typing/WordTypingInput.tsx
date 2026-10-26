@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { AssistKind } from '../../learning/practiceEvidence'
 import { Button } from '../ui/button'
 import { getLiveCharacterStates, MAX_LIVE_CHARACTER_INPUT, type LiveCharacterState } from '../../features/typing/characterDiff'
@@ -8,6 +8,9 @@ import { SentenceTyper, type ImmersiveAttemptMeta, type ImmersiveTyperActions } 
 import { useImmersivePracticeController } from './ImmersivePracticeContext'
 import type { Ref } from 'react'
 import type { ImmersivePreferences } from '../../features/typing/immersivePreferences'
+import { typingShortcutAction } from './typingShortcutBindings'
+import { isTypingCorrect } from '../../learning/exercises'
+import { toTypingItem } from '../../features/typing/reviewCards'
 
 export type WordTypingInputProps = {
   value: string
@@ -96,31 +99,40 @@ function punctuationTolerantStates(expected: string, input: string, enabled: boo
 
 export function WordTypingInput(props: WordTypingInputProps) {
   const owner = useImmersivePracticeController()
+  const answerMode = props.immersivePreferences?.answerMode ?? owner?.preferences.answerMode ?? 'follow'
   const ownerReview = owner?.reviewEntry?.text === props.expected ? owner.reviewEntry : undefined
   const reviewChinese = props.reviewChinese ?? ownerReview?.zh
   const reviewSourceWordId = props.sourceWordId ?? ownerReview?.sourceWordId
-  useEffect(() => { if (props.immersive) owner?.onInputReady(props.localPractice) }, [props.immersive, props.itemKey, props.expected, props.localPractice])
+  const item = useMemo(() => toTypingItem(props.itemKey ?? props.expected, props.expected, reviewChinese ?? '', reviewSourceWordId), [props.itemKey, props.expected, reviewChinese, reviewSourceWordId])
+  useEffect(() => {
+    if (!props.immersive) return
+    owner?.onInputReady(props.localPractice)
+    owner?.onProgress({ elapsedMs: 0, errors: 0, typedCount: 0, currentWordIndex: 0 })
+  }, [props.immersive, props.itemKey, props.expected, props.localPractice, answerMode])
   useEffect(() => {
     if (!props.immersive || !owner?.registerActiveInput) return
     return owner.registerActiveInput({ text: props.expected, zh: reviewChinese, sourceWordId: reviewSourceWordId })
   }, [owner?.registerActiveInput, props.immersive, props.expected, reviewChinese, reviewSourceWordId])
-  if (props.immersive) return <SentenceTyper {...props} label={props.label ?? '输入英文单词'} inputId={props.inputId ?? 'word-typing-input'} preferences={props.immersivePreferences ?? owner?.preferences}
+  if (props.immersive && answerMode === 'free') return <LegacyWordTypingInput {...props} onComposingChange={value => { props.onComposingChange?.(value); owner?.onComposingChange(value) }}/>
+  if (props.immersive) return <SentenceTyper {...props} item={item} label={props.label ?? '输入英文单词'} inputId={props.inputId ?? 'word-typing-input'} preferences={props.immersivePreferences ?? owner?.preferences}
     submitDisabled={props.submitDisabled || owner?.paused} actionsRef={props.actionsRef ?? owner?.actionsRef}
     onChange={value => { props.onChange(value); owner?.onDraft(value) }}
     onProgress={progress => { props.onProgress?.(progress); owner?.onProgress(progress) }}
     onAttemptComplete={meta => { props.onAttemptComplete?.(meta); owner?.onAttemptComplete(meta, props.localPractice) }}
     onSubmit={value => { const saved = props.onSubmit(value); if (saved !== false) owner?.onCommitted(props.localPractice); return saved }}
     onNavigate={owner?.onNavigate ?? props.onNavigate} onAutoAdvance={props.onAutoAdvance ?? (props.localPractice ? () => undefined : owner?.onAutoAdvance)} onMark={props.onMark ?? owner?.onMark} onPlay={props.onPlay ?? owner?.onPlay} onCompletionPlay={props.onCompletionPlay ?? owner?.onCompletionPlay}
-    reviewChinese={reviewChinese} sourceWordId={reviewSourceWordId} onComposingChange={composing => { props.onComposingChange?.(composing); owner?.onComposingChange(composing) }} onCompleteStateChange={owner?.onCompleteStateChange}
+    onComposingChange={composing => { props.onComposingChange?.(composing); owner?.onComposingChange(composing) }} onCompleteStateChange={owner?.onCompleteStateChange}
     onAttemptReset={() => owner?.onInputReady(props.localPractice)}/>
   return <LegacyWordTypingInput {...props}/>
 }
 
-function LegacyWordTypingInput({
+function LegacyWordTypingInput(props: WordTypingInputProps) {
+  const owner = useImmersivePracticeController()
+  const {
   value, expected, disabled = false, inputError, usedAssists, onChange, onSubmit, onReveal,
   onAssistShown, onSound, helpers, label = '输入英文单词', placeholder, inputId = 'word-typing-input',
   itemKey = expected, showReveal = true, showHelperStatus = true, punctuationOptional = false, submitDisabled = false, targetLabel = '请拼写单词', onComposingChange,
-}: WordTypingInputProps) {
+} = props
   const cardRef = useRef<HTMLDivElement>(null)
   const currentCellRef = useRef<HTMLSpanElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -133,6 +145,31 @@ function LegacyWordTypingInput({
     if (composing.current) { composing.current = false; compositionChangeRef.current?.(false) }
   }, [])
   const commitEnterUntil = useRef(0)
+  // Per-input attempt metadata is accumulated by the existing immersive owner.
+  const freeMetrics = useRef({ draft: value, typedCount: 0, errors: 0, revision: 0, checkedRevision: -1, startedAt: performance.now() })
+  const publishFreeProgress = () => {
+    if (!props.immersive) return
+    const current = freeMetrics.current
+    const progress = { elapsedMs: Math.round(performance.now() - current.startedAt), typedCount: current.typedCount, errors: current.errors, currentWordIndex: Math.max(0, current.draft.trim().split(/\s+/u).filter(Boolean).length - 1) }
+    props.onProgress?.(progress)
+    owner?.onProgress(progress)
+    owner?.onDraft(current.draft)
+  }
+  const trackFreeDraft = (draft: string, inserted?: string | null) => {
+    if (!props.immersive || (draft === freeMetrics.current.draft && !inserted)) return
+    const current = freeMetrics.current
+    const before = Array.from(current.draft), after = Array.from(draft)
+    let prefix = 0, suffix = 0
+    while (prefix < before.length && prefix < after.length && before[prefix] === after[prefix]) prefix += 1
+    while (suffix < before.length - prefix && suffix < after.length - prefix && before[before.length - 1 - suffix] === after[after.length - 1 - suffix]) suffix += 1
+    current.typedCount += inserted ? Array.from(inserted).length : after.length - prefix - suffix
+    current.draft = draft
+    current.revision += 1
+    publishFreeProgress()
+  }
+  useEffect(() => {
+    freeMetrics.current = { draft: value, typedCount: 0, errors: 0, revision: 0, checkedRevision: -1, startedAt: performance.now() }
+  }, [itemKey, expected])
   const announced = useRef<{ key: string; kinds: Set<AssistKind> }>({ key: itemKey, kinds: new Set() })
   const [visualValue, setVisualValue] = useState(value)
   const [selection, setSelection] = useState({ start: value.length, end: value.length })
@@ -172,6 +209,7 @@ function LegacyWordTypingInput({
       setSelection({ start, end: Math.min(input.selectionEnd ?? start, value.length) })
     }
     setVisualValue(value)
+    freeMetrics.current.draft = value
   }, [value])
   useEffect(() => { if (!disabled) inputRef.current?.focus() }, [disabled, itemKey])
   useEffect(() => {
@@ -203,8 +241,21 @@ function LegacyWordTypingInput({
   const blocked = () => disabled || composing.current
   const submit = () => {
     if (blocked() || submitDisabled) return
-    const finalValue = inputRef.current?.value.trim() ?? value.trim()
-    onSubmit(finalValue)
+    const rawValue = inputRef.current?.value ?? value
+    const finalValue = rawValue.trim()
+    if (props.immersive) {
+      trackFreeDraft(rawValue)
+      const current = freeMetrics.current
+      if (finalValue && current.checkedRevision !== current.revision) {
+        const comparable = (text: string) => punctuationOptional ? text.replace(/\p{P}/gu, '') : text
+        if (!isTypingCorrect(comparable(finalValue), comparable(expected))) current.errors += 1
+        current.checkedRevision = current.revision
+      }
+      publishFreeProgress()
+    }
+    const saved = onSubmit(finalValue)
+    if (saved !== false && props.immersive) owner?.onCommitted(props.localPractice)
+    return saved !== false
   }
   const reveal = () => {
     if (blocked() || submitDisabled || !showReveal) return
@@ -242,6 +293,29 @@ function LegacyWordTypingInput({
     })
     if (sound) onSound?.(sound)
   }
+  useImperativeHandle(props.immersive ? props.actionsRef ?? owner?.actionsRef : undefined, () => ({
+    focus: () => inputRef.current?.focus({ preventScroll: true }),
+    reveal,
+    check: () => submit() ?? false,
+    reset: () => {
+      if (composing.current) return
+      owner?.onInputReady(props.localPractice)
+      freeMetrics.current = { draft: '', typedCount: 0, errors: 0, revision: 0, checkedRevision: -1, startedAt: performance.now() }
+      if (inputRef.current) inputRef.current.value = ''
+      setVisualValue(''); onChange(''); publishFreeProgress()
+    },
+    status: () => value.trim() ? 'ready' : 'incomplete',
+    keyDown: event => {
+      if (event.defaultPrevented || disabled || submitDisabled || composing.current || event.isComposing || event.keyCode === 229) return
+      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]') && event.target !== inputRef.current) return
+      const shortcut = typingShortcutAction(event)
+      if (shortcut === 'check' || shortcut === 'reveal') {
+        event.preventDefault()
+        if (event.repeat || performance.now() < commitEnterUntil.current) return
+        if (shortcut === 'check') submit(); else reveal()
+      }
+    }
+  }))
   const enabledHelpers = []
   if (helpers.length) enabledHelpers.push('长度')
   if (helpers.firstLetter) enabledHelpers.push('首字母')
@@ -307,6 +381,9 @@ function LegacyWordTypingInput({
           if (composing.current) return
           setVisualValue(event.currentTarget.value)
           syncSelection()
+          const native = event.nativeEvent as InputEvent
+          const compositionEcho = performance.now() < commitEnterUntil.current && event.currentTarget.value === freeMetrics.current.draft
+          trackFreeDraft(event.currentTarget.value, !compositionEcho && native.inputType?.startsWith('insert') ? native.data : undefined)
           onChange(event.currentTarget.value)
         }} onSelect={syncSelection}
         onCompositionStart={() => { discardComposition.current = false; composing.current = true; compositionChangeRef.current?.(true) }}
@@ -324,6 +401,7 @@ function LegacyWordTypingInput({
           const finalValue = event.currentTarget.value
           setVisualValue(finalValue)
           syncSelection()
+          trackFreeDraft(finalValue, event.data)
           onChange(finalValue)
         }} onKeyDown={keyDown} onKeyUp={event => { if (event.key === 'Enter') commitEnterUntil.current = 0 }}
         autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en"/>

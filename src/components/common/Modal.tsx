@@ -16,7 +16,19 @@ type ModalProps = {
   backdropClosable?: boolean
 }
 
-const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+const FOCUSABLE = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'
+
+function focusableElements(dialog: HTMLElement) {
+  return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(element => {
+    if (element.closest('[hidden], [inert]')) return false
+    let details = element.closest('details')
+    while (details) {
+      if (!details.open && !details.querySelector(':scope > summary')?.contains(element)) return false
+      details = details.parentElement?.closest('details') ?? null
+    }
+    return true
+  })
+}
 
 export function Modal({ open, onClose, children, ariaLabel, labelledBy, triggerRef, dialogRef: forwardedDialogRef, initialFocusRef, className = '', style, backdropClassName = 'modalBackdrop', backdropClosable = true }: ModalProps) {
   const localDialogRef = useRef<HTMLElement>(null)
@@ -39,7 +51,7 @@ export function Modal({ open, onClose, children, ariaLabel, labelledBy, triggerR
     const releaseOverlay = acquireGlassOverlay()
     const dialog = dialogRef.current
     const focusTimer = window.setTimeout(() => {
-      const first = dialog?.querySelector<HTMLElement>(FOCUSABLE)
+      const first = dialog ? focusableElements(dialog)[0] : undefined
       ;(initialFocusRef?.current ?? first ?? dialog)?.focus()
     }, 0)
     const onKeyDown = (event: KeyboardEvent) => {
@@ -49,7 +61,7 @@ export function Modal({ open, onClose, children, ariaLabel, labelledBy, triggerR
         return
       }
       if (event.key !== 'Tab' || !dialog) return
-      const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)]
+      const focusable = focusableElements(dialog)
       if (!focusable.length) {
         event.preventDefault()
         dialog.focus()

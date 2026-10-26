@@ -1,3 +1,4 @@
+import { navigateApp } from './phase1TestUtils'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -43,26 +44,28 @@ test('root reset confirmation opens before data effects and cancel/Escape preser
   localStorage.setItem(STORAGE_KEYS.activeSession, storedSession)
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '我的' }))
+  await navigateApp(user, 'my')
   await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   const resetTrigger = screen.getByRole('button', { name: '重置所有记录' })
+  const resumedSession = localStorage.getItem(STORAGE_KEYS.activeSession)
+  expect(JSON.parse(resumedSession!).queue).toEqual(activeSession.queue)
   await user.click(resetTrigger)
 
   screen.getByRole('dialog', { name: '重置学习记录？' })
   expect(screen.getByRole('button', { name: '重置学习记录' })).toBeTruthy()
-  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(storedSession)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(resumedSession)
   expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }))
 
   await user.click(screen.getByRole('button', { name: '取消' }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '重置学习记录？' })).toBeNull())
-  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(storedSession)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(resumedSession)
   expect(document.activeElement).toBe(resetTrigger)
 
   await user.click(resetTrigger)
   fireEvent.keyDown(screen.getByRole('dialog', { name: '重置学习记录？' }), { key: 'Escape' })
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '重置学习记录？' })).toBeNull())
-  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(storedSession)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(resumedSession)
   expect(document.activeElement).toBe(resetTrigger)
 })
 
@@ -76,7 +79,7 @@ test('backup export reads fresh raw progress and omits a reader record deleted b
   localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
   render(<App />)
 
-  await user.click(screen.getByRole('button', { name: '我的' }))
+  await navigateApp(user, 'my')
   await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({ ability: { status: 'known', correct: 9, wrong: 0 } }))
@@ -101,7 +104,7 @@ test('malformed reader storage blocks backup download and leaves the raw record 
   }
   localStorage.setItem(STORAGE_KEYS.readerDocument, JSON.stringify(readerDocument))
   render(<App />)
-  await user.click(screen.getByRole('button', { name: '我的' }))
+  await navigateApp(user, 'my')
   await waitFor(() => expect(screen.getByText('数据与隐私')).toBeTruthy())
   await user.click(screen.getByText('数据与隐私'))
   localStorage.setItem(STORAGE_KEYS.readerDocument, '{broken')

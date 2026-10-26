@@ -1,6 +1,7 @@
 import { loadSentenceReading } from '../sentences/reading'
 import type { SentencePartWord } from '../sentences/parts'
 import { words } from '../../data/words'
+import type { Chunk, Item } from './types'
 
 export type ReviewCardWord = SentencePartWord & { tone?: string }
 export type ReviewCard = { key: string; role?: string; words: readonly ReviewCardWord[]; tone: string }
@@ -28,5 +29,36 @@ export function getReviewModel(expected: string, chinese: string, sourceWordId?:
     return { translation: chinese || source?.zh || '', fallback: false, cards: [{ key: source?.id ?? expected, tone: 'word', words: [{ text: expected, ipa: '', zh: chinese || source?.zh || '', pos, tone: pos ? toneForPos(pos) : undefined }] }] }
   }
   return { translation: chinese, fallback: true, cards: [] }
+}
+
+/**
+ * Converts only locally available review metadata into the new typing item.
+ * Target slots remain derived from `target`; chunks are presentation-only.
+ */
+export function toTypingItem(id: string, target: string, cue: string, sourceWordId?: string): Item {
+  const model = getReviewModel(target, cue, sourceWordId)
+  const chunks: Chunk[] = []
+  if (!model.fallback) {
+    for (const card of model.cards) {
+      if (card.words.length === 1) {
+        const word = card.words[0]
+        if (!word) continue
+        chunks.push({
+          text: word.text,
+          kind: 'word',
+          ...(word.pos ? { pos: word.pos } : {}),
+          ...(word.ipa ? { phonetic: word.ipa } : {}),
+          ...(word.zh ? { meaning: word.zh } : {})
+        })
+      } else if (card.words.length > 1) {
+        // Preserve component metadata literally, not as an inferred phrase pronunciation.
+        // An incomplete row is omitted rather than assigning one word's data to the group.
+        const row = (field: 'ipa' | 'pos' | 'zh') => card.words.every(word => Boolean(word[field])) ? card.words.map(word => word[field]).join(' · ') : undefined
+        const phonetic = row('ipa'), pos = row('pos'), meaning = row('zh')
+        chunks.push({ text: card.words.map(word => word.text).join(' '), kind: 'phrase', ...(phonetic ? { phonetic } : {}), ...(pos ? { pos } : {}), ...(meaning ? { meaning } : {}) })
+      }
+    }
+  }
+  return { id, cue: model.translation, target, ...(chunks.length ? { chunks } : {}) }
 }
 

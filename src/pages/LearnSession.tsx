@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChoiceExercise } from '../components/exercise/ChoiceExercise'
 import { ExerciseShell } from '../components/exercise/ExerciseShell'
 import { IntroExercise } from '../components/exercise/IntroExercise'
-import { TypingExercise } from '../components/exercise/TypingExercise'
+import { WordTypingInput } from '../components/typing/WordTypingInput'
 import { ContextChoiceExercise } from '../components/exercise/ContextChoiceExercise'
 import { ClozeExercise } from '../components/exercise/ClozeExercise'
 import { ExerciseFeedback } from '../components/feedback/ExerciseFeedback'
@@ -299,7 +299,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}${isManualTyping ? ' manualFlow' : ''}`} onPointerDownCapture={() => { if (preferences.soundEnabled) prepareTypingSounds() }}>
       {!feedback && current.exerciseType === 'intro' && <IntroExercise word={word} onContinue={() => advance()}/>}
       {!feedback && current.exerciseType === 'choice' && <ChoiceExercise word={word} options={options} selected={selected} disabled={false} onSelect={choose} onSubmit={submitChoice}/>}
-      {!feedback && current.exerciseType === 'typing' && <TypingExercise key={current.id} word={word} value={answer} disabled={exitConfirmOpen} onChange={value => { setAnswer(value); if (inputError) setInputError('') }} onSubmit={submitTyping} onSound={playInputSound} manualPractice={isManualTyping} inputError={inputError} usedAssists={usedAssists} onAssistShown={showAssist} onReveal={revealAnswer} helpers={helpers} immersive immersiveProgress={{ completed: completedCore, total: coreTotal }} onAttemptComplete={meta => { immersiveAttemptRef.current = meta }}/>}
+      {!feedback && current.exerciseType === 'typing' && <WordTypingInput key={current.id} itemKey={current.id} expected={word.en} sourceWordId={word.id} reviewChinese={word.zh} value={answer} disabled={exitConfirmOpen} onChange={value => { setAnswer(value); if (inputError) setInputError('') }} onSubmit={submitTyping} onSound={playInputSound} inputError={inputError} usedAssists={usedAssists} onAssistShown={showAssist} onReveal={() => revealAnswer()} helpers={helpers} immersive onAttemptComplete={meta => { immersiveAttemptRef.current = meta }}/>}
       {!feedback && current.exerciseType === 'context-choice' && current.context && <ContextChoiceExercise word={word} context={current.context} options={options} selected={selected} disabled={false} onSelect={choose} onSubmit={submitChoice}/>}
       {!feedback && current.exerciseType === 'cloze' && current.context && <ClozeExercise word={word} context={current.context} value={answer} disabled={false} onChange={setAnswer} onSubmit={submitTyping} onSound={playInputSound}/>}
       {feedback && isManualTyping && <section className="manualFeedbackPrompt"><span className="exerciseKicker">主动回忆</span><h1>{word.zh}</h1>{word.exampleZh && <p className="typingHint">语境：{word.exampleZh.replace(/[。]+$/, '')}</p>}</section>}

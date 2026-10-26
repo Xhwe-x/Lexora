@@ -7,13 +7,16 @@ import type { TypingSound } from './typingSounds'
 import { ReviewRow } from './ReviewRow'
 import { WordSlot, type WordSlotState } from './WordSlot'
 import { useTyper } from './useTyper'
+import { useImmersivePracticeController } from './ImmersivePracticeContext'
+import { typingShortcutAction } from './typingShortcutBindings'
 import { capitalizeSentenceInitial } from '../../lib/text'
+import type { Item } from '../../features/typing/types'
 
 export type ImmersiveAttemptMeta = { answer: string; elapsedMs: number; errors: number; typedCount: number; assists: readonly AssistKind[]; independent: boolean; revealed: boolean; currentWordIndex: number }
-export type ImmersiveTyperActions = { focus: () => void; reveal: () => void; check: () => boolean; reset: () => void; status: () => 'incomplete' | 'ready' | 'submitted' | 'save-failed' }
+export type ImmersiveTyperActions = { focus: () => void; reveal: () => void; check: () => boolean; reset: () => void; status: () => 'incomplete' | 'ready' | 'submitted' | 'save-failed'; keyDown: (event: globalThis.KeyboardEvent) => void }
 
 type Props = {
-  value: string; expected: string; disabled?: boolean; inputError?: string; usedAssists: readonly AssistKind[]
+  value: string; item: Item; disabled?: boolean; inputError?: string; usedAssists: readonly AssistKind[]
   onChange: (value: string) => void; onSubmit: (finalValue: string) => void | boolean; onReveal: (finalValue?: string) => void
   onAssistShown: (assist: AssistKind) => void; onSound?: (sound: TypingSound) => void
   helpers: { length: boolean; firstLetter: boolean; liveColor: boolean }; label?: string; inputId?: string; itemKey?: string
@@ -21,7 +24,7 @@ type Props = {
   onAttemptComplete?: (meta: ImmersiveAttemptMeta) => void; onProgress?: (meta: Pick<ImmersiveAttemptMeta, 'elapsedMs' | 'errors' | 'typedCount' | 'currentWordIndex'>) => void
   onNavigate?: (direction: 'previous' | 'next') => void; onAutoAdvance?: () => void; onMark?: (kind: 'mastered' | 'new') => void | boolean
   onPlay?: () => void; onCompletionPlay?: () => void; actionsRef?: Ref<ImmersiveTyperActions>
-  onComposingChange?: (composing: boolean) => void; reviewChinese?: string; sourceWordId?: string
+  onComposingChange?: (composing: boolean) => void
   onCompleteStateChange?: (complete: boolean) => void; onAttemptReset?: () => void
   displaySentenceInitial?: boolean
 }
@@ -31,10 +34,12 @@ function nativeAnswer(state: ImmersiveTypingState, punctuationOptional: boolean)
 function hasEditableTarget(target: EventTarget | null) { return target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"], [data-reading-edit-control]')) }
 
 export function SentenceTyper(props: Props) {
-  const { expected, value, disabled = false, inputError, usedAssists, label = '输入英文句子', inputId = 'immersive-sentence-input', itemKey = expected, punctuationOptional = false, submitDisabled = false, preferences = DEFAULT_IMMERSIVE_PREFERENCES, displaySentenceInitial = false } = props
+  const owner = useImmersivePracticeController()
+  const expected = props.item.target
+  const { item, value, disabled = false, inputError, usedAssists, label = '输入英文句子', inputId = 'immersive-sentence-input', itemKey = expected, punctuationOptional = false, submitDisabled = false, preferences = DEFAULT_IMMERSIVE_PREFERENCES, displaySentenceInitial = false } = props
   const latest = useRef(props); latest.current = props
   const inputRef = useRef<HTMLInputElement>(null)
-  const typer = useTyper(expected, value, punctuationOptional, itemKey)
+  const typer = useTyper(item, value, punctuationOptional, itemKey)
   const stateRef = useRef(typer.state); stateRef.current = typer.state
   const [errorWord, setErrorWord] = useState<number | undefined>(undefined)
   const [reviewVisible, setReviewVisible] = useState(false)
@@ -145,7 +150,7 @@ export function SentenceTyper(props: Props) {
     if (submit()) { if (latest.current.onAutoAdvance) latest.current.onAutoAdvance(); else latest.current.onNavigate?.('next') }
   }
 
-  useImperativeHandle(props.actionsRef, () => ({ focus: () => inputRef.current?.focus({ preventScroll: true }), reveal, check, reset, status: () => saveFailed.current ? 'save-failed' : completionSent.current ? 'submitted' : stateRef.current.completed || showAnswer ? 'ready' : 'incomplete' }))
+  useImperativeHandle(props.actionsRef, () => ({ focus: () => inputRef.current?.focus({ preventScroll: true }), reveal, check, reset, status: () => saveFailed.current ? 'save-failed' : completionSent.current ? 'submitted' : stateRef.current.completed || showAnswer ? 'ready' : 'incomplete', keyDown: event => keyboardHandler.current(event) }))
   useEffect(() => () => { abandonComposition(false); cancelReveal() }, [])
   useEffect(() => {
     const prior = compositionTarget.current
@@ -181,18 +186,31 @@ export function SentenceTyper(props: Props) {
       const current = latest.current
       if (event.defaultPrevented || current.disabled || current.submitDisabled || composing.current || event.isComposing || event.keyCode === 229 || hasEditableTarget(event.target) && event.target !== inputRef.current) return
       if (event.key === 'Enter' && performance.now() < commitEnterUntil.current) { event.preventDefault(); return }
-      const key = event.key.toLowerCase(); const shortcut = event.ctrlKey || event.metaKey
-      const handlers: Record<string, () => void> = {
-        "ctrl+'": () => current.onPlay?.(), 'ctrl+m': () => { if (current.onMark?.('mastered') !== true) current.onNavigate?.('next') }, 'ctrl+n': () => current.onMark?.('new'), 'ctrl+;': reviewVisible ? reset : reveal, enter: () => { if (reviewVisible) { if (submit()) { if (current.onAutoAdvance) current.onAutoAdvance(); else current.onNavigate?.('next') } } else check() }, arrowleft: () => current.onNavigate?.('previous'), arrowright: () => current.onNavigate?.('next')
+      const shortcut = typingShortcutAction(event)
+      if (shortcut) {
+        event.preventDefault()
+        if (event.repeat) return
+        if (shortcut === 'play') current.onPlay?.()
+        else if (shortcut === 'mastered') { if (current.onMark?.('mastered') !== true) current.onNavigate?.('next') }
+        else if (shortcut === 'new') current.onMark?.('new')
+        else if (shortcut === 'reveal') { if (reviewVisible) reset(); else reveal() }
+        else if (reviewVisible) { if (submit()) { if (current.onAutoAdvance) current.onAutoAdvance(); else current.onNavigate?.('next') } }
+        else check()
+        return
       }
-      const name = shortcut ? `ctrl+${key}` : key
-      if (handlers[name]) { event.preventDefault(); if (!event.repeat) handlers[name](); return }
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); if (!event.repeat) current.onNavigate?.(event.key === 'ArrowLeft' ? 'previous' : 'next'); return }
       if (event.key === 'Backspace') { event.preventDefault(); backspace(); return }
-      if (shortcut || event.altKey || reviewVisible || Array.from(event.key).length !== 1) return
+      if (reviewVisible || Array.from(event.key).length !== 1) return
       event.preventDefault(); const sound = getTypingKeySound({ key: event.key, repeat: event.repeat, ctrlKey: false, metaKey: false, altKey: false, isComposing: false, compositionActive: false }); if (sound) current.onSound?.(sound); accept(event.key)
     }
-  // One mount only. The stable document callback reads this up-to-date ref.
-  useEffect(() => { const onKeyDown = (event: globalThis.KeyboardEvent) => keyboardHandler.current(event); document.addEventListener('keydown', onKeyDown, true); return () => document.removeEventListener('keydown', onKeyDown, true) }, [])
+
+  useEffect(() => {
+    if (owner) return
+    const onKeyDown = (event: globalThis.KeyboardEvent) => keyboardHandler.current(event)
+    document.addEventListener('keydown', onKeyDown, true)
+    return () => document.removeEventListener('keydown', onKeyDown, true)
+  }, [Boolean(owner)])
 
   const hintFor = (index: number) => {
     const word = words[index] ?? ''
@@ -204,7 +222,7 @@ export function SentenceTyper(props: Props) {
   }
   const completed = typer.state.completed
   return <div className={`immersiveSentenceTyper${completed ? ' is-complete' : ''}${reviewVisible ? ' is-review-visible' : ''}`} onMouseDown={event => { if (!(event.target as HTMLElement).closest('button')) inputRef.current?.focus({ preventScroll: true }) }}>
-    {reviewVisible ? <div className="immersiveReviewStage" data-paused={submitDisabled || disabled} onAnimationEnd={completeAnimation}><ReviewRow expected={expected} chinese={props.reviewChinese ?? ''} sourceWordId={props.sourceWordId} onPlay={props.onPlay} displaySentenceInitial={displaySentenceInitial}/></div> : <div className="immersiveSentenceWords" style={rowStyle} aria-hidden="true">{words.map((word, index) => {
+    {reviewVisible ? <div className="immersiveReviewStage" data-paused={submitDisabled || disabled} onAnimationEnd={completeAnimation}><ReviewRow item={item} onPlay={props.onPlay} displaySentenceInitial={displaySentenceInitial}/></div> : <div className="immersiveSentenceWords" style={rowStyle} aria-hidden="true">{words.map((word, index) => {
       const slotState: WordSlotState = index < typer.state.currentWordIndex || completed ? 'done' : index === typer.state.currentWordIndex ? (errorWord === index ? 'error' : 'active') : 'todo'
       // Remount only the error slot on a repeated wrong key so CSS can replay its animations.
       const slotKey = errorWord === index ? `${index}-${word}-${typer.state.errors}` : `${index}-${word}`
@@ -214,11 +232,11 @@ export function SentenceTyper(props: Props) {
     <label className="srOnly" htmlFor={inputId}>{label}</label><input ref={inputRef} id={inputId} className="immersiveSentenceNative" defaultValue={nativeBuffer.current} disabled={disabled} aria-invalid={Boolean(inputError)} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en"
       onChange={event => { if (!composing.current && !discardComposition.current) consumeNative(event.currentTarget.value) }}
       onPaste={event => { event.preventDefault(); if (disabled || submitDisabled || composing.current) return; const pasted = event.clipboardData.getData('text'); const input = event.currentTarget; const start = input.selectionStart ?? input.value.length; const end = input.selectionEnd ?? start; const proposed = `${input.value.slice(0, start)}${pasted}${input.value.slice(end)}`; input.value = proposed; consumeNative(proposed) }}
-      onCompositionStart={() => { discardComposition.current = false; compositionTarget.current = { itemKey: latest.current.itemKey ?? latest.current.expected, expected: latest.current.expected }; composing.current = true; latest.current.onComposingChange?.(true) }}
+      onCompositionStart={() => { discardComposition.current = false; compositionTarget.current = { itemKey: latest.current.itemKey ?? latest.current.item.target, expected: latest.current.item.target }; composing.current = true; latest.current.onComposingChange?.(true) }}
       onCompositionEnd={(event: CompositionEvent<HTMLInputElement>) => {
         const target = compositionTarget.current
         const current = latest.current
-        const stale = discardComposition.current || target.itemKey !== (current.itemKey ?? current.expected) || target.expected !== current.expected || current.disabled || current.submitDisabled
+        const stale = discardComposition.current || target.itemKey !== (current.itemKey ?? current.item.target) || target.expected !== current.item.target || current.disabled || current.submitDisabled
         composing.current = false; current.onComposingChange?.(false); commitEnterUntil.current = performance.now() + 80
         if (stale) { event.currentTarget.value = nativeBuffer.current; return }
         consumeNative(event.currentTarget.value)

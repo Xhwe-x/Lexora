@@ -53,7 +53,7 @@ test('persists mode and auto-next independently under a dedicated key', async ()
   fireEvent.click(screen.getByRole('button', { name: '切换自动下一题' }))
   fireEvent.click(screen.getByRole('button', { name: '切换提示' }))
 
-  await waitFor(() => expect(JSON.parse(localStorage.getItem(IMMERSIVE_PREFERENCES_KEY) ?? '{}')).toEqual({ mode: 'easy', autoNext: false, showHints: true }))
+  await waitFor(() => expect(JSON.parse(localStorage.getItem(IMMERSIVE_PREFERENCES_KEY) ?? '{}')).toEqual({ mode: 'easy', autoNext: false, showHints: true, answerMode: 'follow' }))
   expect(localStorage.getItem('lexora.practice.ui.v1')).toBe(JSON.stringify({ soundEnabled: false }))
   expect(localStorage.getItem('lexora:active-session')).toBeNull()
   expect(localStorage.getItem('lexora:word-progress')).toBeNull()
@@ -65,4 +65,12 @@ test('restores persisted preferences without importing unrelated fields', () => 
 
   expect(screen.getByLabelText('沉浸模式').textContent).toBe('hard')
   expect(screen.getByLabelText('自动下一题').textContent).toBe('false')
+})
+
+test('persists the follow default and reads answer mode only from the dedicated key', () => {
+  localStorage.setItem('lexora.practice.ui.v1', JSON.stringify({ answerMode: 'free', mode: 'hard' }))
+  expect(readImmersivePreferences().answerMode).toBe('follow')
+
+  localStorage.setItem(IMMERSIVE_PREFERENCES_KEY, JSON.stringify({ mode: 'normal', autoNext: true, answerMode: 'free' }))
+  expect(readImmersivePreferences()).toMatchObject({ mode: 'normal', autoNext: true, answerMode: 'free' })
 })

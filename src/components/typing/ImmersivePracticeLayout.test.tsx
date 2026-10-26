@@ -272,11 +272,13 @@ test('recent drawer owns focus, traps Tab, closes on Escape, and composition blo
   const input = screen.getByRole('textbox', { name: '输入英文单词' })
 
   fireEvent.compositionStart(input)
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await user.click(screen.getByRole('button', { name: '更多操作' }))
   expect(screen.queryByRole('dialog', { name: '最近手动作答' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: '更多操作' })).toBeNull()
   fireEvent.compositionEnd(input)
 
-  await user.click(screen.getByRole('button', { name: '最近手动作答' }))
+  await user.click(screen.getByRole('button', { name: '更多操作' }))
+  await user.click(await screen.findByRole('button', { name: '最近手动作答' }))
   const dialog = screen.getByRole('dialog', { name: '最近手动作答' })
   expect(document.activeElement).toBe(dialog)
   fireEvent.keyDown(dialog, { key: 'Tab' })

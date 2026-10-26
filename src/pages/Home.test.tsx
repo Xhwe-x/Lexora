@@ -1,6 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import App from '../App'
+import { Sidebar, type Page } from '../components/Sidebar'
+import { Review } from '../components/Review'
+import { My } from './My'
+import { STORAGE_KEYS } from '../lib/storageKeys'
+import { todayKey } from '../lib/calendar'
+import { navigateApp, openAppMenu, openCourseConfiguration } from '../phase1TestUtils'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { Home } from './Home'
 import type { PlacementProfile } from '../learning/placement'
 import type { LearningDayRecord } from '../learning/learningHistory'
@@ -27,19 +34,21 @@ function typingWord(index: number, level: Word['level'] = 'A1'): Word {
 const sixTypingWords = Array.from({ length: 6 }, (_, index) => typingWord(index + 1))
 const groupedTypingWords = [...Array.from({ length: 10 }, (_, index) => typingWord(index + 1)), typingWord(11, 'B1')]
 
-test('Home exposes the active daily session as the primary resume CTA', async () => {
-  const user = userEvent.setup()
-  const onResume = vi.fn()
-  render(<Home dueCount={2} newWords={[]} progress={{}} completedToday={false} placementProfile={placementProfile} activeSession={{ version: 1, id: 'daily', date: '2026-08-30', mode: 'daily', queue: [], coreTotal: 18, completedCore: 6, step: 6, results: {}, startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:10:00.000Z' }} onResume={onResume} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined}/> )
-  const button = screen.getByRole('button', { name: '继续练习' })
-  await user.click(button)
-  expect(onResume).toHaveBeenCalledTimes(1)
+test('Home automatically resumes the active daily session instead of creating a manual queue', async () => {
+  const snapshot = seedHomeSession('daily')
+  render(<App />)
+  await waitFor(() => {
+    const restored = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
+    expect(restored.id).toBe(snapshot.id)
+    expect(restored.mode).toBe('daily')
+    expect(restored.queue).toEqual(snapshot.queue)
+  })
 })
 
-test('Home shows the due count in both daily and review entry labels', () => {
-  render(<Home dueCount={3} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onGoReview={() => undefined} />)
-  expect(screen.getByRole('button', { name: /3 个待复习/ })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '复习巩固（3）' })).toBeTruthy()
+test('due counts remain visible in Review after supporting content moves off Home', () => {
+  render(<Review allWords={sixTypingWords} progress={{}} history={[]} dueWords={sixTypingWords.slice(0, 3)} readerInteractions={[]} onStart={() => undefined} onGoReader={() => undefined} onGoWords={() => undefined}/>)
+  expect(screen.getByRole('heading', { name: '3 个词现在值得复习' })).toBeTruthy()
+  expect(screen.getByText(/3 个到期/)).toBeTruthy()
 })
 
 test('Home starts direct word typing without placement and forwards level and count', async () => {
@@ -106,61 +115,54 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
   expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 6, 0)
 })
 
-test('Home resumes an active snapshot instead of replacing it with a new typing launch', async () => {
+test('the course drawer respects an existing snapshot instead of replacing it with a typing launch', async () => {
   const user = userEvent.setup()
-  const onResume = vi.fn()
-  const onStartTyping = vi.fn()
-  render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} activeSession={{ version: 1, id: 'typing-session', date: '2026-09-08', mode: 'review', queue: [], coreTotal: 2, completedCore: 1, step: 1, results: {}, startedAt: '2026-09-08T10:00:00.000Z', updatedAt: '2026-09-08T10:01:00.000Z' }} onResume={onResume} onStartTyping={onStartTyping} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined}/>)
-
-  await user.click(screen.getByRole('button', { name: '继续练习' }))
-
-  expect(onResume).toHaveBeenCalledTimes(1)
-  expect(onStartTyping).not.toHaveBeenCalled()
+  const snapshot = seedHomeSession('review')
+  render(<App />)
+  await openCourseConfiguration(user)
+  await user.click(screen.getByRole('button', { name: '练习这一组单词' }))
+  const restored = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
+  expect(restored.id).toBe(snapshot.id)
+  expect(restored.queue).toEqual(snapshot.queue)
 })
 
-test('Home renders the current practice heading without legacy date copy', () => {
-  render(<Home now={new Date(2026, 8, 7, 9, 30)} dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} />)
-
-  expect(screen.getByRole('heading', { level: 1, name: '练习' })).toBeTruthy()
+test('course configuration has an accessible name without the old dashboard or date copy', () => {
+  render(<Home now={new Date(2026, 8, 7, 9, 30)} dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined}/>)
+  expect(screen.getByRole('region', { name: '课程与练习设置' })).toBeTruthy()
   expect(screen.queryByText(/2026/)).toBeNull()
+  expect(screen.queryByRole('textbox')).toBeNull()
 })
 
-test('Home module controls route to the existing learning pages', async () => {
+test('the navigation drawer retains all supporting learning destinations', async () => {
   const user = userEvent.setup()
-  const onGoWords = vi.fn()
-  const onGoReader = vi.fn()
-  const onGoReview = vi.fn()
-  const onGoMy = vi.fn()
-  render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onGoWords={onGoWords} onGoReader={onGoReader} onGoReview={onGoReview} onGoMy={onGoMy} />)
-
-  await user.click(screen.getByRole('button', { name: '单词学习' }))
-  await user.click(screen.getByRole('button', { name: '阅读练习' }))
-  await user.click(screen.getByRole('button', { name: '复习巩固' }))
-  await user.click(screen.getByRole('button', { name: '学习统计' }))
-
-  expect(onGoWords).toHaveBeenCalledTimes(1)
-  expect(onGoReader).toHaveBeenCalledTimes(1)
-  expect(onGoReview).toHaveBeenCalledTimes(1)
-  expect(onGoMy).toHaveBeenCalledTimes(1)
+  const onChange = vi.fn()
+  render(<Sidebar page="home" onChange={onChange}/>)
+  for (const [label, page] of [['单词学习', 'words'], ['阅读练习', 'reader'], ['复习巩固', 'review'], ['学习统计 / 全局设置', 'my']] as const) {
+    await openAppMenu(user)
+    await user.click(screen.getByRole('button', { name: label }))
+    expect(onChange).toHaveBeenLastCalledWith(page satisfies Page)
+  }
+  expect(onChange).toHaveBeenCalledTimes(4)
 })
 
-test('Home starts a first session when there is no placement profile', async () => {
+test('the drawer can start the first guided session without replacing the default typing UI', async () => {
   const user = userEvent.setup()
-  const onStart = vi.fn()
-  render(<Home dueCount={0} newWords={[]} progress={{}} completedToday={false} onStart={onStart} onReview={() => undefined} onSettings={() => undefined} />)
-
-  await user.click(screen.getByRole('button', { name: /开始第一次学习/ }))
-  expect(onStart).toHaveBeenCalledTimes(1)
+  render(<App />)
+  expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
+  await openAppMenu(user)
+  await user.click(screen.getByRole('button', { name: '每日学习 / 继续进度' }))
+  await waitFor(() => expect(window.location.hash).toBe('#/placement'))
 })
 
-test('Home offers free review after today is complete', async () => {
+test('free review stays reachable without changing an already completed daily plan', async () => {
   const user = userEvent.setup()
-  const onReview = vi.fn()
-  render(<Home dueCount={0} newWords={[]} progress={{}} completedToday placementProfile={placementProfile} onStart={() => undefined} onReview={onReview} onSettings={() => undefined} />)
-
-  const button = screen.getByRole('button', { name: /自由复习/ })
-  await user.click(button)
-  expect(onReview).toHaveBeenCalledTimes(1)
+  const completion = JSON.stringify({ date: todayKey(), completed: true })
+  localStorage.setItem(STORAGE_KEYS.dailyCompletion, completion)
+  localStorage.setItem(STORAGE_KEYS.dailyPlan, JSON.stringify({ date: todayKey(), count: 10, wordIds: ['ability'] }))
+  render(<App />)
+  await navigateApp(user, 'review')
+  expect(await screen.findByRole('heading', { name: '让所学的知识，留在记忆里' })).toBeTruthy()
+  expect(localStorage.getItem(STORAGE_KEYS.dailyCompletion)).toBe(completion)
 })
 
 test('Home disables an empty word pool and recovers to all levels', async () => {
@@ -189,7 +191,7 @@ test('Home sends the selected word-only group to the manual practice entry', asy
   const existingProgress = { status: 'learning' as const, correct: 4, wrong: 1, correctStreak: 2, nextReviewAt: '2099-01-01T00:00:00.000Z', lastReviewedAt: '2026-10-01T00:00:00.000Z' }
   render(<Home dueCount={0} newWords={[]} allWords={group} progress={{ [group[0].id]: existingProgress }} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartManualPractice={onStartManualPractice}/>)
 
-  await user.click(screen.getByRole('button', { name: '词库补练' }))
+  await user.click(screen.getByRole('button', { name: '练习这一组单词' }))
 
   expect(onStartManualPractice).toHaveBeenCalledTimes(1)
   expect(onStartManualPractice).toHaveBeenCalledWith(group.map(word => word.id))
@@ -202,25 +204,44 @@ test('Home keeps the manual entry available while an active session is present f
   const group = [typingWord(1)]
   render(<Home dueCount={0} newWords={[]} allWords={group} progress={{}} completedToday={false} activeSession={activeSession} onResume={() => undefined} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} onStartManualPractice={onStartManualPractice}/> )
 
-  await user.click(screen.getByRole('button', { name: '词库补练' }))
+  await user.click(screen.getByRole('button', { name: '练习这一组单词' }))
 
   expect(onStartManualPractice).toHaveBeenCalledWith([group[0].id])
-  expect(screen.getByRole('button', { name: '继续练习' })).toBeTruthy()
+  expect(activeSession.id).toBe('active-review')
+  expect(screen.queryByRole('textbox')).toBeNull()
 })
 
-test('Home marks only days with learning evidence as active in the current week', () => {
+test('the statistics page retains evidence-based weekly activity after Home is folded', () => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date(2026, 8, 9, 9, 30))
   const learningHistory: LearningDayRecord[] = [
     { date: '2026-09-07', coreExercises: 1, reviewEvents: 0, learnedWordIds: [], readerWordIds: [] },
     { date: '2026-09-08', coreExercises: 0, reviewEvents: 0, learnedWordIds: [], readerWordIds: [] },
     { date: '2026-09-09', coreExercises: 0, reviewEvents: 0, learnedWordIds: ['word-1'], readerWordIds: [] }
   ]
-  render(<Home now={new Date(2026, 8, 9, 9, 30)} dueCount={0} newWords={[]} progress={{}} learningHistory={learningHistory} completedToday={false} onStart={() => undefined} onReview={() => undefined} onSettings={() => undefined} />)
-
-  const monday = screen.getByText('7', { selector: 'b' }).parentElement
-  const tuesday = screen.getByText('8', { selector: 'b' }).parentElement
-  const wednesday = screen.getByText('9', { selector: 'b' }).parentElement
-  expect(monday?.className).toContain('is-active')
-  expect(tuesday?.className).not.toContain('is-active')
-  expect(wednesday?.className).toContain('is-active')
-  expect(wednesday?.className).toContain('is-today')
+  render(<My allWords={[]} progress={{}} reviewHistory={[]} learningHistory={learningHistory} dailyCount={8} maxDaily={20} onCount={() => undefined} onReset={() => undefined} onStartToday={() => undefined} onGoReader={() => undefined}/>)
+  const days = document.querySelector('.weekStrip')!.children
+  expect(days[0].classList.contains('active')).toBe(true)
+  expect(days[1].classList.contains('active')).toBe(false)
+  expect(days[2].classList.contains('active')).toBe(true)
+  expect(days[2].classList.contains('selected')).toBe(true)
 })
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  vi.useRealTimers()
+  window.history.replaceState(null, '', location.pathname + '#/')
+})
+
+function seedHomeSession(mode: 'daily' | 'review') {
+  const snapshot = {
+    version: 1, id: `existing-home-${mode}`, date: todayKey(), mode,
+    reviewReason: mode === 'review' ? 'manual' : 'scheduled',
+    queue: [{ id: 'existing-ability', wordId: 'ability', exerciseType: 'typing', source: mode === 'daily' ? 'due' : 'practice', reviewReason: mode === 'review' ? 'manual' : 'scheduled', skill: 'recall', attempt: 0, earliestStep: 0, core: true }],
+    coreTotal: 1, completedCore: 0, step: 0, results: {},
+    startedAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:01:00.000Z'
+  }
+  localStorage.setItem(STORAGE_KEYS.activeSession, JSON.stringify(snapshot))
+  return snapshot
+}

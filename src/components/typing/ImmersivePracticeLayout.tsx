@@ -1,5 +1,5 @@
-import { AlarmClock, ArrowLeft, ArrowRight, BookOpen, CircleHelp, Columns2, List, LockKeyhole, Maximize2, Menu, MoreHorizontal, Repeat2, RotateCcw, Settings2, Shuffle, Volume2 } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { AlarmClock, ArrowLeft, ArrowRight, LockKeyhole, Menu, MoreHorizontal, Repeat2, Settings2, Volume2 } from 'lucide-react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { setSpeechRate, speakWithRequest } from '../../lib/speech'
 import { useImmersivePreferences } from '../../features/typing/immersivePreferences'
@@ -7,6 +7,7 @@ import { ImmersivePracticePanels, type AudioPreferences, type ImmersivePanel } f
 import { useImmersivePractice, type PracticeEntry } from './useImmersivePractice'
 import { usePracticePreferences } from './usePracticePreferences'
 import { ImmersivePracticeContext, useImmersivePracticeController, type ImmersivePracticeController, type ImmersiveProgress, type ImmersiveStageActions } from './ImmersivePracticeContext'
+import { typingShortcutAction, typingShortcutLabels } from './typingShortcutBindings'
 import { WordTypingInput } from './WordTypingInput'
 import type { ImmersiveAttemptMeta, ImmersiveTyperActions } from './SentenceTyper'
 import { SentenceReadingPanel } from './SentenceReadingPanel'
@@ -41,7 +42,6 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
   const [elapsed, setElapsed] = useState(0)
   const elapsedStartedAt = useRef(Date.now())
   const elapsedCarry = useRef(0)
-  const [full, setFull] = useState(false)
   const [notice, setNotice] = useState('')
   const [completedReview, setCompletedReview] = useState(false)
   const [activeInput, setActiveInput] = useState<{ text: string; zh?: string; sourceWordId?: string } | undefined>(undefined)
@@ -52,6 +52,7 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
   const activeInputRef = useRef<{ text: string; zh?: string; sourceWordId?: string } | undefined>(undefined)
   const root = useRef<HTMLElement>(null)
   const [portal] = useState(() => document.createElement('div'))
+  const keyOwner = useRef<(event: globalThis.KeyboardEvent) => void>(() => undefined)
   const formalEntry: PracticeEntry = { id, text: expected, zh: chinese, type, ...(sourceWordId ? { sourceWordId } : {}) }
   const entries = suppliedEntries?.length ? suppliedEntries : [formalEntry]
   const selected = temporary !== null ? entries[temporary] ?? formalEntry : formalEntry
@@ -87,6 +88,22 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     const timer = window.setInterval(update, 1000)
     return () => window.clearInterval(timer)
   }, [panel])
+  keyOwner.current = event => {
+    if (event.defaultPrevented || panel || paused || composingRef.current || event.isComposing || event.keyCode === 229 || event.repeat) return
+    actionsRef.current?.keyDown(event)
+    if (event.defaultPrevented) return
+    const editable = event.target instanceof HTMLElement && Boolean(event.target.closest('input, textarea, select, [contenteditable="true"], [data-reading-edit-control]'))
+    if (editable && !event.ctrlKey && !event.metaKey && !event.altKey) return
+    const shortcut = typingShortcutAction(event)
+    // Reading and non-typing stages retain their native Enter button handlers.
+    if (shortcut === 'check' && !stageActionsRef.current && !completedReview && !actionsRef.current) return
+    if (shortcut && !(shortcut === 'check' && editable && !stageActionsRef.current)) { event.preventDefault(); action(shortcut); return }
+    if (event.ctrlKey || event.metaKey || event.altKey || editable) return
+    if (event.key === 'ArrowLeft') { event.preventDefault(); navigate('previous') }
+    else if (event.key === 'ArrowRight') { event.preventDefault(); if (stageActionsRef.current) action('check'); else nextAction() }
+
+  }
+  useEffect(() => { const onKeyDown = (event: globalThis.KeyboardEvent) => keyOwner.current(event); document.addEventListener('keydown', onKeyDown, true); return () => document.removeEventListener('keydown', onKeyDown, true) }, [])
   useEffect(() => {
     committed.current = temporary === null && submitted
     pendingMeta.current = undefined
@@ -95,11 +112,6 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     setCompletedReview(false)
   }, [id, temporary, repeat])
   useEffect(() => { if (submitted && temporary === null) committed.current = true }, [submitted])
-  useEffect(() => {
-    const changed = () => setFull(document.fullscreenElement === root.current)
-    document.addEventListener('fullscreenchange', changed)
-    return () => document.removeEventListener('fullscreenchange', changed)
-  }, [])
   useEffect(() => { setSpeechRate(audio.speechRate) }, [audio.speechRate])
   function refocus() { window.setTimeout(() => { if (stageActionsRef.current) stageActionsRef.current.focus?.(); else actionsRef.current?.focus() }, 0) }
   function close() { setPanel(null); refocus() }
@@ -201,28 +213,20 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     onAutoAdvance: () => { if (temporary !== null) temporaryNext('next'); else if (committed.current) onNavigate?.('next') },
     onMark: mark, onPlay: play, onCompletionPlay: () => { if (audio.autoPronounce) play() }, onComposingChange: value => { composingRef.current = value }, onCompleteStateChange: setCompletedReview, registerActiveInput, registerStageActions
   }
-  function keyDown(event: KeyboardEvent<HTMLElement>) {
-    if (event.defaultPrevented || panel || paused || composingRef.current || event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return
-    if ((event.target as HTMLElement).closest('input, textarea, select, [contenteditable="true"], [data-reading-edit-control]')) return
-    const shortcuts: Record<string, () => void> = { "ctrl+'": () => action('play'), 'ctrl+m': () => action('mastered'), 'ctrl+n': () => action('new'), 'ctrl+;': () => action('reveal'), arrowleft: () => navigate('previous'), arrowright: () => stageActionsRef.current ? action('check') : nextAction(), enter: () => action('check') }
-    const name = (event.ctrlKey || event.metaKey) ? `ctrl+${event.key.toLowerCase()}` : event.key.toLowerCase()
-    if (shortcuts[name] && !(name === 'enter' && (event.target as HTMLElement).closest('button, summary'))) { event.preventDefault(); shortcuts[name]() }
-  }
   const actionState = {
     checkLabel: stageActions?.checkLabel ?? (completedReview ? '下一题' : '提交'),
     revealLabel: stageActions?.revealLabel ?? (completedReview ? '再来一次' : '显示答案'),
     canReveal: stageActions ? Boolean(stageActions.reveal ?? stageActions.reset) : true
   }
-  const tools = [[Settings2, '练习设置', () => open('settings')], [BookOpen, '练习标记书', () => open('marks')], [List, '最近手动作答', () => open('recent')], [BookOpen, '结构品读', () => open('reading')], [Shuffle, '乱序临时练习', () => action('shuffle')], [Columns2, '分栏对照', () => open('compare')], [RotateCcw, '重练当前句', () => action('repeat')], [CircleHelp, '快捷键帮助', () => open('help')], [Maximize2, full ? '退出全屏' : '进入全屏', () => action('fullscreen')]] as const
   const fallbackReading = selected.type === 'word' ? <div className="immersiveWordReading"><h3 lang="en">{selected.text}</h3><p>{selected.zh}</p></div> : <SentenceReadingPanel key={selected.id} sentence={selected.text} chinese={selected.zh} analysis={getExampleAnalysis(selected.text)} displaySentenceInitial={selected.type === 'sentence'}/>
-  return createPortal(<ImmersivePracticeContext.Provider value={controller}><section ref={root} className="immersivePractice" aria-label={`${title} 沉浸式拼写`} onKeyDown={keyDown}>
+  return createPortal(<ImmersivePracticeContext.Provider value={controller}><section ref={root} className="immersivePractice" aria-label={`${title} 沉浸式拼写`}>
     <div className="immersiveChrome" inert={Boolean(panel)}>
-      <header className="immersiveTopbar"><div className="immersiveCourse"><button type="button" title="课程菜单" aria-label="课程菜单" onClick={() => open('menu')}><Menu size={20}/></button><span>{title}</span><small>（{actualOrdinal} / {actualTotal}）</small></div><div className="immersiveTools">{tools.map(([Icon, label, callback]) => <button key={label} type="button" title={label} aria-label={label} onClick={callback}><Icon size={20}/></button>)}<button className="immersiveMore" type="button" title="更多操作" aria-label="更多操作" onClick={() => open('more')}><MoreHorizontal size={20}/></button></div><div className="immersiveProgress" role="progressbar" aria-label={`当前题序 ${actualOrdinal} / ${actualTotal}`} aria-valuemin={0} aria-valuemax={actualTotal} aria-valuenow={actualOrdinal}><i style={{ transform: `scaleX(${actualOrdinal / Math.max(1, actualTotal)})` }}/></div></header>
-      <div className="immersiveMetrics"><div className="immersiveMetricsLeft"><AlarmClock size={18}/><time>{String(Math.floor(elapsed / 3600)).padStart(2, '0')}:{String(Math.floor(elapsed / 60) % 60).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}</time><strong>{typedCount}</strong><span>键入</span><span>{errors} 错误</span></div><div className="immersiveModeTools"><button type="button" title="切换练习模式" onClick={() => { stored.setMode(stored.preferences.mode === 'easy' ? 'normal' : stored.preferences.mode === 'normal' ? 'hard' : 'easy'); refocus() }}><LockKeyhole size={18}/>{stored.preferences.mode === 'easy' ? '简单' : stored.preferences.mode === 'normal' ? '普通' : '困难'}</button><span title="每分钟正确键入字符">{cpm} CPM</span><button type="button" title="重练当前句" aria-label="重练当前句" onClick={() => action('repeat')}><Repeat2 size={18}/></button><button type="button" title="完成后自动朗读开关" aria-label="完成后自动朗读开关" aria-pressed={audio.autoPronounce} onClick={() => { audio.setAutoPronounce(!audio.autoPronounce); refocus() }}><Volume2 size={18}/></button></div></div>
-      <main className="immersiveMain"><div className="immersivePracticeNotice">{temporary !== null && <><span>临时练习 · 不改变正式测试结果</span><button type="button" onClick={() => action('return')}>返回正式进度</button></>}{notice && <p role="status">{notice}</p>}{status}</div><div className="immersivePromptGroup"><p className="immersiveChinese">{promptEntry.zh || selected.zh}</p>{temporary !== null ? <TemporaryPractice key={practiceKey} entry={selected} nonce={repeat} onAutoAdvance={() => temporaryNext('next')}/> : <Fragment>{children}</Fragment>}<p className={`immersivePreviousAnswer${previousAnswer === undefined ? ' is-empty' : ''}${temporary !== null ? ' is-temporary' : ''}`}><span>刚才的答案</span><span lang="en">{previousAnswer || '（未输入）'}</span></p></div></main>
-      <footer className="immersiveFooter"><button type="button" title="上一句临时练习" aria-label="上一句临时练习" onClick={() => navigate('previous')}><ArrowLeft size={24}/></button><div className="immersiveFooterKeys"><button type="button" onClick={() => action('play')}><kbd>Ctrl + '</kbd><span>发音</span></button><button type="button" onClick={() => action('mastered')}><kbd>Ctrl + M</kbd><span>练习掌握</span></button><button type="button" onClick={() => action('new')}><kbd>Ctrl + N</kbd><span>练习生词</span></button><button type="button" onClick={() => action('check')}><kbd>Enter</kbd><span>{actionState.checkLabel}</span></button><button type="button" disabled={!actionState.canReveal} onClick={() => action('reveal')}><kbd>Ctrl + ;</kbd><span>{actionState.revealLabel}</span></button></div><button type="button" title="确认并前进" aria-label="确认并前进" onClick={() => stageActionsRef.current ? action('check') : nextAction()}><ArrowRight size={24}/></button></footer>
+      <header className="immersiveTopbar"><div className="immersiveCourse"><button type="button" title="课程菜单" aria-label="课程菜单" onClick={() => open('menu')}><Menu size={20}/></button><span>{title}</span><small>（{actualOrdinal} / {actualTotal}）</small></div><div className="immersiveTools"><button type="button" title="练习设置" aria-label="练习设置" onClick={() => open('settings')}><Settings2 size={20}/></button><button className="immersiveMore" type="button" title="更多操作" aria-label="更多操作" onClick={() => open('more')}><MoreHorizontal size={20}/></button></div><div className="immersiveProgress" role="progressbar" aria-label={`当前题序 ${actualOrdinal} / ${actualTotal}`} aria-valuemin={0} aria-valuemax={actualTotal} aria-valuenow={actualOrdinal}><i style={{ transform: `scaleX(${actualOrdinal / Math.max(1, actualTotal)})` }}/></div></header>
+      <div className="immersiveMetrics"><div className="immersiveMetricsLeft"><AlarmClock size={18}/><time>{String(Math.floor(elapsed / 3600)).padStart(2, '0')}:{String(Math.floor(elapsed / 60) % 60).padStart(2, '0')}:{String(elapsed % 60).padStart(2, '0')}</time><strong>{typedCount}</strong><span>键入</span><span>{errors} 错误</span><span title="每分钟正确键入字符">{cpm} CPM</span></div><div className="immersiveModeTools"><button type="button" title="切换练习模式" onClick={() => { stored.setMode(stored.preferences.mode === 'easy' ? 'normal' : stored.preferences.mode === 'normal' ? 'hard' : 'easy'); refocus() }}><LockKeyhole size={18}/>{stored.preferences.mode === 'easy' ? '简单' : stored.preferences.mode === 'normal' ? '普通' : '困难'}</button><button type="button" title="重练当前句" aria-label="重练当前句" onClick={() => action('repeat')}><Repeat2 size={18}/></button><button type="button" title="完成后自动朗读开关" aria-label="完成后自动朗读开关" aria-pressed={audio.autoPronounce} onClick={() => { audio.setAutoPronounce(!audio.autoPronounce); refocus() }}><Volume2 size={18}/></button></div></div>
+      <main className="immersiveMain"><div className="immersivePracticeNotice">{temporary !== null && <><span>{notice || '临时练习 · 不改变正式测试结果'}</span><button type="button" onClick={() => action('return')}>返回正式进度</button></>}{notice && temporary === null && <span role="status">{notice}</span>}{status}</div><div className="immersivePromptGroup"><p className="immersiveChinese">{promptEntry.zh || selected.zh}</p>{temporary !== null ? <TemporaryPractice key={practiceKey} entry={selected} nonce={repeat} onAutoAdvance={() => temporaryNext('next')}/> : <Fragment>{children}</Fragment>}<p className={`immersivePreviousAnswer${previousAnswer === undefined ? ' is-empty' : ''}${temporary !== null ? ' is-temporary' : ''}`}><span>刚才的答案</span><span lang="en">{previousAnswer || '（未输入）'}</span></p></div></main>
+      <footer className="immersiveFooter"><button type="button" title="上一句临时练习" aria-label="上一句临时练习" onClick={() => navigate('previous')}><ArrowLeft size={24}/></button><div className="immersiveFooterKeys"><button type="button" onClick={() => action('play')}><kbd>{typingShortcutLabels.play}</kbd><span>发音</span></button><button type="button" onClick={() => action('mastered')}><kbd>{typingShortcutLabels.mastered}</kbd><span>练习掌握</span></button><button type="button" onClick={() => action('new')}><kbd>{typingShortcutLabels.new}</kbd><span>练习生词</span></button><button type="button" onClick={() => action('check')}><kbd>{typingShortcutLabels.check}</kbd><span>{actionState.checkLabel}</span></button><button type="button" disabled={!actionState.canReveal} onClick={() => action('reveal')}><kbd>{typingShortcutLabels.reveal}</kbd><span>{actionState.revealLabel}</span></button></div><button type="button" title="确认并前进" aria-label="确认并前进" onClick={() => stageActionsRef.current ? action('check') : nextAction()}><ArrowRight size={24}/></button></footer>
     </div>
-    <ImmersivePracticePanels panel={panel} onClose={close} marks={practice.marks} entries={entries} onSelect={select} recentAttempts={recentAttempts} reading={temporary === null ? reading ?? fallbackReading : fallbackReading} expected={selected.text} draft={draft} preferences={stored.preferences} setAutoNext={stored.setAutoNext} setShowHints={stored.setShowHints} audio={audio} actionState={actionState} onAction={action} onExit={onExit} onPanel={target => { close(); window.setTimeout(() => open(target), 0) }}/>
+    <ImmersivePracticePanels panel={panel} onClose={close} marks={practice.marks} entries={entries} onSelect={select} recentAttempts={recentAttempts} reading={temporary === null ? reading ?? fallbackReading : fallbackReading} expected={selected.text} draft={draft} preferences={stored.preferences} setAutoNext={stored.setAutoNext} setShowHints={stored.setShowHints} setAnswerMode={stored.setAnswerMode} audio={audio} actionState={actionState} onAction={action} onExit={onExit} onPanel={target => { close(); window.setTimeout(() => open(target), 0) }}/>
   </section></ImmersivePracticeContext.Provider>, portal)
 }
 
