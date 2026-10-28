@@ -104,6 +104,12 @@ npm run build
 
 也可以用 `npm run verify` 顺序执行以上检查。历史 311 项基线为：ESLint、领域测试 145/145、服务端测试 9/9、模块测试 12/12，以及 30 个文件中的 145/145 Vitest 测试和 `tsc -b`/Vite 生产构建。2026-10-10 的打字阶段验证通过 ESLint、领域测试 154/154、服务端测试 9/9、模块测试 12/12、38 个文件中的 196/196 Vitest 测试，以及 `tsc -b`/Vite 生产构建；测试合计 371 项。这两项均为历史计数，不是当前计数。Phase 1 的最终已运行验证为 `npm run verify`（lint、领域 154、服务端 9、模块 12、40 个文件中的 248 个 Vitest 测试及生产构建，共 423 项测试）、`npx tsc -b --pretty false` 和 `git diff --check`；设备与截图未验证边界见 [Phase 1 验收记录](docs/TYPING_PHASE1_ACCEPTANCE.md)。Phase 2 的最终已运行验证为 `npm.cmd test -- src/pages/LearnSession.test.tsx`（14/14）、`npm.cmd run verify`（lint、领域 157、服务端 9、模块 12、44 个文件中的 266 个 Vitest 测试，以及 TypeScript/Vite 生产构建；共 444 项测试）和 `git diff --check`；其内容和设备边界见 [Phase 2 实施记录](docs/TYPING_PHASE2_IMPLEMENTATION.md)。这些是当前阶段的自动化证据，不代表人工语法审核、真实设备或所有浏览器情形已完成。没有单独的 `typecheck` 脚本，类型检查由 `build` 中的 `tsc -b` 执行。历史公开基线说明保留在 [打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)，本轮手动练习策略的范围、界面证据与限制见 [手动练习策略验收记录](docs/handoff/2026-10-08/MANUAL_PRACTICE_POLICY.md)，本轮界面证据与未验证边界在 [Apple Glass 验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)，本地备份的范围、截图与限制在 [Stage 0 本地备份实施记录](docs/STAGE0_BACKUP_IMPLEMENTATION.md)，当前打字阶段的完整边界见 [打字阶段实施记录](docs/TYPING_STAGE_IMPLEMENTATION.md)。
 
+## 桌面端（Tauri 2，验收中）
+
+已生成 Windows NSIS `embedBootstrapper` 安装器，并完成锁定构建；旧 offline 包已有有限原生运行、安装/卸载和业务会话重启持久化实证，新小包已验证既有 WebView2 环境的安装/卸载但未启动应用。窗口/全屏、TTS、原生视觉及干净 Windows 验收尚未完成，不能视为发布就绪。用户已确认名称 `Lexora` 和标识 `com.xhwe.lexora`；发布后不得随意改变该标识或 `http://tauri.localhost` origin。桌面端不启用 fs、shell、http 插件。开发与构建命令、产物哈希、当前工具链和验收清单见[桌面使用说明](docs/DESKTOP.md)。
+
+当前 Web 验证为 705 项；本轮同口径代码增删为 +303 / −5 行（覆盖 `src/`、`src-tauri/` 与根构建配置，不含锁文件、文档与图标）。历史 219→672→697→705 的计数来源、构建证据、已确认边界和未完成项见 [Phase 2 状态报告](docs/DESKTOP_PHASE2_STATUS.md)。
+
 ## 许可
 
 本项目代码采用 [MIT License](LICENSE)。第三方来源与许可边界见 [SOURCES.md](SOURCES.md)、[LICENSES/UPSTREAM-NOTICE.md](LICENSES/UPSTREAM-NOTICE.md) 和 [docs/LICENSE-NOTES.md](docs/LICENSE-NOTES.md)。

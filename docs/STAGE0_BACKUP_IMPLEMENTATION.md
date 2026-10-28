@@ -65,7 +65,7 @@
 
 ## VISUAL VERIFICATION
 
-在 IAB 的新 origin `http://127.0.0.1:4181` 做了真实浏览器验收。导出的 `C:/Users/Xh/Downloads/lexora-backup-2026-10-08.json` 为 697 bytes；已检查文件头且确认其中没有 token。下载监听 API 超时，但文件系统实际存在该文件，因此不能据此宣称导出失败。
+在 IAB 的新 origin `http://127.0.0.1:4181` 做了真实浏览器验收。导出的 `<DOWNLOADS>/lexora-backup-2026-10-08.json` 为 697 bytes；已检查文件头且确认其中没有 token。下载监听 API 超时，但文件系统实际存在该文件，因此不能据此宣称导出失败。
 
 该文件只含隔离测试地址的数据，不是用户常用地址的进度备份。验收后已移至未入库的 `.impeccable/review/backup-stage0-oct8/qa-export-2026-10-08.json`，避免与真实备份混淆；未删除用户文件。
 

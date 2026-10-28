@@ -35,7 +35,7 @@ export function getReviewModel(expected: string, chinese: string, sourceWordId?:
  * Converts only locally available review metadata into the new typing item.
  * Target slots remain derived from `target`; chunks are presentation-only.
  */
-export function toTypingItem(id: string, target: string, cue: string, sourceWordId?: string): Item {
+export function toTypingItem(id: string, target: string, cue: string, sourceWordId?: string, storedChunks?: readonly Chunk[]): Item {
   const model = getReviewModel(target, cue, sourceWordId)
   const chunks: Chunk[] = []
   if (!model.fallback) {
@@ -59,6 +59,6 @@ export function toTypingItem(id: string, target: string, cue: string, sourceWord
       }
     }
   }
-  return { id, cue: model.translation, target, ...(chunks.length ? { chunks } : {}) }
+  return { id, cue: model.translation, target, ...(storedChunks?.length ? { chunks: storedChunks } : chunks.length ? { chunks } : {}) }
 }
 

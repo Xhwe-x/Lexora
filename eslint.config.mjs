@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'node_modules/**', 'coverage/**', '*.config.mjs']
+    ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'src-tauri/target/**', '*.config.mjs']
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,

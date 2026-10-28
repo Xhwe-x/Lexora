@@ -1,5 +1,7 @@
 import { normalizeAnswer } from '../../learning/exercises'
 import { isCanonicalAssists, type AssistKind } from '../../learning/practiceEvidence'
+import { parseChunks } from '../typing/chunks'
+import type { Chunk } from '../typing/types'
 
 export type StudyType = 'word' | 'phrase' | 'sentence'
 export type StudyEntry = {
@@ -9,6 +11,7 @@ export type StudyEntry = {
   zh: string
   context?: string
   sourceWordId?: string
+  chunks?: readonly Chunk[]
 }
 export type StudyResult = {
   id: string
@@ -26,7 +29,7 @@ export type StudyRun = {
   stage: 'test' | 'results' | 'reading'
 }
 export type StudySnapshot = { version: 1; entries: StudyEntry[]; run?: StudyRun }
-export const STUDY_MAX_ENTRIES = 300
+export const STUDY_MAX_ENTRIES = 500
 export const STUDY_MAX_TEXT = 800
 export const STUDY_MAX_CONTEXT = 2000
 export const STUDY_MAX_ANSWER = 8000
@@ -56,14 +59,18 @@ function identifier(value: unknown): value is string {
   return text(value, 200) && !/\s/u.test(value) && Array.from(value).every(char => char.charCodeAt(0) >= 32)
 }
 export function parseStudyEntry(value: unknown): StudyEntry | null {
-  if (!record(value) || !onlyKeys(value, ['id', 'type', 'en', 'zh', 'context', 'sourceWordId'])) return null
-  if (!identifier(value.id) || !isStudyType(value.type) || !text(value.en, STUDY_MAX_TEXT) || !text(value.zh, STUDY_MAX_TEXT)) return null
+  if (!record(value) || !onlyKeys(value, ['id', 'type', 'en', 'zh', 'context', 'sourceWordId', 'chunks'])) return null
+  if (!identifier(value.id) || !isStudyType(value.type) || !text(value.en, STUDY_MAX_TEXT)
+    || (value.zh !== '' && !text(value.zh, STUDY_MAX_TEXT)) || (value.zh === '' && value.type !== 'word')) return null
   if (value.context !== undefined && !text(value.context, STUDY_MAX_CONTEXT)) return null
   if (value.sourceWordId !== undefined && !identifier(value.sourceWordId)) return null
+  const chunks = value.chunks === undefined ? undefined : parseChunks(value.chunks)
+  if (value.chunks !== undefined && !chunks) return null
   return {
     id: value.id, type: value.type, en: value.en, zh: value.zh,
     ...(value.context !== undefined ? { context: value.context } : {}),
-    ...(value.sourceWordId !== undefined ? { sourceWordId: value.sourceWordId } : {})
+    ...(value.sourceWordId !== undefined ? { sourceWordId: value.sourceWordId } : {}),
+    ...(chunks ? { chunks } : {})
   }
 }
 function parseEntries(value: unknown): StudyEntry[] | null {
@@ -112,16 +119,21 @@ export function parseStudySnapshot(value: unknown): StudySnapshot | null {
 export function studyKey(entry: Pick<StudyEntry, 'type' | 'en' | 'sourceWordId'>) {
   return JSON.stringify([entry.type, normalizeAnswer(entry.en), entry.sourceWordId ?? ''])
 }
-export function mergeStudyEntries(existing: StudyEntry[], incoming: StudyEntry[]) {
+export function mergeStudyEntries(existing: StudyEntry[], incoming: StudyEntry[], options?: { updateExisting?: boolean }) {
   const entries = [...existing]
-  const keys = new Set(existing.map(studyKey))
+  const keyIndex = new Map(existing.map((entry, index) => [studyKey(entry), index]))
   let duplicates = 0
   let overflow = 0
   for (const entry of incoming) {
     const key = studyKey(entry)
-    if (keys.has(key)) { duplicates += 1; continue }
+    const existingIndex = keyIndex.get(key)
+    if (existingIndex !== undefined) {
+      duplicates += 1
+      if (options?.updateExisting) entries[existingIndex] = { ...entry, id: entries[existingIndex].id }
+      continue
+    }
     if (entries.length >= STUDY_MAX_ENTRIES) { overflow += 1; continue }
-    keys.add(key)
+    keyIndex.set(key, entries.length)
     entries.push(entry)
   }
   return { entries, added: entries.length - existing.length, duplicates, overflow }

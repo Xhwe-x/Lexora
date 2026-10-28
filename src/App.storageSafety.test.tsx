@@ -2,12 +2,18 @@ import { navigateApp } from './phase1TestUtils'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { StrictMode } from 'react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { makeReaderDocument } from './features/reader/state'
 import { createArticleReviewPack } from './features/reader/reviewPack'
 import { defaultReaderContent } from './features/reader/catalog'
+import { seedCompletedOnboarding } from './phase1TestUtils'
+
+beforeEach(() => {
+  localStorage.clear()
+  seedCompletedOnboarding()
+})
 
 afterEach(() => {
   vi.useRealTimers()

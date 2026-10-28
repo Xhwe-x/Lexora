@@ -1,8 +1,9 @@
 import { useCallback, useMemo, useState } from 'react'
 import type { ImmersiveMode } from '../../features/typing/immersivePreferences'
 import type { ImmersiveAttemptMeta } from './SentenceTyper'
+import type { Chunk } from '../../features/typing/types'
 
-export type PracticeEntry = { id: string; text: string; zh: string; type: 'word' | 'phrase' | 'sentence'; sourceWordId?: string }
+export type PracticeEntry = { id: string; text: string; zh: string; type: 'word' | 'phrase' | 'sentence'; sourceWordId?: string; chunks?: readonly Chunk[] }
 export type ImmersiveMark = PracticeEntry & { kind: 'mastered' | 'new'; updatedAt: number }
 export type ImmersiveMetric = PracticeEntry & Pick<ImmersiveAttemptMeta, 'elapsedMs' | 'errors' | 'typedCount' | 'revealed'> & { mode: ImmersiveMode; updatedAt: number }
 const KEY = 'lexora.practice.immersive.meta.v1'

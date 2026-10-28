@@ -1,7 +1,12 @@
 import { screen } from '@testing-library/react'
 import type userEvent from '@testing-library/user-event'
+import { STORAGE_KEYS } from './lib/storageKeys'
 
 type User = ReturnType<typeof userEvent.setup>
+
+export function seedCompletedOnboarding() {
+  localStorage.setItem(STORAGE_KEYS.onboardingComplete, JSON.stringify(true))
+}
 
 export async function openAppMenu(user: User) {
   const trigger = screen.queryByRole('button', { name: '课程菜单' }) ?? screen.getByRole('button', { name: '打开导航菜单' })

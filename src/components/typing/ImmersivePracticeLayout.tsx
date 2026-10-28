@@ -2,9 +2,11 @@ import { AlarmClock, ArrowLeft, ArrowRight, LockKeyhole, Menu, MoreHorizontal, R
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { setSpeechRate, speakWithRequest } from '../../lib/speech'
+import { isDesktop } from '../../lib/platform'
 import { useImmersivePreferences } from '../../features/typing/immersivePreferences'
 import { ImmersivePracticePanels, type AudioPreferences, type ImmersivePanel } from './ImmersivePracticePanels'
 import { useImmersivePractice, type PracticeEntry } from './useImmersivePractice'
+import type { Chunk } from '../../features/typing/types'
 import { usePracticePreferences } from './usePracticePreferences'
 import { ImmersivePracticeContext, useImmersivePracticeController, type ImmersivePracticeController, type ImmersiveProgress, type ImmersiveStageActions } from './ImmersivePracticeContext'
 import { typingShortcutAction, typingShortcutLabels } from './typingShortcutBindings'
@@ -13,7 +15,7 @@ import type { ImmersiveAttemptMeta, ImmersiveTyperActions } from './SentenceType
 import { SentenceReadingPanel } from './SentenceReadingPanel'
 import { getExampleAnalysis } from '../../features/sentences/exampleAnalysis'
 
-type Props = { id: string; title: string; chinese: string; expected: string; type?: PracticeEntry['type']; sourceWordId?: string; completed?: number; total?: number; children: ReactNode; onPlay?: () => void; onNavigate?: (direction: 'previous' | 'next') => void; onExit?: () => void; reading?: ReactNode; entries?: readonly PracticeEntry[]; audioPreferences?: AudioPreferences; status?: ReactNode; paused?: boolean; submitted?: boolean; previousAnswer?: string; recentAttempts?: ReactNode }
+type Props = { id: string; title: string; chinese: string; expected: string; type?: PracticeEntry['type']; sourceWordId?: string; chunks?: readonly Chunk[]; completed?: number; total?: number; children: ReactNode; onPlay?: () => void; onNavigate?: (direction: 'previous' | 'next') => void; onExit?: () => void; reading?: ReactNode; entries?: readonly PracticeEntry[]; audioPreferences?: AudioPreferences; status?: ReactNode; paused?: boolean; submitted?: boolean; previousAnswer?: string; recentAttempts?: ReactNode }
 type PracticeAction = 'play' | 'mastered' | 'new' | 'reveal' | 'check' | 'repeat' | 'shuffle' | 'fullscreen' | 'return'
 export function ImmersivePracticeLayout(props: Props) {
   const owner = useImmersivePracticeController()
@@ -23,9 +25,9 @@ export function ImmersivePracticeLayout(props: Props) {
 function DefaultAudioLayout(props: Props) { const audio = usePracticePreferences(); return <PracticeLayout {...props} audio={audio}/> }
 function TemporaryPractice({ entry, nonce, onAutoAdvance }: { entry: PracticeEntry; nonce: number; onAutoAdvance: () => void }) {
   const [answer, setAnswer] = useState('')
-  return <WordTypingInput key={`${entry.id}:${nonce}`} immersive localPractice value={answer} expected={entry.text} displaySentenceInitial={entry.type === 'sentence'} reviewChinese={entry.zh} sourceWordId={entry.sourceWordId} itemKey={`${entry.id}:${nonce}`} punctuationOptional={entry.type !== 'word'} label={`输入英文${entry.type === 'word' ? '单词' : '句子'}`} usedAssists={[]} helpers={{ length: false, firstLetter: false, liveColor: false }} onChange={setAnswer} onSubmit={() => true} onAutoAdvance={onAutoAdvance} onReveal={() => undefined} onAssistShown={() => undefined}/>
+  return <WordTypingInput key={`${entry.id}:${nonce}`} immersive localPractice value={answer} expected={entry.text} displaySentenceInitial={entry.type === 'sentence'} reviewChinese={entry.zh} sourceWordId={entry.sourceWordId} chunks={entry.chunks} itemKey={`${entry.id}:${nonce}`} punctuationOptional={entry.type !== 'word'} label={`输入英文${entry.type === 'word' ? '单词' : '句子'}`} usedAssists={[]} helpers={{ length: false, firstLetter: false, liveColor: false }} onChange={setAnswer} onSubmit={() => true} onAutoAdvance={onAutoAdvance} onReveal={() => undefined} onAssistShown={() => undefined}/>
 }
-function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWordId, completed = 0, total = 1, children, onPlay, onNavigate, onExit, reading, entries: suppliedEntries, audio, status, paused = false, submitted = false, previousAnswer, recentAttempts }: Props & { audio: AudioPreferences }) {
+function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWordId, chunks, completed = 0, total = 1, children, onPlay, onNavigate, onExit, reading, entries: suppliedEntries, audio, status, paused = false, submitted = false, previousAnswer, recentAttempts }: Props & { audio: AudioPreferences }) {
   const stored = useImmersivePreferences()
   const practice = useImmersivePractice()
   const actionsRef = useRef<ImmersiveTyperActions | null>(null)
@@ -53,7 +55,7 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
   const root = useRef<HTMLElement>(null)
   const [portal] = useState(() => document.createElement('div'))
   const keyOwner = useRef<(event: globalThis.KeyboardEvent) => void>(() => undefined)
-  const formalEntry: PracticeEntry = { id, text: expected, zh: chinese, type, ...(sourceWordId ? { sourceWordId } : {}) }
+  const formalEntry: PracticeEntry = { id, text: expected, zh: chinese, type, ...(sourceWordId ? { sourceWordId } : {}), ...(chunks?.length ? { chunks } : {}) }
   const entries = suppliedEntries?.length ? suppliedEntries : [formalEntry]
   const selected = temporary !== null ? entries[temporary] ?? formalEntry : formalEntry
   const promptEntry = activeInput ?? selected
@@ -70,7 +72,7 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     const previousFocus = document.activeElement as HTMLElement | null
     const priorOverflow = document.body.style.overflow
     document.body.appendChild(portal)
-    const backgrounds = Array.from(document.body.children).filter((element): element is HTMLElement => element instanceof HTMLElement && element !== portal).map(element => ({ element, inert: element.inert }))
+    const backgrounds = Array.from(document.body.children).filter((element): element is HTMLElement => element instanceof HTMLElement && element !== portal && !element.matches('.contentFlowBackdrop')).map(element => ({ element, inert: element.inert }))
     for (const { element } of backgrounds) element.inert = true
     document.body.style.overflow = 'hidden'
     return () => {
@@ -89,6 +91,7 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     return () => window.clearInterval(timer)
   }, [panel])
   keyOwner.current = event => {
+    if (document.querySelector('[aria-modal="true"]:not(.immersivePanel)')) return
     if (event.defaultPrevented || panel || paused || composingRef.current || event.isComposing || event.keyCode === 229 || event.repeat) return
     actionsRef.current?.keyDown(event)
     if (event.defaultPrevented) return
@@ -162,6 +165,15 @@ function PracticeLayout({ id, title, chinese, expected, type = 'word', sourceWor
     setPanel(next)
   }
   async function fullscreen() {
+    if (isDesktop()) {
+      try {
+        const { getCurrentWindow } = await import('@tauri-apps/api/window')
+        const appWindow = getCurrentWindow()
+        await appWindow.setFullscreen(!(await appWindow.isFullscreen()))
+      } catch { setNotice('无法切换窗口全屏，请检查应用权限。') }
+      refocus()
+      return
+    }
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else if (root.current?.requestFullscreen) await root.current.requestFullscreen()

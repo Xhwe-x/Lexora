@@ -1,0 +1,14 @@
+.onboardingModal,.quickStudyModal{width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;display:grid;gap:16px}.onboardingModal{text-align:center}.onboardingDots{display:flex;justify-content:center;gap:8px}.onboardingDots i{width:8px;height:8px;border-radius:50%;background:var(--line-strong)}.onboardingDots i.active{background:var(--action-color)}.onboardingExample{display:flex;align-items:center;justify-content:center;gap:12px}.onboardingActions{display:flex;justify-content:flex-end;gap:10px}.quickTabs{display:flex;gap:8px}.quickStudyModal textarea{width:100%;box-sizing:border-box}.quickPreview{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:8px}.quickPreview p{display:flex;gap:8px;margin:4px 0}.quickError{color:var(--danger,#b42318)}.quickDuplicate{color:var(--ink-muted)}.quickStudyModal section{display:grid;gap:10px}.quickStudyModal section label{display:grid;gap:6px}@media (prefers-reduced-motion:no-preference){.onboardingModal{animation:onboardingFade .16s ease-out}@keyframes onboardingFade{from{opacity:0}}}
+.contentFlowBackdrop{z-index:90;place-items:center}
+.contentFlowBackdrop>.onboardingModal,.contentFlowBackdrop>.quickStudyModal{width:min(720px,calc(100vw - 32px));max-height:calc(100dvh - 48px);min-height:0;border-radius:var(--radius-panel);scrollbar-gutter:stable}
+.contentFlowBackdrop h2,.contentFlowBackdrop h3,.contentFlowBackdrop p{margin:0}
+.onboardingActions{flex-wrap:wrap}
+.quickStudyModal label{display:block}
+.quickEntryFields:not([hidden]){display:grid;gap:16px}
+.quickStudyModal :is(input:not([type=checkbox]),textarea){min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.quickStudyModal input[type=checkbox]{width:auto;margin-right:8px;accent-color:var(--action-color)}
+.quickStudyModal section label:has(input[type=checkbox]){display:flex;align-items:center}
+.quickStudyModal section>div{padding:12px;border:1px solid var(--line);border-radius:12px}
+.quickStudyModal section>div label+label{margin-top:8px}
+.contentFlowBackdrop>.onboardingModal::before,.contentFlowBackdrop>.quickStudyModal::before{display:none}
+@media(max-width:620px){.contentFlowBackdrop{padding:16px}.contentFlowBackdrop>.onboardingModal,.contentFlowBackdrop>.quickStudyModal{max-height:calc(100dvh - 32px)}}

@@ -130,3 +130,10 @@ test('uses an edited local translation as cue while retaining the raw target and
   expect(item.cue).toBe('我每天都在学习英语。')
   expect(item.chunks?.[0]).toEqual({ text: 'I', kind: 'word', pos: '代词', phonetic: '/aɪ/', meaning: '我' })
 })
+
+test('stored chunks override regenerated metadata without changing the typing target', () => {
+  const stored = [{ text: 'ability', kind: 'word' as const, meaning: '保存的释义' }]
+  const item = toTypingItem('stored', 'ability', '能力', 'ability', stored)
+
+  expect(item).toEqual({ id: 'stored', cue: '能力', target: 'ability', chunks: stored })
+})

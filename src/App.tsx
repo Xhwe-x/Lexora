@@ -33,6 +33,8 @@ import { StorageSafetyNotice } from './components/common/StorageSafetyNotice'
 import { createStorageSafety, type StorageSafety } from './lib/storageSafety'
 import { PageLoadBoundary, PageLoadingFallback } from './components/common/PageLoadBoundary'
 import { hashForRoute, pushHashRoute, readHashRoute, replaceHashRoute } from './navigation/hashRoute'
+import { OnboardingWizard } from './components/onboarding/OnboardingWizard'
+import { QuickStudyAddPanel } from './components/study/QuickStudyAddPanel'
 
 const Vocabulary = lazy(() => import('./pages/Vocabulary').then(module => ({ default: module.Vocabulary })))
 const Review = lazy(() => import('./components/Review').then(module => ({ default: module.Review })))
@@ -102,6 +104,10 @@ export default function App() {
   const [studyOpen, setStudyOpen] = useState(false)
   const [studyInitial, setStudyInitial] = useState<StudyLoad | null>(null)
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false)
+  const [onboardingOpen, setOnboardingOpen] = useState(() => !safety.read(STORAGE_KEYS.onboardingComplete, false, (value): value is boolean => typeof value === 'boolean').value)
+  const [onboardingSession, setOnboardingSession] = useState(0)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const [quickAddType, setQuickAddType] = useState<'word' | 'sentence'>('word')
   const resetTriggerRef = useRef<HTMLButtonElement>(null)
   const resetCancelRef = useRef<HTMLButtonElement>(null)
   const [clockNow, setClockNow] = useState(() => new Date())
@@ -363,6 +369,13 @@ export default function App() {
   }
 
   const openStudy = () => { setStudyInitial(loadStudy()); setStudyOpen(true); pushHashRoute({ kind: 'study' }) }
+  const openQuickAdd = (type: 'word' | 'sentence' = 'word') => { setQuickAddType(type); setQuickAddOpen(true) }
+  const finishOnboarding = () => {
+    persist(STORAGE_KEYS.onboardingComplete, true)
+    setOnboardingOpen(false)
+  }
+  const refreshStudy = () => { if (studyOpen) setStudyInitial(loadStudy()) }
+  const openAddedStudy = () => { setQuickAddOpen(false); setStudyInitial(loadStudy()); setStudyOpen(true); pushHashRoute({ kind: 'study' }) }
 
   const openReaderReview = (wordIds?: string[], contextByWordId?: ReviewContextByWordId) => {
     const validIds = wordIds?.filter(id => words.some(word => word.id === id))
@@ -545,12 +558,14 @@ export default function App() {
       { label: '录入学习内容', onSelect: openStudy }
     ],
     courseConfiguration,
+    onOpenOnboarding: () => { setQuickAddOpen(false); setOnboardingSession(value => value + 1); setOnboardingOpen(true) },
+    onOpenAddContent: openQuickAdd,
     fallbackMenu: <Sidebar page={page} onChange={navigatePage} placementProfile={placementProfile} onDaily={startDaily} onStudy={openStudy} courseConfiguration={courseConfiguration}/>
   }
-  const withNavigation = (content: ReactNode) => <AppPracticeNavigationContext.Provider value={navigation}>{content}</AppPracticeNavigationContext.Provider>
+  const withNavigation = (content: ReactNode) => <AppPracticeNavigationContext.Provider value={navigation}>{content}<OnboardingWizard open={onboardingOpen && !quickAddOpen} sessionKey={onboardingSession} onClose={finishOnboarding} onAdd={openQuickAdd}/><QuickStudyAddPanel open={quickAddOpen} initialType={quickAddType} onClose={() => setQuickAddOpen(false)} onSaved={refreshStudy} onPractice={openAddedStudy}/></AppPracticeNavigationContext.Provider>
 
   if (studyOpen && studyInitial) return withNavigation(<PageLoadBoundary key="study"><Suspense fallback={<PageLoadingFallback/>}><Study initial={studyInitial.snapshot} initialIssue={studyInitial.issue} writeBlocked={studyInitial.writeBlocked} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>)
-  if (session?.mode === 'placement') return <PageLoadBoundary key="placement"><Suspense fallback={<PageLoadingFallback/>}><PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>
+  if (session?.mode === 'placement') return <><PageLoadBoundary key="placement"><Suspense fallback={<PageLoadingFallback/>}><PlacementOnboarding questions={PLACEMENT_QUESTIONS} onComplete={completePlacement} onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary><OnboardingWizard open={onboardingOpen && !quickAddOpen} sessionKey={onboardingSession} onClose={finishOnboarding} onAdd={openQuickAdd}/><QuickStudyAddPanel open={quickAddOpen} initialType={quickAddType} onClose={() => setQuickAddOpen(false)} onSaved={refreshStudy} onPractice={openAddedStudy}/></>
 
   if (session?.mode === 'sentences') return withNavigation(<PageLoadBoundary key="sentences"><Suspense fallback={<PageLoadingFallback/>}><TypingSentences onExit={() => navigatePage('home')}/></Suspense></PageLoadBoundary>)
 

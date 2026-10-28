@@ -1,10 +1,15 @@
-import { navigateApp, openAppMenu, openCourseConfiguration } from './phase1TestUtils'
+import { navigateApp, openAppMenu, openCourseConfiguration, seedCompletedOnboarding } from './phase1TestUtils'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { todayKey } from './lib/storage'
+
+beforeEach(() => {
+  localStorage.clear()
+  seedCompletedOnboarding()
+})
 
 afterEach(() => {
   localStorage.clear()

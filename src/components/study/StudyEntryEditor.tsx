@@ -27,16 +27,18 @@ export function StudyEntryEditor({ entries, onSave, blocked }: Props) {
   }
   const clearForm = () => { setForm(emptyForm); setEditingId(null) }
   const save = () => {
+    const prior = editingId ? entries.find(item => item.id === editingId) : undefined
     const entry = parseStudyEntry({
       id: editingId ?? makeStudyId(), type: form.type, en: form.en.trim(), zh: form.zh.trim(),
       ...(form.context.trim() ? { context: form.context.trim() } : {}),
-      ...(form.sourceWordId ? { sourceWordId: form.sourceWordId } : {})
+      ...(form.sourceWordId ? { sourceWordId: form.sourceWordId } : {}),
+      ...(prior && prior.en === form.en.trim() && prior.type === form.type && prior.chunks ? { chunks: prior.chunks } : {})
     })
-    if (!entry) { setMessage('请填写英文和中文（各最多 800 字符）；语境最多 2000 字符。'); return }
+    if (!entry) { setMessage('请填写英文；单词中文可留空，其他类型中文必填。'); return }
     if (entries.some(item => item.id !== editingId && studyKey(item) === studyKey(entry))) {
       setMessage('相同类型、英文和关联词的内容已存在，保留首次录入的翻译。'); return
     }
-    if (!editingId && entries.length >= STUDY_MAX_ENTRIES) { setMessage('学习列表最多保存 300 条。'); return }
+    if (!editingId && entries.length >= STUDY_MAX_ENTRIES) { setMessage(`学习列表最多保存 ${STUDY_MAX_ENTRIES} 条。`); return }
     const next = editingId ? entries.map(item => item.id === editingId ? entry : item) : [...entries, entry]
     if (!onSave(next)) { setMessage('保存失败，表单内容已保留。'); return }
     clearForm()
@@ -50,7 +52,7 @@ export function StudyEntryEditor({ entries, onSave, blocked }: Props) {
     }
     setMessage([
       `已保存 ${merged.added} 条，跳过重复 ${merged.duplicates} 条。`,
-      ...(merged.overflow ? [`超过 300 条上限，未导入 ${merged.overflow} 条。`] : []),
+      ...(merged.overflow ? [`超过 ${STUDY_MAX_ENTRIES} 条上限，未导入 ${merged.overflow} 条。`] : []),
       ...parsed.errors
     ].join('\n'))
     if (merged.added && !parsed.errors.length && !merged.overflow) setBulk('')
@@ -85,10 +87,10 @@ export function StudyEntryEditor({ entries, onSave, blocked }: Props) {
       <Button type="button" disabled={blocked || !bulk.trim()} onClick={importBulk}>导入文本</Button>
     </details>
     {message && <p role="status" className="studyMessage">{message}</p>}
-    <div className="studyListHeading"><h2>学习列表（{entries.length} / 300）</h2><Button type="button" variant="secondary" disabled={blocked} onClick={deduplicate}>列表去重</Button></div>
+    <div className="studyListHeading"><h2>学习列表（{entries.length} / {STUDY_MAX_ENTRIES}）</h2><Button type="button" variant="secondary" disabled={blocked} onClick={deduplicate}>列表去重</Button></div>
     {!entries.length && <p>请先录入学习内容。</p>}
     <ul className="studyEntries">{entries.map(entry => <li key={entry.id}>
-      <div><small>{STUDY_TYPE_LABELS[entry.type]}</small><strong lang="en">{entry.en}</strong><p>{entry.zh}</p>
+      <div><small>{STUDY_TYPE_LABELS[entry.type]}</small><strong lang="en">{entry.en}</strong><p>{entry.zh || '未填写释义'}</p>
         {entry.context && <p className="studyContext">语境：{entry.context}</p>}
         {entry.sourceWordId && <p className="studyContext">{sourceLabel(entry.sourceWordId)}</p>}</div>
       <div className="studyActions"><Button type="button" variant="secondary" onClick={() => {

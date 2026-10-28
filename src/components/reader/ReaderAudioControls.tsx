@@ -6,6 +6,7 @@ import { getActiveCue, getAudioProgress } from '../../features/reader/audioSync'
 import { shouldPersistAudio } from '../../features/reader/audioPersistence'
 import { SpeechButton } from '../audio/SpeechButton'
 import { Button } from '../ui/button'
+import { isDesktop } from '../../lib/platform'
 
 export function ReaderAudioControls({ audioUrl, cues = [], fallbackText, initialTimeMs = 0, onCueChange, onProgress, onPersist }: {
   audioUrl?: string
@@ -61,7 +62,8 @@ export function ReaderAudioControls({ audioUrl, cues = [], fallbackText, initial
     }
   }, [reportProgress])
 
-  if (!audioUrl) return <div className="readerAudioControls readerAudioFallback"><SpeechButton text={fallbackText} size="small"/><span>使用浏览器语音播放</span></div>
+  const external = Boolean(audioUrl && /^https?:/i.test(audioUrl) && (() => { try { return new URL(audioUrl).origin !== window.location.origin } catch { return false } })())
+  if (!audioUrl || (isDesktop() && external)) return <div className="readerAudioControls readerAudioFallback"><SpeechButton text={fallbackText} size="small"/><span>{external ? '桌面端使用浏览器语音播放' : '使用浏览器语音播放'}</span></div>
 
   const togglePlayback = () => {
     const audio = audioRef.current

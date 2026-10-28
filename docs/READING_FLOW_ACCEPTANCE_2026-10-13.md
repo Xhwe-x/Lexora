@@ -39,7 +39,7 @@
 
 构建保留超过 500kB 的包大小提示（约 560kB），不是构建失败；本轮未扩大范围进行打包拆分。
 
-日志：最终相关验证（本机文件：`%TEMP%/Lexora_regression_20261013_01/focused-all-allowed-20261013.log`）、最终全量验证（本机文件：`%TEMP%/Lexora_regression_20261013_01/verify-final-20261013.log`）。
+日志：最终相关验证（本机文件：`<TEMP>/Lexora_regression_20261013_01/focused-all-allowed-20261013.log`）、最终全量验证（本机文件：`<TEMP>/Lexora_regression_20261013_01/verify-final-20261013.log`）。
 
 **修改文件：25 个生产文件**
 
@@ -98,7 +98,7 @@
 
 对照本轮开始前保存的 181 个未提交文件：无文件缺失；31 个已有文件在本轮授权范围内更新，其余 150 个文件哈希未变。另新增 10 个代码/测试文件及本验收记录。HEAD 仍为 6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b，没有提交、重置、清理或上传 GitHub。
 
-保留证据：文件核对结果（本机文件：`%TEMP%/Lexora_preservation_final_20261013.json`）。本轮修改的已跟踪路径 git diff --check 通过。预览服务 [Lexora](http://127.0.0.1:4173/) 已恢复，最终健康检查为 HTTP 200。
+保留证据：文件核对结果（本机文件：`<TEMP>/Lexora_preservation_final_20261013.json`）。本轮修改的已跟踪路径 git diff --check 通过。预览服务 [Lexora](http://127.0.0.1:4173/) 已恢复，最终健康检查为 HTTP 200。
 
 **子代理分工**
 

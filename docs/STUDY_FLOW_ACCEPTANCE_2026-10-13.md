@@ -96,14 +96,14 @@ jsdom 的零宽度布局不作为真实溢出或设备比例通过的证据。
 
 主线程复核了测试日志和构建末尾；审查代理结论为代码与自动化验证 ACCEPT。
 
-- 聚焦日志（本机文件：`%TEMP%/Lexora_focused_green_20261013_092248_737/focused-green.log`）
-- 完整日志（本机文件：`%TEMP%/Lexora_verify_final_20261013_092302_403/verify.log`）
+- 聚焦日志（本机文件：`<TEMP>/Lexora_focused_green_20261013_092248_737/focused-green.log`）
+- 完整日志（本机文件：`<TEMP>/Lexora_verify_final_20261013_092302_403/verify.log`）
 
 非失败提示：jsdom 导航能力的既有提示；Vite 单个压缩 JS chunk 超过 500 kB 的建议。没有为消除提示而重构或关闭检查。
 
 ## 工作树保护
 
-基线目录：%TEMP%/Lexora_entry_test_baseline_20261013_084359_299_eae6ed30f4784465b7dc465419f3d04b。
+基线目录：`<TEMP>/Lexora_entry_test_baseline_20261013_084359_299_eae6ed30f4784465b7dc465419f3d04b`。
 
 基线保存的 162 个文件缺失 0 个；15 个哈希变化全部属于获准修改的生产或测试路径，其余基线文件保持原样。历史交接、截图及无关未提交修改保留。
 

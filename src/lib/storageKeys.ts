@@ -17,5 +17,6 @@ export const STORAGE_KEYS = {
   syncBackup: 'lexora:sync-backup',
   syncServiceUrl: 'lexora:sync-service-url',
   studyLibrary: 'lexora:study-library-v1',
+  onboardingComplete: 'lexora:onboarding-complete',
   sentenceReading: 'lexora:sentence-reading-v1'
 } as const

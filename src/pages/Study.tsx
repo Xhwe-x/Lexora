@@ -71,6 +71,20 @@ export function Study({ initial, initialIssue = '', writeBlocked = false, onExit
     setAssists(used)
   }
   useEffect(() => {
+    const current = snapshotRef.current
+    if (current === initial) return
+    // Adds made from the surrounding navigation update the editable list, but an
+    // in-progress run remains the queue the learner started with.
+    const sameRun = JSON.stringify(current.run) === JSON.stringify(initial.run)
+    if (current.run && !sameRun) {
+      setMessage('测试进度已在其他页面改变，当前输入已保留；请重新打开学习列表。')
+      return
+    }
+    const next = current.run && sameRun ? { ...initial, run: current.run } : initial
+    snapshotRef.current = next
+    setSnapshot(next)
+  }, [initial])
+  useEffect(() => {
     setTypingSoundEnabled(preferences.soundEnabled)
     setTypingSoundVolume(preferences.soundVolume)
     setTypingFeedbackSoundEnabled(preferences.feedbackSoundEnabled)
@@ -175,7 +189,7 @@ export function Study({ initial, initialIssue = '', writeBlocked = false, onExit
       }}>完成</Button></div></>}
   </main>
 
-  return <ImmersivePracticeLayout id={current.id} title="学习列表测试" submitted={Boolean(result)} chinese={current.zh} expected={current.en} type={current.type} sourceWordId={current.sourceWordId} completed={run.index} total={run.entries.length} audioPreferences={preferences} onExit={returnToEntry} onNavigate={direction => { if (direction === 'next') next() }} entries={run.entries.map(entry => ({ id: entry.id, text: entry.en, zh: entry.zh, type: entry.type, ...(entry.sourceWordId ? { sourceWordId: entry.sourceWordId } : {}) }))} recentAttempts={recentAttempts} reading={<StudyReading entries={[current]}/>} status={status}><main className="studyPage studyTest">
+  return <ImmersivePracticeLayout id={current.id} title="学习列表测试" submitted={Boolean(result)} chinese={current.zh} expected={current.en} type={current.type} sourceWordId={current.sourceWordId} chunks={current.chunks} completed={run.index} total={run.entries.length} audioPreferences={preferences} onExit={returnToEntry} onNavigate={direction => { if (direction === 'next') next() }} entries={run.entries.map(entry => ({ id: entry.id, text: entry.en, zh: entry.zh, type: entry.type, ...(entry.sourceWordId ? { sourceWordId: entry.sourceWordId } : {}), ...(entry.chunks?.length ? { chunks: entry.chunks } : {}) }))} recentAttempts={recentAttempts} reading={<StudyReading entries={[current]}/>} status={status}><main className="studyPage studyTest">
     <header><Button type="button" variant="secondary" onClick={returnToEntry}>返回录入</Button>
       <span aria-label="测试进度">{run.index + 1} / {run.entries.length}</span>
       <PracticeControls preferences={preferences} wordMode onCloseFocus={restoreFocus} onChange={{
@@ -190,7 +204,7 @@ export function Study({ initial, initialIssue = '', writeBlocked = false, onExit
       <StudyComparison entry={current} result={result}/><div className="studyActions"><SpeechButton text={current.en} size="small"/>
         <Button ref={nextRef} type="button" onKeyDown={event => { if (event.key === 'Enter' && (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault() }} onClick={next} aria-keyshortcuts="Enter">{run.index + 1 === run.entries.length ? '查看测试结果' : '下一题'} <kbd>Enter</kbd></Button>
       </div></section> :
-      <WordTypingInput key={current.id} immersive value={answer} expected={current.en} displaySentenceInitial={current.type === 'sentence'} punctuationOptional={current.type !== 'word'} helpers={{
+      <WordTypingInput key={current.id} immersive value={answer} expected={current.en} chunks={current.chunks} displaySentenceInitial={current.type === 'sentence'} punctuationOptional={current.type !== 'word'} helpers={{
         length: preferences.wordLengthHint, firstLetter: preferences.firstLetterHint, liveColor: preferences.liveColorHint
       }} inputError={answer.length > STUDY_MAX_ANSWER ? `输入最多 ${STUDY_MAX_ANSWER} 字符，当前 ${answer.length} 字符。内容已完整保留，请缩短后再检查。` : undefined} submitDisabled={answer.length > STUDY_MAX_ANSWER} targetLabel={current.type === 'sentence' ? '请拼写整句' : current.type === 'phrase' ? '请拼写短语' : '请拼写单词'} usedAssists={assists} onChange={changeAnswer} onSubmit={submit} onReveal={finalValue => submit(finalValue ?? answerRef.current, true)}
         onAssistShown={showAssist} onSound={playInputSound} inputId="study-spelling-input" label={`输入英文${STUDY_TYPE_LABELS[current.type]}`} onAttemptComplete={meta => { immersiveAttemptRef.current = meta }}/>} 

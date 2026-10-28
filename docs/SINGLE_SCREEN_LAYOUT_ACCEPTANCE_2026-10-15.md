@@ -36,12 +36,12 @@ JS 最小字号是 [useFittedWordRow.ts 第 35 行](../src/components/typing/use
 
 可复核日志：
 
-- verify-final.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/verify-final.log`）
-- focused-postfix.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/focused-postfix.log`） 与 focused-final.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/focused-final.log`）
-- verify-initial-failure.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/verify-initial-failure.log`） 与 verify-second-failure.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/verify-second-failure.log`）
-- git-diff-check-final.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/git-diff-check-final.log`） 与 detect-once.log（本机文件：`%TEMP%/Lexora_single_screen_qa_20261015/detect-once.log`）
+- verify-final.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/verify-final.log`）
+- focused-postfix.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/focused-postfix.log`） 与 focused-final.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/focused-final.log`）
+- verify-initial-failure.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/verify-initial-failure.log`） 与 verify-second-failure.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/verify-second-failure.log`）
+- git-diff-check-final.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/git-diff-check-final.log`） 与 detect-once.log（本机文件：`<TEMP>/Lexora_single_screen_qa_20261015/detect-once.log`）
 
-detect 本轮仅运行一次，范围为 7 个源码路径，未用 URL 或浏览器；其 height-animation 问题已改为 transform，caret 的 border 命中为保留的用户输入光标假阳性，未按流程重跑。最终 manifest 确认 16 个触及路径均属授权范围（7 source、6 test、3 doc）；基线 manifest.json（本机文件：`%TEMP%/Lexora_single_screen_baseline_20261015_c7390d963fdd46b8bf8183969b4d1062/manifest.json`） 的 213 个原有文件缺失数为 0；HEAD `6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b` 未变，无 GitHub 操作或提交。`http://127.0.0.1:4173/` 最后一次 HTTP GET 200 且 `devmain.tsx` 存在仅表示服务健康，不能证明视觉结果。
+detect 本轮仅运行一次，范围为 7 个源码路径，未用 URL 或浏览器；其 height-animation 问题已改为 transform，caret 的 border 命中为保留的用户输入光标假阳性，未按流程重跑。最终 manifest 确认 16 个触及路径均属授权范围（7 source、6 test、3 doc）；基线 manifest.json（本机文件：`<TEMP>/Lexora_single_screen_baseline_20261015_c7390d963fdd46b8bf8183969b4d1062/manifest.json`） 的 213 个原有文件缺失数为 0；HEAD `6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b` 未变，无 GitHub 操作或提交。`http://127.0.0.1:4173/` 最后一次 HTTP GET 200 且 `devmain.tsx` 存在仅表示服务健康，不能证明视觉结果。
 
 ## 用户验收映射
 

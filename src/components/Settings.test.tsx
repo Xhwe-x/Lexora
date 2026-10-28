@@ -1,11 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Settings } from './Settings'
 import type { SyncState } from '../features/sync/client'
 import { STORAGE_KEYS } from '../lib/storageKeys'
 
+const { isDesktopMock } = vi.hoisted(() => ({ isDesktopMock: vi.fn(() => false) }))
+vi.mock('../lib/platform', () => ({ isDesktop: isDesktopMock }))
+
 const syncSnapshot: SyncState = { version: 1, settings: { dailyCount: 8 } }
+
+beforeEach(() => isDesktopMock.mockReturnValue(false))
 
 function renderSettings(overrides: Partial<Parameters<typeof Settings>[0]> = {}) {
   return render(<Settings dailyCount={8} max={12} onCount={vi.fn()} onReset={vi.fn()} syncSnapshot={syncSnapshot} {...overrides}/>)
@@ -122,4 +127,17 @@ test('sync refuses to request when the service URL cannot be saved', async () =>
   await user.click(screen.getByRole('button', { name: '上传状态' }))
   expect(fetchMock).not.toHaveBeenCalled()
   expect(screen.getByRole('status').textContent).toContain('未能保存同步服务地址')
+})
+
+test('desktop hides optional sync controls while web keeps the original controls', () => {
+  isDesktopMock.mockReturnValue(true)
+  const desktop = renderSettings()
+  expect(screen.queryByText('可选同步')).toBeNull()
+  expect(screen.queryByLabelText('服务地址')).toBeNull()
+  desktop.unmount()
+
+  isDesktopMock.mockReturnValue(false)
+  renderSettings()
+  expect(screen.getByText('可选同步')).toBeTruthy()
+  expect(screen.getByLabelText('服务地址')).toBeTruthy()
 })

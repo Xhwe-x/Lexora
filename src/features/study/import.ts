@@ -1,4 +1,4 @@
-import { isStudyType, makeStudyId, parseStudyEntry, type StudyEntry, type StudyType } from './library'
+import { isStudyType, makeStudyId, parseStudyEntry, studyKey, type StudyEntry, type StudyType } from './library'
 
 export const STUDY_MAX_IMPORT_TEXT = 1_200_000
 export const STUDY_MAX_IMPORT_LINES = 300
@@ -80,4 +80,61 @@ export function parseStudyImport(input: string, defaultType: StudyType) {
     entries.push(entry)
   })
   return { entries, errors }
+}
+
+export type QuickStudyImportRow = {
+  line: number
+  raw: string
+  entry?: StudyEntry
+  error?: string
+  duplicate?: boolean
+}
+
+export function parseQuickStudyImport(input: string, type: 'word' | 'sentence') {
+  const entries: StudyEntry[] = []
+  const rows: QuickStudyImportRow[] = []
+  const errors: string[] = []
+  if (input.length > STUDY_MAX_IMPORT_TEXT) {
+    return { entries, rows, duplicates: 0, errors: ['第 1 行：批量文本最多 120 万字符，请分批导入。'] }
+  }
+  const keys = new Set<string>()
+  let nonEmpty = 0
+  const addError = (row: QuickStudyImportRow, message: string) => {
+    row.error = message
+    errors.push(`第 ${row.line} 行：${message}`)
+  }
+  for (const [index, raw] of input.split(/\r?\n/).entries()) {
+    if (!raw.trim()) continue
+    nonEmpty += 1
+    const row: QuickStudyImportRow = { line: index + 1, raw }
+    rows.push(row)
+    if (nonEmpty > 500) {
+      addError(row, '单次最多导入 500 个非空行，后续内容未处理。')
+      break
+    }
+    if (Array.from(raw).length > 300) { addError(row, '每行最多 300 个字符。'); continue }
+    let en: string
+    let zh: string
+    if (type === 'word') {
+      const match = raw.trim().match(/^(\S+)(?:\s+([\s\S]*))?$/u)
+      if (!match) { addError(row, '单词行需要英文单词。'); continue }
+      en = match[1]
+      zh = (match[2] ?? '').trim()
+    } else {
+      const separators = Array.from(raw.matchAll(/[|｜]/gu))
+      if (separators.length !== 1) { addError(row, '句子行需要且只能包含一个中英文分隔符（| 或 ｜）。'); continue }
+      const position = separators[0].index!
+      zh = raw.slice(0, position).trim()
+      en = raw.slice(position + separators[0][0].length).trim()
+      if (!zh || !en) { addError(row, '句子行的中文和英文都不能为空。'); continue }
+    }
+    const entry = parseStudyEntry({ id: makeStudyId(), type, en, zh })
+    if (!entry) { addError(row, '内容格式无效或超过长度限制。'); continue }
+    const key = studyKey(entry)
+    if (keys.has(key)) { row.duplicate = true; continue }
+    keys.add(key)
+    row.entry = entry
+    entries.push(entry)
+  }
+  return { entries, rows, duplicates: rows.filter(row => row.duplicate).length, errors }
 }

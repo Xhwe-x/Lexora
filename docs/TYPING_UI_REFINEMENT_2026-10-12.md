@@ -50,4 +50,4 @@
 
 ## 归档范围
 
-`docs/screenshots/typing-ui-refinement/references/` 保存五张用户参考 PNG；`current/` 保存本轮真实 QA PNG；对比图由这些已归档图像生成。原始基线快照为 `%TEMP%/Lexora_baseline_snapshot_20261012_192734_461_5cd831f7edad462bbb36748cc4c3443f`，主线程已核对 131 个原文件零缺失、授权路径外零变化；分支和 HEAD 未变。本轮未提交、推送或创建 PR。
+`docs/screenshots/typing-ui-refinement/references/` 保存五张用户参考 PNG；`current/` 保存本轮真实 QA PNG；对比图由这些已归档图像生成。原始基线快照为 `<TEMP>/Lexora_baseline_snapshot_20261012_192734_461_5cd831f7edad462bbb36748cc4c3443f`，主线程已核对 131 个原文件零缺失、授权路径外零变化；分支和 HEAD 未变。本轮未提交、推送或创建 PR。

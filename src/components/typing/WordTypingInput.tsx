@@ -11,6 +11,7 @@ import type { ImmersivePreferences } from '../../features/typing/immersivePrefer
 import { typingShortcutAction } from './typingShortcutBindings'
 import { isTypingCorrect } from '../../learning/exercises'
 import { toTypingItem } from '../../features/typing/reviewCards'
+import type { Chunk } from '../../features/typing/types'
 
 export type WordTypingInputProps = {
   value: string
@@ -51,6 +52,7 @@ export type WordTypingInputProps = {
   sourceWordId?: string
   /** Applies sentence casing to visual slots and review only. */
   displaySentenceInitial?: boolean
+  chunks?: readonly Chunk[]
 }
 type Glyph = { char: string; offset: number; end: number; index: number }
 type Group = { glyphs: Glyph[]; start: number; end: number }
@@ -103,7 +105,7 @@ export function WordTypingInput(props: WordTypingInputProps) {
   const ownerReview = owner?.reviewEntry?.text === props.expected ? owner.reviewEntry : undefined
   const reviewChinese = props.reviewChinese ?? ownerReview?.zh
   const reviewSourceWordId = props.sourceWordId ?? ownerReview?.sourceWordId
-  const item = useMemo(() => toTypingItem(props.itemKey ?? props.expected, props.expected, reviewChinese ?? '', reviewSourceWordId), [props.itemKey, props.expected, reviewChinese, reviewSourceWordId])
+  const item = useMemo(() => toTypingItem(props.itemKey ?? props.expected, props.expected, reviewChinese ?? '', reviewSourceWordId, props.chunks), [props.itemKey, props.expected, reviewChinese, reviewSourceWordId, props.chunks])
   useEffect(() => {
     if (!props.immersive) return
     owner?.onInputReady(props.localPractice)

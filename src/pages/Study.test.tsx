@@ -51,7 +51,7 @@ test('empty study library keeps Start disabled until a valid entry is saved', as
 
   expect((screen.getByRole('button', { name: '开始测试' }) as HTMLButtonElement).disabled).toBe(true)
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
-  expect(screen.getByRole('status').textContent).toContain('请填写英文和中文')
+  expect(screen.getByRole('status').textContent).toContain('单词中文可留空')
 
   await user.type(screen.getByLabelText('英文'), 'ability')
   await user.type(screen.getByLabelText('中文'), '能力')
@@ -94,6 +94,30 @@ test('entry editing, source selection, dedupe and deletion preserve stable IDs',
   await within(screen.getByText('take a short break').closest('li')!).getByRole('button', { name: '删除' }).click()
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries).toHaveLength(1)
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries[0].id).toBe(word.id)
+})
+
+test('editing a cue preserves chunks, while changing the target clears stale chunks', async () => {
+  const user = userEvent.setup()
+  const chunks = [{ text: 'ability', kind: 'word' as const, meaning: '能力' }]
+  renderStudy({ version: 1, entries: [{ ...word, chunks }] })
+
+  const row = screen.getByText('ability').closest('li')!
+  await within(row).getByRole('button', { name: '编辑' }).click()
+  const chinese = screen.getByLabelText('中文')
+  await user.clear(chinese)
+  await user.type(chinese, '才能')
+  await user.click(screen.getByRole('button', { name: '保存修改' }))
+  let saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  expect(saved.entries[0]).toMatchObject({ zh: '才能', chunks })
+
+  await within(screen.getByText('ability').closest('li')!).getByRole('button', { name: '编辑' }).click()
+  const english = screen.getByLabelText('英文')
+  await user.clear(english)
+  await user.type(english, 'capability')
+  await user.click(screen.getByRole('button', { name: '保存修改' }))
+  saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  expect(saved.entries[0]).toMatchObject({ en: 'capability' })
+  expect(saved.entries[0].chunks).toBeUndefined()
 })
 
 test('bulk import uses quoted CSV and preserves mixed type rows and line errors', async () => {
@@ -175,7 +199,7 @@ test('a frozen run continues after every live entry is edited away and reads fro
   await user.click(screen.getByRole('button', { name: '返回录入' }))
 
   for (const _ of [word, second]) await user.click(screen.getAllByRole('button', { name: '删除' })[0])
-  expect(screen.getByText('学习列表（0 / 300）')).toBeTruthy()
+  expect(screen.getByText('学习列表（0 / 500）')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '继续本次测试' }))
 
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), word.en)

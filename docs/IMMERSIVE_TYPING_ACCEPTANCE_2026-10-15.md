@@ -60,11 +60,11 @@
 
 ## 已有验证证据
 
-主线程的最终一次 `npm.cmd run verify` 日志位于 `%TEMP%/Lexora_immersive_qa_20261015/verify-final.log`：lint 通过；domain 159、server 9、modules 12、frontend 63 files / 384 tests，全计 564 个自动测试通过；build 通过。额外 focused 14 files / 135 tests 与 domain 159 已在同一验收周期完成。
+主线程的最终一次 `npm.cmd run verify` 日志位于 `<TEMP>/Lexora_immersive_qa_20261015/verify-final.log`：lint 通过；domain 159、server 9、modules 12、frontend 63 files / 384 tests，全计 564 个自动测试通过；build 通过。额外 focused 14 files / 135 tests 与 domain 159 已在同一验收周期完成。
 
 构建仍报告压缩后 JS chunk 大于 500KB 的既有警告；测试运行中 jsdom 的 navigation 提醒不构成失败。验收服务 `http://127.0.0.1:4173/` 在该轮返回 HTTP 200（PID 18780）。静态逻辑 closure 与 UI 修复 A–H 已源码审查；D（caret/focus）的结论仅为该 source 范围可交付，不能外推为所有像素均已验证。
 
-基线备份 manifest 位于 `%TEMP%/Lexora_immersive_baseline_20261014_13ba4c9f4c3446398478a0b4aabddacc`，最终记录为 missing 0；这只证明该 manifest 的缺失检查，并不表示工作区全部既有脏文件都未改。最终 HEAD 为 `6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b`，未上传 GitHub。
+基线备份 manifest 位于 `<TEMP>/Lexora_immersive_baseline_20261014_13ba4c9f4c3446398478a0b4aabddacc`，最终记录为 missing 0；这只证明该 manifest 的缺失检查，并不表示工作区全部既有脏文件都未改。最终 HEAD 为 `6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b`，未上传 GitHub。
 
 ## 已知未验证项
 

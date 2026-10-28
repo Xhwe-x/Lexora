@@ -4,10 +4,10 @@ import { Review } from '../components/Review'
 import { My } from './My'
 import { STORAGE_KEYS } from '../lib/storageKeys'
 import { todayKey } from '../lib/calendar'
-import { navigateApp, openAppMenu, openCourseConfiguration } from '../phase1TestUtils'
+import { navigateApp, openAppMenu, openCourseConfiguration, seedCompletedOnboarding } from '../phase1TestUtils'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Home } from './Home'
 import type { PlacementProfile } from '../learning/placement'
 import type { LearningDayRecord } from '../learning/learningHistory'
@@ -33,6 +33,11 @@ function typingWord(index: number, level: Word['level'] = 'A1'): Word {
 
 const sixTypingWords = Array.from({ length: 6 }, (_, index) => typingWord(index + 1))
 const groupedTypingWords = [...Array.from({ length: 10 }, (_, index) => typingWord(index + 1)), typingWord(11, 'B1')]
+
+beforeEach(() => {
+  localStorage.clear()
+  seedCompletedOnboarding()
+})
 
 test('Home automatically resumes the active daily session instead of creating a manual queue', async () => {
   const snapshot = seedHomeSession('daily')

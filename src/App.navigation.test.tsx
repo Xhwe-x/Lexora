@@ -1,4 +1,4 @@
-import { navigateApp, openAppMenu } from './phase1TestUtils'
+import { navigateApp, openAppMenu, seedCompletedOnboarding } from './phase1TestUtils'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test } from 'vitest'
@@ -11,6 +11,7 @@ function resetUrl() {
 
 beforeEach(() => {
   localStorage.clear()
+  seedCompletedOnboarding()
   resetUrl()
 })
 

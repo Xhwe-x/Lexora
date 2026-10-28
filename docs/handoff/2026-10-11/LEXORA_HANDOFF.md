@@ -13,7 +13,7 @@
 
 ## 仓库与安全边界
 
-- 项目目录：`F:\codex项目\Lexora`。
+- 项目目录：`<REPO_ROOT>`。
 - 本次交接确认的分支：`codex/apple-liquid-glass`。
 - 本次交接确认的 HEAD：`6c257d9`。**HEAD 不包含全部当前改动，不能仅从该提交重建现状。**
 - 当前有大量已修改和未跟踪文件，包括有效开发成果。先运行 `git status --short`，不得 reset、clean、全量 restore 或删除未知文件。

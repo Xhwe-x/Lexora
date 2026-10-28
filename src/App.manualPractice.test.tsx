@@ -1,4 +1,4 @@
-import { openRecentAttempts } from './phase1TestUtils'
+import { openRecentAttempts, seedCompletedOnboarding } from './phase1TestUtils'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
@@ -87,6 +87,8 @@ function storedHistory() {
 }
 
 beforeEach(() => {
+  localStorage.clear()
+  seedCompletedOnboarding()
   window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/`)
 })
 

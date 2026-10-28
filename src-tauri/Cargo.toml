@@ -1,0 +1,19 @@
+[package]
+name = "lexora"
+version = "1.0.0"
+description = "Lexora desktop application"
+edition = "2021"
+rust-version = "1.90"
+
+[lib]
+name = "lexora_lib"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+tauri = { version = "=2.12.5", features = [] }
+tauri-plugin-single-instance = "=2.5.4"
+tauri-plugin-window-state = "=2.5.0"

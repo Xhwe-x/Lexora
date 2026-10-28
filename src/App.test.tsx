@@ -1,7 +1,7 @@
-import { navigateApp } from './phase1TestUtils'
+import { navigateApp, seedCompletedOnboarding } from './phase1TestUtils'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { todayKey } from './lib/storage'
@@ -31,6 +31,11 @@ const activeSession = {
   startedAt: '2026-09-08T10:00:00.000Z',
   updatedAt: '2026-09-08T10:01:00.000Z'
 }
+
+beforeEach(() => {
+  localStorage.clear()
+  seedCompletedOnboarding()
+})
 
 afterEach(() => {
   vi.restoreAllMocks()

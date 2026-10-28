@@ -4,10 +4,11 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import App from './App'
 import { STORAGE_KEYS } from './lib/storageKeys'
 import { sentenceLessons } from './features/sentences/data'
-import { openCourseConfiguration } from './phase1TestUtils'
+import { openCourseConfiguration, seedCompletedOnboarding } from './phase1TestUtils'
 
 beforeEach(() => {
   localStorage.clear()
+  seedCompletedOnboarding()
   window.history.replaceState(null, '', `${window.location.pathname}#/`)
 })
 

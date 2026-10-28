@@ -4,7 +4,7 @@
 
 ## 已验证结果
 
-最终命令 `npm.cmd run verify` 于 2026-10-19T15:08:50+08:00 退出码为 0。通过 lint；领域测试 159、服务测试 9、模块测试 12、前端 67 文件共 416 项，合计 **596** 项；TypeScript 与 Vite 生产构建成功，构建处理 1702 个模块。构建仅保留既有的 >500KB chunk 警告。决定性日志为 `%TEMP%/Lexora_slot_review_audit_20261019_8ef103ddba714b8688f26927d31706bb\slot-review-full-verify-nested-final.log`。
+最终命令 `npm.cmd run verify` 于 2026-10-19T15:08:50+08:00 退出码为 0。通过 lint；领域测试 159、服务测试 9、模块测试 12、前端 67 文件共 416 项，合计 **596** 项；TypeScript 与 Vite 生产构建成功，构建处理 1702 个模块。构建仅保留既有的 >500KB chunk 警告。决定性日志为 `<TEMP>/Lexora_slot_review_audit_20261019_8ef103ddba714b8688f26927d31706bb/slot-review-full-verify-nested-final.log`。
 
 源码审查已关闭：嵌套短语/句子 follow-up 曾错误继承正式单词的中文提示和完成音频；当前以稳定、lease-safe 的 `registerActiveInput` 追踪唯一活动输入，主提示和播放目标因此同步，正式词的 `onPlay` 保持同目标行为。该桥不改存储、评分、正式复习元数据、课程进度或页面 chrome。最终审查无遗留 Critical/Important。
 

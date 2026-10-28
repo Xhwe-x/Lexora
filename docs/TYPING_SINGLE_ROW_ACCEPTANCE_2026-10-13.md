@@ -33,7 +33,7 @@
 - 未变更领域、服务和模块代码；沿用上一轮 157/157、9/9、12/12 的通过证据，没有重复累计到本轮前端测试数。
 - 构建仍有原有的超过 500kB 包大小提示，本轮未做无关打包调整。
 
-日志：输入专项（本机文件：`%TEMP%/Lexora_single_row_qa_20261013_01/focused-word-input-after-scrollbar-final-20261013.log`）、前端全量（本机文件：`%TEMP%/Lexora_single_row_qa_20261013_01/frontend-full-test-after-scrollbar-20261013.log`）、构建（本机文件：`%TEMP%/Lexora_single_row_qa_20261013_01/build-after-scrollbar-20261013.log`）、lint（本机文件：`%TEMP%/Lexora_single_row_qa_20261013_01/lint-final-after-scrollbar-20261013.log`）。
+日志：输入专项（本机文件：`<TEMP>/Lexora_single_row_qa_20261013_01/focused-word-input-after-scrollbar-final-20261013.log`）、前端全量（本机文件：`<TEMP>/Lexora_single_row_qa_20261013_01/frontend-full-test-after-scrollbar-20261013.log`）、构建（本机文件：`<TEMP>/Lexora_single_row_qa_20261013_01/build-after-scrollbar-20261013.log`）、lint（本机文件：`<TEMP>/Lexora_single_row_qa_20261013_01/lint-final-after-scrollbar-20261013.log`）。
 
 相对于本轮修改前保存的 192 个未提交文件：没有文件缺失；仅上述 6 个代码/测试文件更新，其余 186 个哈希未变。另新增本记录。HEAD 保持 6c257d9b2864dcbe440e4e4c5dbbe372c2ffb17b，没有提交、重置、清理或上传 GitHub。
 
