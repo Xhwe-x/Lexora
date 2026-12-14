@@ -1,8 +1,31 @@
-# Lexora
+<p align="center">
+  <img src="public/favicon.svg" alt="" width="64" height="64">
+</p>
 
-> 把英语，打进脑海里。
+<h1 align="center">Lexora</h1>
 
-Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习放在第一位：从中文线索出发，主动输入英文；单词、阅读、复习、每日学习与学习统计仍是完整学习闭环中的辅助入口。默认不需要账号、数据库或 AI API。
+<p align="center"><strong>从中文提示出发，把想得起来的英文亲手打出来。</strong></p>
+
+<p align="center">
+  <a href="#开始使用">启动 Web 版</a> ·
+  <a href="#功能">了解功能</a> ·
+  <a href="docs/LEXORA_BATCH3_FINAL_REVIEW_2026-12-13.md">查看验收</a> ·
+  <a href="LICENSE">开源许可</a>
+</p>
+
+Lexora 是一个本地优先的英语学习 Web 应用。用中文线索练习单词和句子，在阅读中查词收藏，再回到每日学习和间隔复习。开箱不需要注册账号或配置 AI 密钥，学习记录默认保存在当前浏览器。
+
+<p align="center">
+  <img src="docs/screenshots/batch3/freeze-c08eb72d/900x600-light-routes-home-screen.png" alt="Lexora 首页的沉浸式单词跟打界面" width="760">
+</p>
+
+| 想做什么 | 用 Lexora 怎么做 |
+| --- | --- |
+| 练习把英文想起来 | 看中文提示，选择跟打或自由输入。手动练习与间隔复习进度独立。 |
+| 把阅读变成复习材料 | 导入文章、查词收藏，按需要生成文章复习包。 |
+| 留住自己的学习数据 | 导出或导入本地备份；跨设备同步需自行配置，默认不开启。 |
+
+> **当前状态**：Web 快照离线复核通过 1,042 项自动化测试；Chrome 第三批四视口 154/154，终审定向 12/12。真实切后台、微软拼音和 Tauri 安装包等 [11 项人工签收](docs/LEXORA_BATCH2_WINDOWS_MANUAL_2026-12-13.md)仍待完成。
 
 ## 目录
 
@@ -42,7 +65,7 @@ Lexora 是一个本地优先的英语学习 Web 应用。首页将打字练习�
 | --- | --- | --- |
 | [![首页桌面浅色](docs/screenshots/apple-glass/home-desktop-light.jpg)](docs/screenshots/apple-glass/home-desktop-light.jpg) | [![深色单词库](docs/screenshots/apple-glass/words-desktop-dark.jpg)](docs/screenshots/apple-glass/words-desktop-dark.jpg) | [![移动端句子拆解](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg)](docs/screenshots/apple-glass/sentence-analysis-mobile-light.jpg) |
 
-上表是此前 Apple Glass 阶段的实际截图，非本轮新渲染。历史公开基线截图见[打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)；本轮五页、菜单展开与打字状态的完整证据及验收边界见[本轮实施与验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。2026-10-10 的打字阶段当前实现、实际截图、自动化验证与尚未验证的设备行为见[打字阶段实施记录](docs/TYPING_STAGE_IMPLEMENTATION.md)。当前 Phase 1 的已确认边界、接受截图与设备未验证项见[Phase 1 验收记录](docs/TYPING_PHASE1_ACCEPTANCE.md)。Phase 2 的提示门禁、审核内容边界、首页证据和自动化验证见[Phase 2 实施记录](docs/TYPING_PHASE2_IMPLEMENTATION.md)。这些本地提交尚未上传 GitHub。
+上表是此前 Apple Glass 阶段的实际截图，非本轮新渲染。历史公开基线截图见[打字优先实施记录](docs/TYPING_PRIMARY_IMPLEMENTATION.md)；本轮五页、菜单展开与打字状态的完整证据及验收边界见[本轮实施与验收报告](docs/APPLE_LIQUID_GLASS_IMPLEMENTATION.md)。2026-10-10 的打字阶段当前实现、实际截图、自动化验证与尚未验证的设备行为见[打字阶段实施记录](docs/TYPING_STAGE_IMPLEMENTATION.md)。当前 Phase 1 的已确认边界、接受截图与设备未验证项见[Phase 1 验收记录](docs/TYPING_PHASE1_ACCEPTANCE.md)。Phase 2 的提示门禁、审核内容边界、首页证据和自动化验证见[Phase 2 实施记录](docs/TYPING_PHASE2_IMPLEMENTATION.md)。
 
 ## 开始使用
 
