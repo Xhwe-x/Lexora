@@ -1,10 +1,6 @@
 export type TypingSound = 'key' | 'backspace' | 'space' | 'return' | 'success' | 'error'
 export type TypingSoundStyle = 'soft' | 'mechanical' | 'typewriter'
 
-declare global {
-  interface ImportMeta { env?: { DEV?: boolean } }
-}
-
 type AudioContextConstructor = new (options?: AudioContextOptions) => AudioContext
 type VoiceCategory = 'keyboard' | 'feedback'
 type ActiveVoice = { source: AudioScheduledSourceNode; gain: GainNode; category: VoiceCategory }

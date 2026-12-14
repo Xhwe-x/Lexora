@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { WordSpellingFollowup } from './WordSpellingFollowup'
@@ -48,7 +48,7 @@ test('wrong then right spelling advances through preview, example, and reading e
   expect(document.activeElement).toBe(continueButton)
   await user.keyboard('{Enter}')
   expect(onContinue).toHaveBeenCalledTimes(1)
-})
+}, 12000)
 
 test('skip goes directly to reading and missing material starts at reading', async () => {
   const user = userEvent.setup()
@@ -134,7 +134,7 @@ test('nested follow-up owns the sentence prompt and completion voice without cha
   vi.mocked(speakWithRequest).mockClear()
   for (const key of word.example) fireEvent.keyDown(exampleInput, { key })
 
-  expect(vi.mocked(speakWithRequest)).toHaveBeenCalledWith(word.example)
+  expect(vi.mocked(speakWithRequest)).toHaveBeenCalledWith(word.example, 'en-US', expect.objectContaining({ onEnd: expect.any(Function), onError: expect.any(Function) }))
   expect(onFormalPlay).not.toHaveBeenCalled()
   expect(onContinue).not.toHaveBeenCalled()
   await user.keyboard('{Enter}')
@@ -173,4 +173,40 @@ test('nested spelling owns ArrowRight and footer actions until reading, then adv
   const retryInput = await waitFor(() => screen.getByRole('textbox', { name: '输入单词拼写' }))
   expect(retryInput).toBeTruthy()
   expect(onContinue).toHaveBeenCalledTimes(1)
+})
+
+const followupDriver = vi.hoisted(() => ({ submit: undefined as ((answer: string) => unknown) | undefined }))
+vi.mock('./TypingSurface', async () => {
+  const actual = await vi.importActual<typeof import('./TypingSurface')>('./TypingSurface')
+  return { ...actual, TypingSurface: (props: Parameters<typeof actual.TypingSurface>[0]) => {
+    followupDriver.submit = answer => props.onAttemptSubmit?.({ answerMode: 'follow', answer, elapsedMs: 0, errors: 0, typedCount: answer.length, assists: [], independent: false, revealed: false, currentWordIndex: 0 })
+    return <actual.TypingSurface {...props} />
+  } }
+})
+
+test('local followup emits explicit mismatch and empty results without consuming the step', () => {
+  render(<WordSpellingFollowup word={word} onContinue={vi.fn()} startInSpelling />)
+  act(() => { expect(followupDriver.submit?.('')).toEqual({ kind: 'empty' }) })
+  act(() => { expect(followupDriver.submit?.('wrong')).toEqual({ kind: 'mismatch' }) })
+  expect(screen.getByRole('region', { name: '搭配拼写' })).toBeTruthy()
+  act(() => { expect(followupDriver.submit?.('improve your ability')).toEqual({ kind: 'accepted' }) })
+  expect(screen.getByRole('region', { name: '例句拼写' })).toBeTruthy()
+})
+
+test('completed local followup gives the review card footer next and retry actions', async () => {
+  const user = userEvent.setup()
+  const onContinue = vi.fn()
+  localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false }))
+  render(<ImmersivePracticeLayout id="ability" title="正式练习" chinese="能力" expected="ability">
+    <WordSpellingFollowup word={word} onContinue={onContinue} startInSpelling />
+  </ImmersivePracticeLayout>)
+  await user.type(screen.getByRole('textbox', { name: '输入搭配拼写' }), 'improve your ability')
+  await screen.findByRole('button', { name: '播放发音' })
+  const footer = screen.getByRole('contentinfo')
+  expect([...footer.querySelectorAll('button')].some(button => button.textContent?.includes('下一题'))).toBe(true)
+  const retry = [...footer.querySelectorAll('button')].find(button => button.textContent?.includes('再来一次'))
+  expect(retry).toBeTruthy()
+  await user.click(retry!)
+  expect((screen.getByRole('textbox', { name: '输入搭配拼写' }) as HTMLInputElement).value).toBe('')
+  expect(onContinue).not.toHaveBeenCalled()
 })

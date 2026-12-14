@@ -39,11 +39,12 @@ describe('AI analyzer contracts', () => {
 
     expect(result).toEqual([
       {
+        sourceId: 'item-1',
         text: 'hello world',
         cue: '打招呼',
         chunks: [{ text: 'hello', kind: 'word' }, { text: 'world', kind: 'word' }],
       },
-      { text: 'goodbye', cue: '告别', chunks: [{ text: 'goodbye', kind: 'word' }] },
+      { sourceId: 'item-2', text: 'goodbye', cue: '告别', chunks: [{ text: 'goodbye', kind: 'word' }] },
     ])
   })
 
@@ -68,7 +69,7 @@ describe('AI analyzer contracts', () => {
     const analyzer = getAi()
 
     await expect(analyzer.analyze([items[1]], new AbortController().signal)).resolves.toEqual([
-      { text: 'goodbye', cue: '告别', chunks: [{ text: 'goodbye', kind: 'word' }] },
+      { sourceId: 'item-2', text: 'goodbye', cue: '告别', chunks: [{ text: 'goodbye', kind: 'word' }] },
     ])
   })
 })
@@ -79,12 +80,19 @@ describe('analyze draft validation contracts', () => {
       draft(),
       {},
       { ...draft(), text: '   ' },
-      { ...draft(), text: 'x'.repeat(201) },
+      { ...draft(), text: 'x'.repeat(301) },
       { ...draft(), cue: 'x'.repeat(301) },
       { ...draft(), chunks: [{ text: '', kind: 'word' }] },
     ])
 
     expect(result).toEqual({ drafts: [draft()], discarded: 5 })
+  })
+
+  test('retains source identity and handles the same 300-character limit as quick-add', async () => {
+    const [entry] = await getAi().analyze([{ id: 'original', cue: '示例', target: 'x'.repeat(300) }], new AbortController().signal)
+    expect(validateAnalyzeDrafts([entry, { ...entry, sourceId: ' ' }, { ...entry, sourceId: 10 }]))
+      .toEqual({ drafts: [entry], discarded: 2 })
+    expect(entry.sourceId).toBe('original')
   })
 
   test('requires a chunks array and rejects invalid chunk metadata', () => {

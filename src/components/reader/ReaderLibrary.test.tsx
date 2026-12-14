@@ -63,3 +63,26 @@ test('desktop reader filters use the custom listbox and preserve the selected va
   expect(kind.textContent).toContain('故事')
   expect(screen.queryByRole('listbox', { name: '类型' })).toBeNull()
 })
+
+test('library searches article text, labels completion, and lets users clear an exam route from the same card', async () => {
+  const user = userEvent.setup()
+  const current = readerContents[0]
+  const contents = [{ ...current, text: 'Only here: tremendous.' }, ...readerContents.slice(1)]
+  render(<ReaderLibrary contents={contents} currentContent={current}
+    document={{ ...makeReaderDocument(current.text, current.title), scrollProgress: 100 }}
+    onContinue={vi.fn()} onSelectContent={vi.fn()} onOpenEditor={vi.fn()} onOpenImport={vi.fn()} onUseExample={vi.fn()}/>)
+  expect(screen.getByText(/已读完/)).toBeTruthy()
+  expect(screen.queryByText(/还剩 0%/)).toBeNull()
+  await user.type(screen.getByRole('searchbox'), 'Tremendous')
+  expect(screen.getByText('1 篇内容')).toBeTruthy()
+  const route = screen.getByRole('button', { name: /^CET-4/ })
+  const results = screen.getByRole('heading', { name: '推荐阅读' }).closest('.readerResultsHeading') as HTMLElement
+  results.scrollIntoView = vi.fn()
+  await user.click(route)
+  expect(route.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByRole('button', { name: '取消筛选：CET-4' })).toBeTruthy()
+  expect(results.scrollIntoView).toHaveBeenCalledOnce()
+  await user.click(route)
+  expect(route.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByText(`${contents.length} 篇内容`)).toBeTruthy()
+})

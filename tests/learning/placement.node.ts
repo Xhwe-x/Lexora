@@ -257,3 +257,14 @@ test('recommendation names active recall when recall is the weakest skill', () =
   assert.ok(profile.skillScores.recall < profile.skillScores.spelling)
   assert.match(profile.recommendation, /主动回忆/)
 })
+
+test('recall retains the six historical IDs and blanks only the English target', () => {
+  const recall = questions.filter(question => question.skill === 'recall')
+  assert.deepEqual(recall.map(question => question.id), ['remember', 'invite', 'prepare', 'explain', 'choose', 'practice'].map(id => 'recall-' + id))
+  for (const question of recall) {
+    assert.equal(question.answer, question.wordId)
+    assert.match(question.prompt, /_____/)
+    assert.doesNotMatch(question.prompt, new RegExp('\\b' + question.answer + '\\b', 'i'))
+    assert.match(question.contextHint ?? '', /[\p{Script=Han}]/u)
+  }
+})

@@ -84,3 +84,24 @@ test('sentence display casing leaves the generated reading record keyed by the r
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.sentenceReading)!) as { records: Array<{ sentence: string }> }
   expect(stored.records).toEqual([expect.objectContaining({ sentence })])
 })
+
+test('reading conflict offers reload without discarding the local unsaved input', async () => {
+  const { saveSentenceReading, loadSentenceReading } = await import('../../features/sentences/reading')
+  const user = userEvent.setup()
+  const sentence = 'A synthetic sentence.'
+  saveSentenceReading(sentence, { translation: '初始。' })
+  render(<SentenceReadingPanel sentence={sentence}/>)
+  await user.click(screen.getByRole('button', { name: '编辑整句中文' }))
+  const input = screen.getByRole('textbox', { name: '整句中文' }) as HTMLTextAreaElement
+  await user.clear(input)
+  await user.type(input, '草稿。')
+  saveSentenceReading(sentence, { translation: '新窗口已保存。' })
+  await user.click(screen.getByRole('button', { name: '保存翻译' }))
+  const refresh = screen.getByRole('button', { name: /刷新.*本地记录/ })
+  expect(input.value).toBe('草稿。')
+  expect(loadSentenceReading(sentence).translation).toBe('新窗口已保存。')
+  await user.click(refresh)
+  expect(input.value).toBe('草稿。')
+  await user.click(screen.getByRole('button', { name: '保存翻译' }))
+  expect(loadSentenceReading(sentence).translation).toBe('草稿。')
+})

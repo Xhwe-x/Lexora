@@ -31,7 +31,7 @@ describe('chunk parsing contracts', () => {
     expect(parseChunks([{ kind: 'word' }])).toBeNull()
     expect(parseChunks([{ text: '', kind: 'word' }])).toBeNull()
     expect(parseChunks([{ text: 'word', kind: 'noun' }])).toBeNull()
-    expect(parseChunks([{ text: 'a'.repeat(201), kind: 'word' }])).toBeNull()
+    expect(parseChunks([{ text: 'a'.repeat(301), kind: 'word' }])).toBeNull()
   })
 
   test('limits optional metadata to strings of at most one hundred characters', () => {

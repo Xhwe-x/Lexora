@@ -37,7 +37,7 @@ test('maps the English adverb POS before the verb substring', () => {
     translation: '快速移动',
     source: 'local-generator',
     sentenceParts: [{ role: '状语', words: [{ text: 'quickly', ipa: '/ˈkwɪkli/', zh: '快速地', pos: 'adverb' }] }]
-  })).toBe(true)
+  }).ok).toBe(true)
 
   const model = getReviewModel('quickly', '快速移动')
   expect(model.cards[0]?.words[0]).toMatchObject({ pos: 'adverb', tone: 'adverbial' })
@@ -74,7 +74,7 @@ test('keeps local sentence-reading overrides and their grouping order', () => {
       ] }
     ]
   } as const
-  expect(saveSentenceReading(custom.sentence, { sentenceParts: custom.sentenceParts, source: custom.source, translation: '旧翻译' })).toBe(true)
+  expect(saveSentenceReading(custom.sentence, { sentenceParts: custom.sentenceParts, source: custom.source, translation: '旧翻译' }).ok).toBe(true)
 
   const model = getReviewModel(custom.sentence, '旧翻译')
   expect(model.translation).toBe('旧翻译')
@@ -108,12 +108,12 @@ test('phrase chunks preserve literal component metadata and omit incomplete rows
       { role: '谓语', words: [{ text: 'Take', ipa: '/teɪk/', zh: '花费', pos: '动词' }] },
       { role: '宾语', words: [{ text: 'a', ipa: '/ə/', zh: '一', pos: '限定词' }, { text: 'minute.', ipa: '/ˈmɪnɪt/', zh: '分钟', pos: '名词' }] }
     ]
-  })).toBe(true)
+  }).ok).toBe(true)
   expect(toTypingItem('grouped', target, '旧翻译').chunks?.[1]).toEqual({ text: 'a minute.', kind: 'phrase', phonetic: '/ə/ · /ˈmɪnɪt/', meaning: '一 · 分钟', pos: '限定词 · 名词' })
   expect(saveSentenceReading(target, {
     source: 'local-generator',
     sentenceParts: [{ role: '宾语', words: [{ text: 'Take', ipa: '', zh: '', pos: '' }, { text: 'a', ipa: '/ə/', zh: '一', pos: '限定词' }, { text: 'minute.', ipa: '/ˈmɪnɪt/', zh: '分钟', pos: '名词' }] }]
-  })).toBe(true)
+  }).ok).toBe(true)
   expect(toTypingItem('incomplete', target, '花一分钟。').chunks?.[0]).toEqual({ text: target, kind: 'phrase' })
 })
 
@@ -121,7 +121,7 @@ test('uses an edited local translation as cue while retaining the raw target and
   const target = 'I study English every day.'
   expect(saveSentenceReading(target, {
     translation: '我每天都在学习英语。'
-  })).toBe(true)
+  }).ok).toBe(true)
 
   const item = toTypingItem('edited', target, '旧翻译')
 

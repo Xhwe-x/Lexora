@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { AssistKind } from '../../learning/practiceEvidence'
+import { makePracticeEvidence, mergeUsedAssists, type AssistKind } from '../../learning/practiceEvidence'
 import { Button } from '../ui/button'
 import { getLiveCharacterStates, MAX_LIVE_CHARACTER_INPUT, type LiveCharacterState } from '../../features/typing/characterDiff'
 import { getTypingKeySound } from './typingKeySound'
@@ -12,6 +12,7 @@ import { typingShortcutAction } from './typingShortcutBindings'
 import { isTypingCorrect } from '../../learning/exercises'
 import { toTypingItem } from '../../features/typing/reviewCards'
 import type { Chunk } from '../../features/typing/types'
+import { isCommittedAttempt, STORAGE_RETRY_MESSAGE, type AttemptResult } from '../../features/typing/attemptResult'
 
 export type WordTypingInputProps = {
   value: string
@@ -20,9 +21,10 @@ export type WordTypingInputProps = {
   inputError?: string
   usedAssists: readonly AssistKind[]
   onChange: (value: string) => void
-  onSubmit: (finalValue: string) => void | boolean
-  onReveal: (finalValue?: string) => void
-  onAssistShown: (assist: AssistKind) => void
+  onSubmit?: (finalValue: string) => void | boolean | AttemptResult
+  onAttemptSubmit?: (meta: ImmersiveAttemptMeta) => AttemptResult
+  onReveal: (finalValue?: string) => void | boolean | AttemptResult
+  onAssistShown: (assist: AssistKind) => void | boolean
   onSound?: (sound: TypingSound) => void
   helpers: { length: boolean; firstLetter: boolean; liveColor: boolean }
   label?: string
@@ -115,13 +117,19 @@ export function WordTypingInput(props: WordTypingInputProps) {
     if (!props.immersive || !owner?.registerActiveInput) return
     return owner.registerActiveInput({ text: props.expected, zh: reviewChinese, sourceWordId: reviewSourceWordId })
   }, [owner?.registerActiveInput, props.immersive, props.expected, reviewChinese, reviewSourceWordId])
-  if (props.immersive && answerMode === 'free') return <LegacyWordTypingInput {...props} onComposingChange={value => { props.onComposingChange?.(value); owner?.onComposingChange(value) }}/>
+  if (props.immersive && answerMode === 'free') return <LegacyWordTypingInput {...props} submitDisabled={props.submitDisabled || owner?.paused} onComposingChange={value => { props.onComposingChange?.(value); owner?.onComposingChange(value) }}/>
   if (props.immersive) return <SentenceTyper {...props} item={item} label={props.label ?? '输入英文单词'} inputId={props.inputId ?? 'word-typing-input'} preferences={props.immersivePreferences ?? owner?.preferences}
     submitDisabled={props.submitDisabled || owner?.paused} actionsRef={props.actionsRef ?? owner?.actionsRef}
-    onChange={value => { props.onChange(value); owner?.onDraft(value) }}
+    // The guided slots themselves are always assisted. Do not turn a blank mount into a saved draft.
+    onAssistShown={kind => { if (kind !== 'live-color') return props.onAssistShown(kind) }}
+    onChange={value => {
+      if (value) props.onAssistShown('live-color')
+      props.onChange(value); owner?.onDraft(value)
+    }}
     onProgress={progress => { props.onProgress?.(progress); owner?.onProgress(progress) }}
     onAttemptComplete={meta => { props.onAttemptComplete?.(meta); owner?.onAttemptComplete(meta, props.localPractice) }}
-    onSubmit={value => { const saved = props.onSubmit(value); if (saved !== false) owner?.onCommitted(props.localPractice); return saved }}
+    onSubmit={value => { const result = props.onSubmit?.(value); if (isCommittedAttempt(result)) owner?.onCommitted(props.localPractice); return result }}
+    onAttemptSubmit={props.onAttemptSubmit ? meta => { const result = props.onAttemptSubmit!(meta); if (isCommittedAttempt(result)) owner?.onCommitted(props.localPractice); return result } : undefined}
     onNavigate={owner?.onNavigate ?? props.onNavigate} onAutoAdvance={props.onAutoAdvance ?? (props.localPractice ? () => undefined : owner?.onAutoAdvance)} onMark={props.onMark ?? owner?.onMark} onPlay={props.onPlay ?? owner?.onPlay} onCompletionPlay={props.onCompletionPlay ?? owner?.onCompletionPlay}
     onComposingChange={composing => { props.onComposingChange?.(composing); owner?.onComposingChange(composing) }} onCompleteStateChange={owner?.onCompleteStateChange}
     onAttemptReset={() => owner?.onInputReady(props.localPractice)}/>
@@ -140,6 +148,14 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const composing = useRef(false)
   const discardComposition = useRef(false)
+  const storedReveal = Boolean(props.immersive && props.onAttemptSubmit && usedAssists.includes('answer'))
+  const [{ revealed, storageError }, setAttemptState] = useState({ revealed: storedReveal, submitted: false, storageError: false })
+  const attemptState = useRef({ revealed: storedReveal, submitted: false, storageError: false })
+  const updateAttemptState = (next: typeof attemptState.current) => { attemptState.current = next; setAttemptState(next) }
+  useEffect(() => { updateAttemptState({ revealed: storedReveal, submitted: false, storageError: false }) }, [itemKey, expected])
+  useEffect(() => {
+    if (storedReveal && !attemptState.current.revealed) updateAttemptState({ ...attemptState.current, revealed: true })
+  }, [storedReveal])
   const compositionTarget = useRef({ itemKey, expected })
   const compositionChangeRef = useRef(onComposingChange)
   compositionChangeRef.current = onComposingChange
@@ -217,13 +233,14 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
   useEffect(() => {
     if (disabled || composing.current) return
     if (announced.current.key !== itemKey) announced.current = { key: itemKey, kinds: new Set() }
+    if (props.immersive && !visualValue.trim()) return
     const enabled: [AssistKind, boolean][] = [['length', helpers.length], ['first-letter', helpers.firstLetter], ['live-color', helpers.liveColor]]
     for (const [kind, active] of enabled) {
       if (!active || usedAssists.includes(kind) || announced.current.kinds.has(kind)) continue
       announced.current.kinds.add(kind)
       onAssistShown(kind)
     }
-  }, [disabled, helpers.firstLetter, helpers.length, helpers.liveColor, itemKey, onAssistShown, usedAssists, visualValue])
+  }, [disabled, helpers.firstLetter, helpers.length, helpers.liveColor, itemKey, onAssistShown, props.immersive, usedAssists, visualValue])
 
   useEffect(() => {
     const card = cardRef.current
@@ -241,27 +258,56 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
     if (input) setSelection({ start: input.selectionStart ?? input.value.length, end: input.selectionEnd ?? input.value.length })
   }
   const blocked = () => disabled || composing.current
+  const matchesTarget = (answer: string) => {
+    const comparable = (text: string) => punctuationOptional ? text.replace(/\p{P}/gu, '') : text
+    return isTypingCorrect(comparable(answer), comparable(expected))
+  }
+  const reportFreeAttempt = (answer: string, revealed: boolean, report = true) => {
+    const current = freeMetrics.current
+    const aids = mergeUsedAssists(usedAssists, [...announced.current.kinds])
+    const evidence = makePracticeEvidence(matchesTarget(answer), aids, revealed || aids.includes('answer'))
+    const meta: ImmersiveAttemptMeta = {
+      answerMode: 'free', answer, ...evidence,
+      elapsedMs: Math.round(performance.now() - current.startedAt), typedCount: current.typedCount,
+      errors: current.errors, currentWordIndex: Math.max(0, answer.split(/\s+/u).length - 1)
+    }
+    if (report) { props.onAttemptComplete?.(meta); owner?.onAttemptComplete(meta, props.localPractice) }
+    return meta
+  }
   const submit = () => {
     if (blocked() || submitDisabled) return
+    if (props.onAttemptSubmit && attemptState.current.submitted) return false
     const rawValue = inputRef.current?.value ?? value
     const finalValue = rawValue.trim()
     if (props.immersive) {
       trackFreeDraft(rawValue)
       const current = freeMetrics.current
       if (finalValue && current.checkedRevision !== current.revision) {
-        const comparable = (text: string) => punctuationOptional ? text.replace(/\p{P}/gu, '') : text
-        if (!isTypingCorrect(comparable(finalValue), comparable(expected))) current.errors += 1
+        if (!matchesTarget(finalValue)) current.errors += 1
         current.checkedRevision = current.revision
       }
       publishFreeProgress()
     }
-    const saved = onSubmit(finalValue)
-    if (saved !== false && props.immersive) owner?.onCommitted(props.localPractice)
-    return saved !== false
+    const modernReveal = Boolean(props.onAttemptSubmit && attemptState.current.revealed)
+    const meta = finalValue || modernReveal ? reportFreeAttempt(finalValue, modernReveal) : undefined
+    const result = props.onAttemptSubmit ? props.onAttemptSubmit(meta ?? reportFreeAttempt(finalValue, false, false)) : onSubmit?.(finalValue)
+    const committed = isCommittedAttempt(result)
+    if (props.onAttemptSubmit) updateAttemptState({ revealed: modernReveal, submitted: committed, storageError: typeof result === 'object' && result.kind === 'storage' })
+    if (committed && props.immersive) owner?.onCommitted(props.localPractice)
+    return committed
   }
   const reveal = () => {
     if (blocked() || submitDisabled || !showReveal) return
-    onReveal(inputRef.current?.value.trim() ?? value.trim())
+    if (props.onAttemptSubmit && props.immersive) {
+      if (attemptState.current.submitted || attemptState.current.revealed) return
+      if (onAssistShown('answer') === false) return
+      updateAttemptState({ revealed: true, submitted: false, storageError: false })
+      return
+    }
+    const finalValue = inputRef.current?.value.trim() ?? value.trim()
+    reportFreeAttempt(finalValue, true)
+    const result = onReveal(finalValue)
+    if (isCommittedAttempt(result) && props.immersive) owner?.onCommitted(props.localPractice)
   }
   const focusCell = (offset: number) => {
     if (disabled || composing.current) return
@@ -273,6 +319,7 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
     setSelection({ start: position, end: position })
   }
   const keyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.defaultPrevented || event.nativeEvent.defaultPrevented) return
     const ime = composing.current || event.nativeEvent.isComposing || event.keyCode === 229
     if (event.key === 'Enter') {
       event.preventDefault()
@@ -302,11 +349,15 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
     reset: () => {
       if (composing.current) return
       owner?.onInputReady(props.localPractice)
+      updateAttemptState({ revealed: storedReveal, submitted: false, storageError: false })
       freeMetrics.current = { draft: '', typedCount: 0, errors: 0, revision: 0, checkedRevision: -1, startedAt: performance.now() }
       if (inputRef.current) inputRef.current.value = ''
       setVisualValue(''); onChange(''); publishFreeProgress()
     },
-    status: () => value.trim() ? 'ready' : 'incomplete',
+    status: () => {
+      const current = attemptState.current
+      return current.storageError ? 'save-failed' : current.submitted ? 'submitted' : (inputRef.current?.value ?? value).trim() || current.revealed ? 'ready' : 'incomplete'
+    },
     keyDown: event => {
       if (event.defaultPrevented || disabled || submitDisabled || composing.current || event.isComposing || event.keyCode === 229) return
       if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable="true"]') && event.target !== inputRef.current) return
@@ -407,8 +458,10 @@ function LegacyWordTypingInput(props: WordTypingInputProps) {
           onChange(finalValue)
         }} onKeyDown={keyDown} onKeyUp={event => { if (event.key === 'Enter') commitEnterUntil.current = 0 }}
         autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en"/>
+    {revealed && <p role="status">参考答案：<span lang="en">{expected}</span>。按 Enter 确认。</p>}
+    {storageError && !inputError && <p role="alert">{STORAGE_RETRY_MESSAGE}</p>}
     {inputError && <p id={errorId} className="wordTypingError" role="alert">{inputError}</p>}
-    {!disabled && <div className="wordTypingActions">
+    {!disabled && !props.immersive && <div className="wordTypingActions">
       {showReveal && <Button type="button" variant="secondary" disabled={submitDisabled} onClick={reveal}>不会，看答案 <kbd>Ctrl + ;</kbd></Button>}
       <Button type="submit" className="typingSubmit" disabled={submitDisabled || !visualValue.trim()}>检查答案 <kbd>Enter</kbd></Button>
     </div>}

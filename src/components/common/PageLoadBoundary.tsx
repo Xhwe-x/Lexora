@@ -1,6 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 
-type Props = { children: ReactNode }
+type Props = { children: ReactNode; failure?: ReactNode }
 type State = { failed: boolean }
 
 export function PageLoadingFallback() {
@@ -23,6 +23,7 @@ export class PageLoadBoundary extends Component<Props, State> {
 
   render() {
     if (!this.state.failed) return this.props.children
+    if (this.props.failure !== undefined) return this.props.failure
     return <section className="pageLoadStatus" role="alert">
       <h1>页面暂时无法加载</h1>
       <p>请重新加载页面后再试。已保存的学习进度不会被清除。</p>

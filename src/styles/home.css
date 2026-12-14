@@ -1,5 +1,4 @@
 /* Home is a compact practice setup. Glass belongs only to the surrounding app chrome. */
-.appShell--home { background: transparent; }
 .typingHome { width: min(100%, 1520px); margin: 0 auto; padding: 0; color: var(--ink); background: transparent; }
 .typingHomeHeader { display: flex; width: min(100%, 1120px); margin-inline: auto; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .typingHomeHeader h1 { margin: 0; font-size: var(--font-title-size); line-height: var(--font-title-line); letter-spacing: -.025em; font-weight: 650; }

@@ -23,7 +23,6 @@ const snapshot = {
   id: 'daily-2026-08-30',
   date: '2026-08-30',
   mode: 'daily' as const,
-  reviewReason: 'manual' as const,
   queue: [
     { id: 'new:ability:intro:0:0', wordId: 'ability', exerciseType: 'intro' as const, source: 'new' as const, attempt: 0, earliestStep: 0, core: true },
     { id: 'retry:ability:typing:1:4', wordId: 'ability', exerciseType: 'typing' as const, source: 'retry' as const, attempt: 1, earliestStep: 6, core: false }
@@ -50,7 +49,7 @@ test('active session snapshot validates its schema and preserves retry/results s
   const mod = await loadActiveSession()
   assert.equal(typeof mod.isActiveSessionSnapshot, 'function', 'isActiveSessionSnapshot should exist')
   assert.equal(mod.isActiveSessionSnapshot!(snapshot), true)
-  assert.equal(snapshot.reviewReason, 'manual')
+  assert.equal(snapshot.mode, 'daily')
   assert.deepEqual(snapshot.queue[1].source, 'retry')
   assert.equal(snapshot.results.ability.finalState, 'needs-review')
 })
@@ -87,6 +86,59 @@ test('completing a session clears the persisted active-session snapshot', async 
 
   mod.clearActiveSession!(storage)
   assert.equal(storage.getItem('lexora:active-session'), null)
+})
+
+const manualSnapshotForStorage = {
+  ...snapshot,
+  id: 'manual-2026-08-30',
+  mode: 'review' as const,
+  reviewReason: 'manual' as const,
+  queue: [
+    { ...snapshot.queue[0], id: 'practice:ability:typing:0:0', exerciseType: 'typing' as const,
+      source: 'practice' as const, reviewReason: 'manual' as const, skill: 'spelling' as const }
+  ]
+}
+
+test('manual and daily drafts coexist; completing either only clears its own storage key', async () => {
+  const mod = await loadActiveSession()
+  const storage = new MemoryStorage()
+  const activeKey = 'lexora:active-session'
+  const manualKey = 'lexora:manual-practice-session'
+  assert.equal(mod.saveActiveSession!(storage, snapshot), true)
+  assert.equal(mod.saveActiveSession!(storage, manualSnapshotForStorage), true)
+  assert.deepEqual(JSON.parse(storage.getItem(activeKey)!), snapshot)
+  assert.deepEqual(JSON.parse(storage.getItem(manualKey)!), manualSnapshotForStorage)
+  mod.clearActiveSession!(storage, true)
+  assert.equal(storage.getItem(manualKey), null)
+  assert.deepEqual(JSON.parse(storage.getItem(activeKey)!), snapshot)
+  assert.equal(mod.saveActiveSession!(storage, manualSnapshotForStorage), true)
+  mod.clearActiveSession!(storage)
+  assert.equal(storage.getItem(activeKey), null)
+  assert.deepEqual(JSON.parse(storage.getItem(manualKey)!), manualSnapshotForStorage)
+})
+
+test('legacy manual draft migration is retryable on write failure and never replaces a newer manual draft', async () => {
+  const mod = await loadActiveSession()
+  const storage = new MemoryStorage()
+  const activeKey = 'lexora:active-session'
+  const manualKey = 'lexora:manual-practice-session'
+  const raw = JSON.stringify(manualSnapshotForStorage)
+  storage.setItem(activeKey, raw)
+  const write = storage.setItem.bind(storage)
+  storage.setItem = () => { throw new Error('mock quota') }
+  assert.equal(mod.migrateLegacyManualSession!(storage), false)
+  assert.equal(storage.getItem(activeKey), raw)
+  assert.equal(storage.getItem(manualKey), null)
+  storage.setItem = write
+  assert.equal(mod.migrateLegacyManualSession!(storage), true)
+  assert.equal(storage.getItem(activeKey), null)
+  assert.equal(storage.getItem(manualKey), raw)
+  storage.setItem(activeKey, raw)
+  const newer = JSON.stringify({ ...manualSnapshotForStorage, updatedAt: '2026-08-30T10:00:00.000Z' })
+  storage.setItem(manualKey, newer)
+  assert.equal(mod.migrateLegacyManualSession!(storage), true)
+  assert.equal(storage.getItem(activeKey), null)
+  assert.equal(storage.getItem(manualKey), newer)
 })
 
 test('active session JSON round-trip preserves first-pass statistics', async () => {

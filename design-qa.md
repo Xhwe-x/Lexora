@@ -1,5 +1,19 @@
 # Design QA
 
+## 2026-12-13 第三批终审与基线
+
+[第三批终审](docs/LEXORA_BATCH3_FINAL_REVIEW_2026-12-13.md)通过 1,042/1,042 项自动化。另有 Chrome 浅、深色定向复测 12/12：沉浸式菜单当前项边框可见，390×480 下 Choice/Cloze 菜单与退出键净距 12 px，Reader 音频条上下内边距为桌面 6 px、窄屏 8 px。仅复测上述场景，未重跑完整四视口矩阵。超矮屏 Cloze 聚焦后例句仍可能被吸顶标题部分遮挡；Firefox 得分条仅核对了 CSS。
+
+[第三批改前基线](docs/LEXORA_BATCH3_ACCEPTANCE_2026-12-13.md)：自动化 1,032/1,032，主入口 265.26 kB。对照[第二批](docs/LEXORA_BATCH2_ACCEPTANCE_2026-12-13.md)的 212 张基线截图，在 1440×900、1100×760、900×600、390×844 浅、深色下通过 154/154 个矩阵场景和 260 次宽度观察。非全屏浮层顺序、Choice/Cloze/Summary 针对性复验及减弱动效事件通过，暗色 471 帧未见闪白。
+
+无头环境未使原页进入 hidden 状态。[人工签收 11 项](docs/LEXORA_BATCH2_WINDOWS_MANUAL_2026-12-13.md)均待实测：真实切后台 1 项、微软拼音 5 项、重打包后的 Windows Tauri 5 项，不计入自动化或浏览器通过数。
+
+## 2026-12-13 双草稿与交互回归（第二批之前）
+
+[2026-12-13 交互验收](docs/LEXORA_UI_ACCEPTANCE_2026-12-13.md)：Web 自动化 824/824（领域 164、服务端 10、模块 12、Vitest 638，95 个前端测试文件），ESLint、TypeScript、Vite 生产构建通过。真实视口和 Tauri 待验收。设置页和同步客户端的 24 项测试已计入，不重复相加。
+
+本轮仅有自动化证据；下方截图和视觉评价属于此前版本。仍需在 1440×900、1100×760、900×600、390×844 下核对深浅主题、底栏、全屏弹层和焦点，并用真实输入法、朗读与存储配额复测。
+
 ## 2026-10-12 typing UI refinement
 
 主对比图：[docs/screenshots/typing-ui-refinement/comparison-reference-current.png](docs/screenshots/typing-ui-refinement/comparison-reference-current.png)。它使用用户参考 PNG 与当前真实浏览器截图，分别覆盖字母格、课堂、答案和首页，并同时展示全幅和重点局部。

@@ -110,3 +110,17 @@ test('legacy events without independent metadata still count, and non-manual ass
   assert.equal(nonManual.evidenceCount, 3)
   assert.equal(nonManual.state, 'stable')
 })
+
+test('free typing supplies spelling and recall evidence once; assisted passes supply neither', () => {
+  const history = [
+    event({ skill: 'spelling', independent: true }),
+    event({ skill: 'spelling', result: 'fail', independent: false }),
+    event({ skill: 'spelling', independent: false, assists: ['length'] }),
+    event({ skill: 'recall' })
+  ]
+  assert.equal(insightFor(history, 'spelling').evidenceCount, 2)
+  assert.equal(insightFor(history, 'recall').evidenceCount, 3)
+  assert.equal(insightFor(history, 'spelling').recentFailures, 1)
+  assert.equal(insightFor(history, 'recall').recentFailures, 1)
+  assert.equal(insightFor(history, 'meaning').evidenceCount, 0)
+})

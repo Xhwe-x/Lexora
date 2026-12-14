@@ -32,7 +32,14 @@ export type ActiveSessionSnapshot = {
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
 const exerciseTypes = new Set(['intro', 'choice', 'typing', 'context-choice', 'cloze'])
-const skills = new Set(['meaning', 'context', 'recall', 'spelling'])
+// Legacy events may omit skill. Spelling is measured only in free typing, never inferred for another task.
+export function isExerciseSkill(exercise: unknown, skill: unknown): boolean {
+  if (skill === undefined) return true
+  if (exercise === 'typing') return skill === 'recall' || skill === 'spelling'
+  if (exercise === 'choice') return skill === 'meaning'
+  return (exercise === 'context-choice' || exercise === 'cloze') && skill === 'context'
+}
+
 const sources = new Set<SessionSource>(['new', 'scheduled-review', 'practice', 'retry', 'due'])
 const reviewReasons = new Set<SessionReviewReason>(['scheduled', 'mistake', 'reader', 'manual'])
 const sessionKeys = new Set(['version', 'id', 'date', 'mode', 'reviewReason', 'queue', 'coreTotal', 'completedCore', 'step', 'lastWordId', 'results', 'currentAssistance', 'pendingFeedback', 'startedAt', 'updatedAt'])
@@ -64,7 +71,7 @@ function isSessionItem(value: unknown): value is SessionItem {
   if (!isNonEmptyString(value.id) || !isNonEmptyString(value.wordId) || typeof value.exerciseType !== 'string' || !exerciseTypes.has(value.exerciseType)) return false
   if (typeof value.source !== 'string' || !sources.has(value.source as SessionSource) || !isNonNegativeInteger(value.attempt) || !isNonNegativeInteger(value.earliestStep) || typeof value.core !== 'boolean') return false
   if (value.reviewReason !== undefined && (typeof value.reviewReason !== 'string' || !reviewReasons.has(value.reviewReason as SessionReviewReason))) return false
-  if (value.skill !== undefined && (typeof value.skill !== 'string' || !skills.has(value.skill))) return false
+  if (!isExerciseSkill(value.exerciseType, value.skill)) return false
   if (value.context !== undefined && (!isRecord(value.context) || !hasOnlyKeys(value.context, new Set(['sentence', 'answer', 'type'])) || !isNonEmptyString(value.context.sentence) || !isNonEmptyString(value.context.answer) || (value.context.type !== undefined && value.context.type !== 'context-choice' && value.context.type !== 'cloze'))) return false
   if (value.retryCount !== undefined && (!isNonNegativeInteger(value.retryCount) || value.retryCount > 2)) return false
   if ((value.source === 'new' || value.source === 'due') && value.reviewReason !== undefined) return false
@@ -72,10 +79,6 @@ function isSessionItem(value: unknown): value is SessionItem {
   if (value.source === 'practice' && (value.reviewReason === undefined || value.reviewReason === 'scheduled')) return false
   if (value.source === 'retry' && (value.core || value.attempt < 1 || value.attempt > 2)) return false
   if (value.source !== 'retry' && (value.core !== true || value.attempt !== 0)) return false
-  if (value.skill !== undefined) {
-    const expectedSkill = value.exerciseType === 'choice' ? 'meaning' : value.exerciseType === 'typing' ? 'recall' : value.exerciseType === 'context-choice' || value.exerciseType === 'cloze' ? 'context' : undefined
-    if (value.skill !== expectedSkill) return false
-  }
   if ((value.exerciseType === 'context-choice' || value.exerciseType === 'cloze') && (!value.context || value.skill !== 'context')) return false
   return true
 }
@@ -149,10 +152,29 @@ export function restoreActiveSession(value: unknown, now: Date, knownWordIds: Se
 
 export function saveActiveSession(storage: StorageLike, snapshot: ActiveSessionSnapshot): boolean {
   if (!isActiveSessionSnapshot(snapshot)) return false
-  storage.setItem(ACTIVE_SESSION_STORAGE_KEY, JSON.stringify(snapshot))
-  return true
+  try {
+    const key = snapshot.reviewReason === 'manual' ? STORAGE_KEYS.manualSession : ACTIVE_SESSION_STORAGE_KEY
+    storage.setItem(key, JSON.stringify(snapshot))
+    return true
+  } catch { return false }
 }
 
-export function clearActiveSession(storage: StorageLike) {
-  storage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+export function clearActiveSession(storage: StorageLike, manual = false) {
+  storage.removeItem(manual ? STORAGE_KEYS.manualSession : ACTIVE_SESSION_STORAGE_KEY)
+}
+
+/** Called after safe bootstrap. Keep a newer local manual run; never remove the only copy first. */
+export function migrateLegacyManualSession(storage: StorageLike): boolean {
+  try {
+    const raw = storage.getItem(ACTIVE_SESSION_STORAGE_KEY)
+    if (raw === null) return true
+    const legacy: unknown = JSON.parse(raw)
+    if (!isActiveSessionSnapshot(legacy) || legacy.reviewReason !== 'manual') return true
+    const other = storage.getItem(STORAGE_KEYS.manualSession)
+    const manual: unknown = other === null ? null : JSON.parse(other)
+    if (manual !== null && (!isActiveSessionSnapshot(manual) || manual.reviewReason !== 'manual')) return false
+    if (!manual || legacy.updatedAt > manual.updatedAt) storage.setItem(STORAGE_KEYS.manualSession, raw)
+    if (storage.getItem(ACTIVE_SESSION_STORAGE_KEY) === raw) storage.removeItem(ACTIVE_SESSION_STORAGE_KEY)
+    return true
+  } catch { return false }
 }

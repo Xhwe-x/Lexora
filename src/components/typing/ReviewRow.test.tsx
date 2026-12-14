@@ -18,8 +18,8 @@ test('renders authored sentence groups as review cards and exposes the Chinese t
   render(<ReviewRow item={sentenceItem} />)
 
   expect(document.querySelectorAll('.immersiveReviewCard')).toHaveLength(4)
-  expect(screen.getAllByText('代词')).toHaveLength(2)
-  expect(screen.getAllByText('动词')).toHaveLength(2)
+  expect(screen.getAllByText('代词')).toHaveLength(1)
+  expect(screen.getAllByText('动词')).toHaveLength(1)
   expect(screen.getByText('我每天学习英语。')).toBeTruthy()
   expect(screen.getByText('I')).toBeTruthy()
   expect(screen.getByText('every day.')).toBeTruthy()
@@ -39,7 +39,8 @@ test('renders a custom single-word card from English and Chinese without inventi
 
   expect(document.querySelector('.immersiveReviewFallback')).toBeNull()
   expect(document.querySelectorAll('.immersiveReviewCard')).toHaveLength(1)
-  expect(screen.getByText('Unlisted-token')).toBeTruthy()
+  expect(screen.getByText('unlisted-token')).toBeTruthy()
+  expect(screen.queryByText('Unlisted-token')).toBeNull()
   expect(screen.getAllByText('未收录词')).toHaveLength(2)
   expect(document.querySelector('.immersiveReviewWord small')).toBeNull()
   expect(document.querySelector('.immersiveReviewRole')).toBeNull()
@@ -52,7 +53,7 @@ test('maps POS to the card tone and keeps the sentence translation in one scoped
   expect(card.dataset.tone).toBe('adverbial')
   expect(card.style.getPropertyValue('--review-color')).toBe('var(--review-adverbial)')
   expect(document.querySelector('.immersiveReviewWord')?.getAttribute('data-tone')).toBe('adverbial')
-  expect(screen.getAllByText('副词')).toHaveLength(2)
+  expect(screen.getAllByText('副词')).toHaveLength(1)
   expect(document.querySelectorAll('.immersiveReviewTranslation')).toHaveLength(1)
 })
 
@@ -74,7 +75,7 @@ test('sentence display casing handles a quote prefix and leaves numeric initials
 })
 
 test('phrase fallback keeps its authored initial when sentence display casing is off', () => {
-  render(<ReviewRow item={{ id: 'phrase', cue: '休息一下', target: 'take a break' }} />)
+  render(<ReviewRow item={{ id: 'phrase', cue: '休息一下', target: 'take a break' }} displaySentenceInitial={false} />)
   expect(screen.getByText('take a break')).toBeTruthy()
 })
 

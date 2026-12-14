@@ -1,5 +1,7 @@
 import type { Chunk } from './types'
 
+export const CHUNK_MAX_TEXT = 300
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -14,7 +16,7 @@ export function parseChunks(value: unknown): Chunk[] | null {
   const chunks: Chunk[] = []
   for (const item of value) {
     if (!record(item) || !Object.keys(item).every(key => ['text', 'kind', 'meaning', 'pos', 'phonetic'].includes(key))) return null
-    if (!text(item.text, 200) || (item.kind !== 'word' && item.kind !== 'phrase')) return null
+    if (!text(item.text, CHUNK_MAX_TEXT) || (item.kind !== 'word' && item.kind !== 'phrase')) return null
     for (const key of ['meaning', 'pos', 'phonetic'] as const) {
       if (item[key] !== undefined && (typeof item[key] !== 'string' || item[key].length > 100)) return null
     }

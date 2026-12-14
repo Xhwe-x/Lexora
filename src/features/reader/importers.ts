@@ -19,6 +19,7 @@ export class ReaderImportError extends Error {
 }
 
 export type RemoteImportOptions = {
+  signal?: AbortSignal
   timeoutMs?: number
   maxResponseBytes?: number
 }
@@ -126,6 +127,43 @@ export function parseReaderImport(input: string, format: 'plain-text' | 'html' |
   return parsePlainText(input, title)
 }
 
+const remoteErrors = new Map<string, string>([
+  ['A URL is required.', '请先输入文章 URL。'],
+  ['The URL is too long.', '文章 URL 过长，请缩短后重试。'],
+  ['The URL is invalid.', '请输入有效的文章 URL。'],
+  ['Only http and https URLs are allowed.', '只支持 http(s) URL。'],
+  ['The remote target is not allowed.', '导入服务不允许访问该地址，请使用公开的网页地址。'],
+  ['Imported content is invalid.', '网页内容无效，请检查地址或粘贴正文。'],
+  ['Origin is not allowed.', '导入服务不允许当前站点访问，请检查服务来源设置。'],
+  ['Import service configuration is invalid.', '导入服务配置无效，请检查服务设置。'],
+  ['Import service is unavailable.', '导入服务暂不可用，请确认服务已启动。'],
+  ['The imported response is too large.', '网页内容过大，请分段粘贴正文。'],
+  ['The remote request timed out.', '目标网页请求超时，请稍后重试。'],
+  ['The remote content could not be fetched.', '无法获取目标网页，请检查文章地址或粘贴正文。'],
+  ['The remote content type is not supported.', '不支持该网页的内容类型，请导入文本或 HTML。'],
+  ['The remote content has no readable text.', '网页中没有可读取的正文，请直接粘贴文本。']
+])
+
+async function readRemoteResponse(response: Response, limit: number) {
+  const tooLarge = () => new ReaderImportError('remote-failed', '导入结果过大，请分段粘贴正文。')
+  if (Number(response.headers?.get?.('content-length')) > limit) throw tooLarge()
+  let payload: Partial<ReaderImportResult> & { error?: unknown }
+  try {
+    const raw = typeof response.text === 'function' ? await response.text() : JSON.stringify(await response.json())
+    if (byteLength(raw) > limit) throw tooLarge()
+    payload = JSON.parse(raw)
+  } catch (error) {
+    if (error instanceof ReaderImportError) throw error
+    if (response.ok) throw new ReaderImportError('remote-failed', '导入服务返回了无法读取的内容。')
+    payload = {}
+  }
+  if (!response.ok) {
+    const message = typeof payload?.error === 'string' ? remoteErrors.get(payload.error) : undefined
+    throw new ReaderImportError('remote-failed', message ?? `导入服务请求失败（HTTP ${response.status}）。`)
+  }
+  return payload
+}
+
 export async function importRemoteText(url: string, serviceUrl?: string, options: RemoteImportOptions = {}): Promise<ReaderImportResult> {
   let parsedUrl: URL
   try { parsedUrl = new URL(url.trim()) } catch { throw new ReaderImportError('invalid-url', '请输入有效的 http(s) URL。') }
@@ -135,36 +173,46 @@ export async function importRemoteText(url: string, serviceUrl?: string, options
   const maxResponseBytes = Math.max(1, options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
+  let payload: Awaited<ReturnType<typeof readRemoteResponse>>
+  const cancel = () => controller.abort()
+  if (options.signal?.aborted) throw new DOMException('已取消导入', 'AbortError')
+  options.signal?.addEventListener('abort', cancel, { once: true })
   try {
-    const request = fetch(`${serviceUrl.replace(/\/$/, '')}/api/import/text`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: parsedUrl.toString() }), signal: controller.signal })
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => {
-        controller.abort()
-        reject(new ReaderImportError('remote-failed', '远程导入请求超时；请改用纯文本或字幕粘贴。'))
-      }, timeoutMs)
+    const cancelled = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => {
+        reject(options.signal?.aborted
+          ? new DOMException('已取消导入', 'AbortError')
+          : new ReaderImportError('remote-failed', '远程导入请求超时；请改用纯文本或字幕粘贴。'))
+      }, { once: true })
+      timer = setTimeout(cancel, timeoutMs)
     })
-    const response = await Promise.race([request, timeout])
-    if (!response.ok) throw new Error(`HTTP ${response.status}`)
-    const contentLength = Number(response.headers?.get?.('content-length'))
-    if (Number.isFinite(contentLength) && contentLength > maxResponseBytes) throw new Error('response too large')
-    let payload: Partial<ReaderImportResult>
-    if (typeof response.text === 'function') {
-      const responseText = await response.text()
-      if (byteLength(responseText) > maxResponseBytes) throw new Error('response too large')
-      payload = JSON.parse(responseText) as Partial<ReaderImportResult>
-    } else {
-      payload = await response.json() as Partial<ReaderImportResult>
-      if (byteLength(JSON.stringify(payload)) > maxResponseBytes) throw new Error('response too large')
-    }
-    if (typeof payload.text !== 'string' || !payload.text.trim()) throw new Error('empty response')
-    if (payload.cues !== undefined && (!Array.isArray(payload.cues) || payload.cues.length > MAX_SUBTITLE_CUES || !payload.cues.every(isValidCue))) throw new Error('invalid cues')
-    const audioUrl = payload.audioUrl === undefined ? undefined : typeof payload.audioUrl === 'string' && /^https?:\/\//i.test(payload.audioUrl.trim()) ? payload.audioUrl.trim() : null
-    if (audioUrl === null) throw new Error('invalid audio URL')
-    return { title: typeof payload.title === 'string' && payload.title.trim() ? payload.title : parsedUrl.hostname, text: payload.text.trim(), format: payload.format === 'html' ? 'html' : 'url', cues: payload.cues, audioUrl }
+    const request = fetch(`${serviceUrl.trim().replace(/\/$/, '')}/api/import/text`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url: parsedUrl.toString() }), signal: controller.signal
+    }).then(response => readRemoteResponse(response, maxResponseBytes))
+    payload = await Promise.race([request, cancelled])
   } catch (error) {
-    if (error instanceof ReaderImportError) throw error
+    if (error instanceof ReaderImportError || options.signal?.aborted) throw error
     throw new ReaderImportError('remote-failed', '远程导入服务不可用或被 CORS 拒绝；请改用纯文本或字幕粘贴。')
   } finally {
+    options.signal?.removeEventListener('abort', cancel)
     if (timer) clearTimeout(timer)
   }
+
+  if (typeof payload?.text !== 'string' || !payload.text.trim()) {
+    throw new ReaderImportError('remote-failed', '导入结果缺少可读正文。')
+  }
+  if (payload.cues !== undefined && (!Array.isArray(payload.cues) || payload.cues.length > MAX_SUBTITLE_CUES || !payload.cues.every(isValidCue))) {
+    throw new ReaderImportError('remote-failed', '导入结果中的字幕格式无效或条数超限。')
+  }
+  let audioUrl: string | undefined
+  if (payload.audioUrl !== undefined) {
+    try {
+      audioUrl = payload.audioUrl.trim()
+      if (!/^https?:\/\//i.test(audioUrl) || !new URL(audioUrl).hostname) throw new Error()
+    } catch {
+      throw new ReaderImportError('remote-failed', '导入结果中的音频地址必须是有效的 http(s) URL。')
+    }
+  }
+  return { title: typeof payload.title === 'string' && payload.title.trim() ? payload.title : parsedUrl.hostname, text: payload.text.trim(), format: payload.format === 'html' ? 'html' : 'url', cues: payload.cues, audioUrl }
 }

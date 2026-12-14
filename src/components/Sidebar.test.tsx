@@ -36,6 +36,18 @@ test('drawer exposes named navigation controls and marks only the current page',
   expect(screen.queryByRole('dialog', { name: '导航菜单' })).toBeNull()
 })
 
+test('drawer opens sentence typing directly and disables the completed daily action', async () => {
+  const user = userEvent.setup()
+  const onSentences = vi.fn()
+  render(<Sidebar page="study" onStudy={vi.fn()} completedToday dailyLabel="今日学习已完成" onDaily={vi.fn()} onChange={vi.fn()} onSentences={onSentences}/>)
+  await user.click(screen.getByRole('button', { name: '打开导航菜单' }))
+  expect(screen.getByRole('button', { name: '录入学习内容' }).getAttribute('aria-current')).toBe('page')
+  expect((screen.getByRole('button', { name: '今日学习已完成' }) as HTMLButtonElement).disabled).toBe(true)
+  await user.click(screen.getByRole('button', { name: '句子打字' }))
+  expect(onSentences).toHaveBeenCalledOnce()
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
 test('drawer navigation is keyboard operable and preserves accessible names', async () => {
   const user = userEvent.setup()
   const onChange = vi.fn()

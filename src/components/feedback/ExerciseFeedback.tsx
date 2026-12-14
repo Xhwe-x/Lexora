@@ -3,7 +3,7 @@ import { AlertCircle, Check, ChevronDown, ChevronUp, RotateCcw } from 'lucide-re
 import type { Word } from '../../features/words/types'
 import type { SessionItem } from '../../learning/types'
 import { Button } from '../ui/button'
-import type { TypingSound } from '../typing/typingSounds'
+import type { TypingSound, TypingSoundStyle } from '../typing/typingSounds'
 import { playTypingSound } from '../typing/typingSounds'
 import { ASSIST_LABELS, type PracticeEvidence } from '../../learning/practiceEvidence'
 import { WordSpellingFollowup } from '../typing/WordSpellingFollowup'
@@ -22,7 +22,7 @@ function differenceHint(answer: string, expected: string) {
   return ''
 }
 
-export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence, onContinue, soundEnabled = false, soundVolume = .32, suppressSound = false, autoPronounce = false, helpers, onSound }: {
+export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence, onContinue, soundEnabled = false, soundVolume = .32, soundStyle = 'soft', suppressSound = false, autoPronounce = false, helpers, onSound }: {
   result: 'right' | 'wrong'
   word: Word
   submittedAnswer?: string
@@ -31,6 +31,7 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence
   onContinue: () => void
   soundEnabled?: boolean
   soundVolume?: number
+  soundStyle?: TypingSoundStyle
   suppressSound?: boolean
   autoPronounce?: boolean
   onSound?: (sound: TypingSound) => void
@@ -61,14 +62,14 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence
     if (playedFeedbackRef.current === identity) return
     playedFeedbackRef.current = identity
     if (suppressSound || !soundEnabled || soundVolume <= 0) return
-    playTypingSound(result === 'right' ? 'success' : 'error', soundVolume)
-  }, [item.id, result, soundEnabled, soundVolume, suppressSound])
+    playTypingSound(result === 'right' ? 'success' : 'error', soundVolume, soundStyle)
+  }, [item.id, result, soundEnabled, soundVolume, soundStyle, suppressSound])
 
   if (followup) return <section className="feedbackStage manualFlowStage" aria-live="polite"><p className="followupPreviousAnswer">刚才的答案 <b lang="en">{submittedAnswer || '（未输入）'}</b></p><WordSpellingFollowup startInSpelling word={word} helpers={helpers} onContinue={onContinue} autoPronounce={autoPronounce && (result === 'right' || Boolean(evidence?.revealed))} suppressAuto={suppressSound} onSound={onSound}/></section>
   if (manualWordPractice) return <section className={`feedbackDock manualComparison manualFlowStage ${result}`} role="status" aria-live="polite">
     <p className="followupPreviousAnswer is-reserved" aria-hidden="true">{'\u00a0'}</p>
     <div className="manualStageScroll"><div className="answerCompare"><div><span>你的答案</span><strong lang="en">{diff ? diff.segments.map((part, index) => <mark className={`characterDiff is-${part.kind}`} key={index}>{part.submitted || (part.kind === 'delete' ? '∅' : '')}</mark>) : submittedAnswer || '（未输入）'}</strong></div><div><span>参考表达</span><strong lang="en">{diff ? diff.segments.map((part, index) => <mark className={`characterDiff is-${part.kind}`} key={index}>{part.expected || (part.kind === 'insert' ? '∅' : '')}</mark>) : word.en}</strong></div></div>
-    {diff?.truncated && <small className="diffTruncated">对照仅显示前 512 个字符；评分仍使用完整输入。</small>}
+    {(diff?.truncated || diff?.simplified) && <small className="diffTruncated">{diff.truncated ? '对照仅显示前 512 个字符' : '文本较长，已简化差异对照'}；评分仍使用完整输入。</small>}
     {wrong && <p className="retryPromise"><RotateCcw size={15}/>{manualRetryMessage}</p>}
     {!wrong && <p>{feedbackTitle}</p>}
     </div><Button ref={continueRef} className="feedbackContinue" type="button" aria-keyshortcuts="Enter" onClick={() => setManualPhase('followup')} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!event.repeat && !event.nativeEvent.isComposing && event.keyCode !== 229) setManualPhase('followup') } }}>继续 <kbd>Enter</kbd></Button>
@@ -83,7 +84,7 @@ export function ExerciseFeedback({ result, word, submittedAnswer, item, evidence
             <div><span>你的答案</span><strong lang="en" className="answerWrong">{diff ? diff.segments.map((part, index) => <mark className={`characterDiff is-${part.kind}`} key={`${part.kind}-${index}`}>{part.submitted || (part.kind === 'delete' ? '∅' : '')}</mark>) : submittedAnswer || '未选择正确答案'}</strong></div>
             <div><span>参考表达</span><strong lang="en" className={item.exerciseType === 'typing' ? 'answerReferenceDifference' : undefined}>{diff ? diff.segments.map((part, index) => <mark className={`characterDiff is-${part.kind}`} key={`${part.kind}-${index}`}>{part.expected || (part.kind === 'insert' ? '∅' : '')}</mark>) : word.en}</strong></div>
           </div>
-          {diff?.truncated && <p className="diffTruncated">对照仅显示前 512 个字符；评分仍使用完整输入。</p>}
+          {(diff?.truncated || diff?.simplified) && <p className="diffTruncated">{diff.truncated ? '对照仅显示前 512 个字符' : '文本较长，已简化差异对照'}；评分仍使用完整输入。</p>}
           {hint && <p className="differenceHint">{hint}</p>}
           {evidence?.revealed && <p className="manualRevealNotice">非独立按未答对记录。</p>}
           <p className="retryPromise"><RotateCcw size={15}/>{manualWordPractice ? manualRetryMessage : retryMessage}</p>

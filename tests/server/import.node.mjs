@@ -1,6 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { htmlToText, importTextFromUrl, parseSubtitleDocument } from '../../server/import.mjs'
+import { htmlToText, importTextFromUrl as importWithResolver, parseSubtitleDocument } from '../../server/import.mjs'
+
+// Do not consult the host resolver for reserved test names. Both I/O boundaries are mocked.
+function importTextFromUrl(url, options) {
+  assert.equal(typeof options.fetchImpl, 'function')
+  return importWithResolver(url, {
+    dnsLookup: async () => [{ address: '2606:4700::1234', family: 6 }],
+    ...options
+  })
+}
+
+test('server import rejects a DNS fixture with a private address before calling fetch', async () => {
+  let calls = 0
+  await assertImportStatus(importTextFromUrl('https://private.example/article', {
+    dnsLookup: async () => [{ address: '10.0.0.8', family: 4 }],
+    fetchImpl: async () => { calls += 1; return fakeResponse('private') }
+  }), 400)
+  assert.equal(calls, 0)
+})
 
 function fakeResponse(body, headers = {}, status = 200) {
   const normalizedHeaders = Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]))
@@ -81,4 +99,67 @@ test('server URL import rejects redirects to private destinations without fetchi
     }
   }), error => error?.status === 400 || error?.status === 502)
   assert.deepEqual(requestedUrls, ['https://public.example/article'])
+})
+
+test('blocked IPv6 literals stop before lookup or transport', async () => {
+  for (const url of ['http://[::1]/', 'http://[2001:db8::1]/']) {
+    let fetchCalls = 0
+    await assertImportStatus(importTextFromUrl(url, {
+      dnsLookup: async () => assert.fail('literal should be rejected before DNS'),
+      fetchImpl: async () => { fetchCalls += 1; return fakeResponse('unused') }
+    }), 400)
+    assert.equal(fetchCalls, 0)
+  }
+})
+
+test('resolver policy permits a public IPv6 fixture with injected network boundaries', async () => {
+  let fetchCalls = 0
+  const result = await importTextFromUrl('https://fixture.test/article', {
+    dnsLookup: async () => [{ address: '2606:4700::1234', family: 6 }],
+    fetchImpl: async () => {
+      fetchCalls += 1
+      return fakeResponse('Public text fixture', { 'content-type': 'text/plain' })
+    }
+  })
+  assert.equal(fetchCalls, 1)
+  assert.equal(result.text, 'Public text fixture')
+})
+
+test('IPv6 destination policy rejects mixed DNS records with a restricted address', async (t) => {
+  const blocked = [
+    '::1', '::ffff:127.0.0.1', 'fe80::1%eth0', 'fe80::1%25lo0',
+    '64:ff9b::1234', '64:ff9b:1::1234', '2002:1234::1',
+    '2001:0:1234::1', '2001:db8::1', '100::1', '1.2.3.4::1'
+  ]
+  for (const address of blocked) {
+    await t.test(address, async () => {
+      let fetchCalls = 0
+      await assertImportStatus(importTextFromUrl('https://fixture.test/article', {
+        dnsLookup: async () => [{ address: '2606:4700::1234', family: 6 }, { address, family: 6 }],
+        fetchImpl: async () => {
+          fetchCalls += 1
+          return fakeResponse('Unused synthetic text', { 'content-type': 'text/plain' })
+        }
+      }), 400)
+      assert.equal(fetchCalls, 0)
+    })
+  }
+})
+
+test('resolver policy never falls through to fetch on empty or failed DNS results', async () => {
+  for (const [dnsLookup, code] of [
+    [async () => [], 502],
+    [async () => { throw new Error('synthetic lookup failure') }, 502],
+    [async () => [{ address: 'invalid fixture' }], 400]
+  ]) {
+    let fetchCalls = 0
+    await assertImportStatus(importTextFromUrl('https://fixture.test/article', {
+      dnsLookup,
+      fetchImpl: async () => {
+        fetchCalls += 1
+        return fakeResponse('Unused synthetic text', { 'content-type': 'text/plain' })
+      }
+    }), code)
+    assert.equal(fetchCalls, 0)
+  }
 })

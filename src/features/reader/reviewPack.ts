@@ -81,6 +81,14 @@ function replaceOccurrence(sentence: string, start: number, length: number) {
   return `${sentence.slice(0, start)}_____${sentence.slice(start + length)}`
 }
 
+export function recallPromptText(sentence: string, answer: string, meaning?: string) {
+  const target = normalizeReaderTextToken(answer)
+  // Mask every copy, from the right so repeated words keep their original offsets.
+  const masked = tokenizeWithOffsets(sentence).reduceRight((text, token) =>
+    token.normalized === target ? replaceOccurrence(text, token.start, token.end - token.start) : text, sentence)
+  return `根据这句语境，回忆目标词：${masked}${meaning ? `（释义：${meaning}）` : ''}`
+}
+
 function locateInteraction(text: string, interaction: ReaderWordInteraction, word: Word): LocatedInteraction | null {
   const normalizedInteraction = normalizeReaderTextToken(interaction.token)
   if (!normalizedInteraction || !text.trim()) return null
@@ -144,7 +152,7 @@ function generatedPrompts(input: ArticleReviewPackInput, savedWordIds: string[])
   }
 
   const recall = located[2]
-  if (recall) prompts.push({ id: `${input.contentId}-recall-${recall.word.id}`, type: 'recall', prompt: `根据这句语境，回忆目标词：${recall.sentence}`, answer: recall.displayedAnswer, wordId: recall.word.id, contextSentence: recall.sentence, skill: 'recall' })
+  if (recall) prompts.push({ id: `${input.contentId}-recall-${recall.word.id}`, type: 'recall', prompt: recallPromptText(recall.sentence, recall.displayedAnswer, recall.word.zh), answer: recall.displayedAnswer, wordId: recall.word.id, contextSentence: recall.sentence, skill: 'recall' })
   return prompts
 }
 

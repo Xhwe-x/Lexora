@@ -1,4 +1,5 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -103,7 +104,7 @@ export function validateSyncPayload(payload, maxBytes = DEFAULT_SYNC_MAX_BYTES) 
   }
 
   const state = hasData ? payload.data : payload.state;
-  if (!isJsonValue(state) || state === null || Array.isArray(state)) {
+  if (state === null || typeof state !== "object" || Array.isArray(state) || !isJsonValue(state)) {
     fail(400, "The sync state must be a JSON object.");
   }
 
@@ -159,9 +160,108 @@ async function closeQuietly(fileHandle) {
 
 async function removeQuietly(filePath) {
   try {
-    await unlink(filePath);
+    await retryBusyFileOperation(() => unlink(filePath));
   } catch {
     // Temporary-file cleanup is best effort.
+  }
+}
+
+const MAX_PRECONDITION_HEADER_BYTES = 4096;
+const FILE_RETRY_DELAYS = [20, 40, 80, 160];
+const BUSY_FILE_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+export class SyncPreconditionError extends Error {
+  constructor(currentEtag) {
+    super("The saved sync state no longer matches the request precondition.");
+    this.name = "SyncPreconditionError";
+    this.status = 412;
+    this.expose = true;
+    this.currentEtag = currentEtag;
+  }
+}
+
+function contentEtag(serialized) {
+  return `"${createHash("sha256").update(serialized, "utf8").digest("hex")}"`;
+}
+
+function requireConditionHeader(value) {
+  if (typeof value !== "string" ||
+      Buffer.byteLength(value, "latin1") > MAX_PRECONDITION_HEADER_BYTES ||
+      !/^[\t\x20-\x7e\x80-\xff]+$/.test(value)) {
+    fail(400, "The sync precondition header is invalid.");
+  }
+  return value.replace(/^[\t ]+|[\t ]+$/g, "");
+}
+
+function parseIfMatch(value) {
+  const header = requireConditionHeader(value);
+  if (header === "*") {
+    return "*";
+  }
+  // Entity tags may contain a comma inside the quotes, so splitting on "," is incorrect.
+  // ESLint disallows control characters in regex; this range starts at printable ASCII !.
+  const tagPattern = /"([!#-~\x80-\xff]*)"[\t ]*/y;
+  const tags = new Set();
+  let offset = 0;
+  while (offset < header.length) {
+    tagPattern.lastIndex = offset;
+    const match = tagPattern.exec(header);
+    if (!match) {
+      fail(400, "If-Match must contain strong ETags.");
+    }
+    tags.add(`"${match[1]}"`);
+    offset = tagPattern.lastIndex;
+    if (offset === header.length) {
+      return tags;
+    }
+    if (header[offset++] !== ",") {
+      break;
+    }
+    while (header[offset] === " " || header[offset] === "\t") {
+      offset += 1;
+    }
+  }
+  fail(400, "If-Match must contain strong ETags.");
+}
+
+function parsePreconditions({ ifMatch, ifNoneMatch } = {}) {
+  if (ifMatch !== undefined && ifNoneMatch !== undefined) {
+    fail(400, "Only one sync precondition header may be supplied.");
+  }
+  if (ifMatch !== undefined) {
+    return { match: parseIfMatch(ifMatch) };
+  }
+  if (ifNoneMatch !== undefined) {
+    if (requireConditionHeader(ifNoneMatch) !== "*") {
+      fail(400, "If-None-Match must be * for sync writes.");
+    }
+    return { match: null };
+  }
+  return null;
+}
+
+function checkPrecondition(condition, currentEtag) {
+  if (!condition) {
+    return;
+  }
+  const { match } = condition;
+  const allowed = match === null ? currentEtag === null :
+    currentEtag !== null && (match === "*" || match.has(currentEtag));
+  if (!allowed) {
+    throw new SyncPreconditionError(currentEtag);
+  }
+}
+
+async function retryBusyFileOperation(operation) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!BUSY_FILE_CODES.has(error?.code) || attempt >= FILE_RETRY_DELAYS.length) {
+        throw error;
+      }
+      await delay(FILE_RETRY_DELAYS[attempt]);
+    }
   }
 }
 
@@ -171,79 +271,108 @@ export function createSyncStore({
 } = {}) {
   const resolvedDataDir = resolveDataDir(dataDir);
   const byteLimit = assertPositiveLimit(maxBytes);
+  const namespaceTails = new Map();
+
+  function withNamespaceLock(userId, operation) {
+    // Case aliases can resolve to the same file on Windows. HTTP IDs are already lowercase hashes.
+    const key = process.platform === "win32" ? userId.toLowerCase() : userId;
+    const previous = namespaceTails.get(key) ?? Promise.resolve();
+    const result = previous.then(operation);
+    const tail = result.then(() => undefined, () => undefined);
+    namespaceTails.set(key, tail);
+    return result.finally(() => {
+      if (namespaceTails.get(key) === tail) {
+        namespaceTails.delete(key);
+      }
+    });
+  }
+
+  async function readWithMetaUnlocked(filePath) {
+    let raw;
+    try {
+      raw = await readFile(filePath, "utf8");
+    } catch (error) {
+      if (error?.code === "ENOENT") {
+        return null;
+      }
+      throw new SyncStoreError();
+    }
+
+    if (Buffer.byteLength(raw, "utf8") > byteLimit) {
+      throw new SyncStoreError();
+    }
+    try {
+      const payload = validateSyncPayload(JSON.parse(raw), byteLimit);
+      return { payload, etag: contentEtag(JSON.stringify(payload)) };
+    } catch {
+      throw new SyncStoreError();
+    }
+  }
+
+  function readWithMeta(userId) {
+    const filePath = userFilePath(resolvedDataDir, userId);
+    return withNamespaceLock(userId, () => readWithMetaUnlocked(filePath));
+  }
 
   return {
+    readWithMeta,
     async read(userId) {
-      const filePath = userFilePath(resolvedDataDir, userId);
-      let raw;
-      try {
-        raw = await readFile(filePath, "utf8");
-      } catch (error) {
-        if (error?.code === "ENOENT") {
-          return null;
-        }
-        throw new SyncStoreError();
-      }
-
-      if (Buffer.byteLength(raw, "utf8") > byteLimit) {
-        throw new SyncStoreError();
-      }
-      let payload;
-      try {
-        payload = JSON.parse(raw);
-      } catch {
-        throw new SyncStoreError();
-      }
-      try {
-        return validateSyncPayload(payload, byteLimit);
-      } catch {
-        throw new SyncStoreError();
-      }
+      return (await readWithMeta(userId))?.payload ?? null;
     },
 
-    async write(userId, payload) {
-      userFilePath(resolvedDataDir, userId);
-      validateSyncPayload(payload, byteLimit);
+    async write(userId, payload, preconditions) {
       const targetPath = userFilePath(resolvedDataDir, userId);
-      const serialized = `${JSON.stringify(payload, null, 2)}\n`;
-      if (Buffer.byteLength(serialized, "utf8") > byteLimit) {
-        fail(413, "The sync payload is too large.");
-      }
-
-      let temporaryPath;
-      let fileHandle;
-      try {
-        await mkdir(resolvedDataDir, { recursive: true, mode: 0o700 });
-        temporaryPath = path.join(
-          resolvedDataDir,
-          `.${userId}.${randomBytes(16).toString("hex")}.tmp`,
-        );
-        fileHandle = await open(temporaryPath, "wx", 0o600);
-        await fileHandle.writeFile(serialized, "utf8");
-        await fileHandle.sync();
-        await fileHandle.close();
-        fileHandle = undefined;
-        await rename(temporaryPath, targetPath);
-        temporaryPath = undefined;
-      } catch {
-        await closeQuietly(fileHandle);
-        if (temporaryPath) {
-          await removeQuietly(temporaryPath);
+      const condition = parsePreconditions(preconditions);
+      validateSyncPayload(payload, byteLimit);
+      const serialized = JSON.stringify(payload);
+      return withNamespaceLock(userId, async () => {
+        if (condition) {
+          const current = await readWithMetaUnlocked(targetPath);
+          checkPrecondition(condition, current?.etag ?? null);
         }
-        throw new SyncStoreError();
-      }
+
+        let temporaryPath;
+        let fileHandle;
+        try {
+          await mkdir(resolvedDataDir, { recursive: true, mode: 0o700 });
+          temporaryPath = path.join(
+            resolvedDataDir,
+            `.${userId}.${randomBytes(16).toString("hex")}.tmp`,
+          );
+          fileHandle = await open(temporaryPath, "wx", 0o600);
+          await fileHandle.writeFile(serialized, "utf8");
+          await fileHandle.sync();
+          await fileHandle.close();
+          fileHandle = undefined;
+          await retryBusyFileOperation(() => rename(temporaryPath, targetPath));
+          return { etag: contentEtag(serialized) };
+        } catch {
+          await closeQuietly(fileHandle);
+          if (temporaryPath) {
+            await removeQuietly(temporaryPath);
+          }
+          throw new SyncStoreError();
+        }
+      });
     },
 
-    async remove(userId) {
+    async remove(userId, preconditions) {
       const filePath = userFilePath(resolvedDataDir, userId);
-      try {
-        await unlink(filePath);
-      } catch (error) {
-        if (error?.code === "ENOENT") {
-          return;
+      const condition = parsePreconditions(preconditions);
+      return withNamespaceLock(userId, async () => {
+        if (condition) {
+          const current = await readWithMetaUnlocked(filePath);
+          checkPrecondition(condition, current?.etag ?? null);
         }
-        throw new SyncStoreError();
-      }
+        try {
+          await retryBusyFileOperation(() => unlink(filePath));
+        } catch (error) {
+          if (error?.code === "ENOENT") {
+            return;
+          }
+          throw new SyncStoreError();
+        }
+      });
     },
   };
 }

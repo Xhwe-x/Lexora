@@ -2,7 +2,7 @@ import { normalizeAnswer } from '../../learning/exercises'
 
 export type CharacterDiffKind = 'equal' | 'insert' | 'delete' | 'replace'
 export type CharacterDiffSegment = { kind: CharacterDiffKind; expected: string; submitted: string }
-export type CharacterDiff = { normalizedExpected: string; normalizedSubmitted: string; segments: CharacterDiffSegment[]; truncated: boolean }
+export type CharacterDiff = { normalizedExpected: string; normalizedSubmitted: string; segments: CharacterDiffSegment[]; truncated: boolean; simplified?: boolean }
 export type LiveCharacterState = { raw: string; normalizedIndex?: number; state: 'normal' | 'match' | 'mismatch' | 'ignored' }
 
 const MAX_ALIGNMENT_CELLS = 65_536
@@ -17,7 +17,7 @@ export function characterDiff(expected: string, submitted: string): CharacterDif
   const expectedChars = Array.from(normalizedExpected)
   const submittedChars = Array.from(normalizedSubmitted)
   if ((expectedChars.length + 1) * (submittedChars.length + 1) > MAX_ALIGNMENT_CELLS) {
-    return { normalizedExpected, normalizedSubmitted, segments: fallbackSegments(normalizedExpected, normalizedSubmitted), truncated: true }
+    return { normalizedExpected, normalizedSubmitted, segments: fallbackSegments(normalizedExpected, normalizedSubmitted), truncated, simplified: true }
   }
   const costs = Array.from({ length: expectedChars.length + 1 }, () => Array<number>(submittedChars.length + 1).fill(0))
   for (let i = 0; i <= expectedChars.length; i += 1) costs[i][0] = i

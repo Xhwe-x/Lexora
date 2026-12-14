@@ -3,7 +3,7 @@ import { words } from '../../data/words.ts'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
 import { isPlacementProfile } from '../../learning/placement.ts'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
-import { isActiveSessionSnapshot } from '../../learning/activeSession.ts'
+import { isActiveSessionSnapshot, isExerciseSkill } from '../../learning/activeSession.ts'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
 import { isArticleReviewPack } from '../reader/reviewPack.ts'
 // @ts-expect-error Node's domain-test loader resolves TypeScript ESM specifiers directly.
@@ -18,7 +18,6 @@ const allowedStateKeys = new Set([
 const sessionSources = new Set(['new', 'scheduled-review', 'practice', 'retry', 'due'])
 const reviewReasons = new Set(['scheduled', 'mistake', 'reader', 'manual'])
 const exerciseTypes = new Set(['intro', 'choice', 'typing', 'context-choice', 'cloze'])
-const skillDimensions = new Set(['meaning', 'context', 'recall', 'spelling'])
 
 function record(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -72,12 +71,11 @@ function isDailyCompletion(value: unknown) {
 
 function isReviewEvent(value: unknown) {
   if (!record(value) || !onlyKeys(value, new Set(['id', 'wordId', 'at', 'source', 'reviewReason', 'exerciseType', 'skill', 'result', 'attempt', 'assists', 'independent', 'revealed']))) return false
-  const expectedSkill = value.exerciseType === 'choice' ? 'meaning' : value.exerciseType === 'typing' ? 'recall' : value.exerciseType === 'context-choice' || value.exerciseType === 'cloze' ? 'context' : undefined
   if (!(typeof value.id === 'string' && value.id.length > 0 && typeof value.wordId === 'string' && knownWordIds.has(value.wordId) && timestamp(value.at)
     && typeof value.source === 'string' && sessionSources.has(value.source)
     && (value.reviewReason === undefined || (typeof value.reviewReason === 'string' && reviewReasons.has(value.reviewReason)))
     && typeof value.exerciseType === 'string' && exerciseTypes.has(value.exerciseType)
-    && (value.skill === undefined || (typeof value.skill === 'string' && skillDimensions.has(value.skill) && value.skill === expectedSkill))
+    && isExerciseSkill(value.exerciseType, value.skill)
     && (value.result === 'pass' || value.result === 'fail') && finiteInteger(value.attempt, 0, 2))) return false
   const hasMetadata = value.assists !== undefined || value.independent !== undefined || value.revealed !== undefined
   if (!hasMetadata) return true
@@ -147,7 +145,7 @@ export function validateSyncState(value: unknown): value is SyncState {
   if (value.reviewHistory !== undefined && !isReviewHistory(value.reviewHistory)) return false
   if (value.learningHistory !== undefined && !isLearningHistory(value.learningHistory)) return false
   if (value.readerInteractions !== undefined && !isReaderInteractions(value.readerInteractions)) return false
-  if (value.readerDocument !== undefined && !isReaderDocument(value.readerDocument)) return false
+  if (value.readerDocument !== undefined && value.readerDocument !== null && !isReaderDocument(value.readerDocument)) return false
   if (value.readerReviewPack !== undefined && value.readerReviewPack !== null && !isArticleReviewPack(value.readerReviewPack)) return false
   if (value.activeSession !== undefined && value.activeSession !== null && !isActiveSessionSnapshot(value.activeSession)) return false
   return true

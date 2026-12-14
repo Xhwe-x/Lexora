@@ -1,9 +1,11 @@
+import { ReviewRow } from './ReviewRow'
 import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createElement, memo, type ComponentProps, type ReactElement } from 'react'
 import { SentenceTyper, type ImmersiveAttemptMeta } from './SentenceTyper'
 import type { ImmersivePreferences } from '../../features/typing/immersivePreferences'
 import type { Item } from '../../features/typing/types'
+import type { AttemptResult } from '../../features/typing/attemptResult'
 
 type SlotProps = { target: string; typed: string; state: 'todo' | 'active' | 'done' | 'error'; hint?: string }
 const slotInstrumentation = vi.hoisted(() => ({ renders: new Map<string, number>() }))
@@ -300,6 +302,8 @@ test('easy, normal, and hard modes expose only their intended ghost hints', () =
   const easyAssists = vi.fn()
   const easy = renderTyper({ expected: 'cat dog', onAssistShown: easyAssists, preferences: { mode: 'easy', autoNext: false, showHints: true } })
   expect([...easy.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['cat', 'dog'])
+  expect(easyAssists.mock.calls.map(([assist]) => assist)).toEqual(['live-color'])
+  press(screen.getByRole('textbox'), 'c')
   expect(easyAssists.mock.calls.map(([assist]) => assist)).toEqual(['live-color', 'first-letter', 'length'])
   easy.unmount()
 
@@ -603,17 +607,17 @@ test('easy mode keeps the next-word hint while wrong input flashes without chang
   expect(container.querySelector('.immersiveWordSlot[data-state="error"]')).toBeNull()
 })
 
-test('helper toggles record explicit assistance without changing the default blank hint', () => {
+test('guided hints show on opt-in but record assistance only after typing starts', () => {
   const onAssistShown = vi.fn()
-  const view = renderTyper({ onAssistShown, preferences: { mode: 'normal', autoNext: false, showHints: false }, helpers: { length: false, firstLetter: false, liveColor: false } })
+  const view = renderTyper({ onAssistShown, preferences: { mode: 'normal', autoNext: false, showHints: false } })
   expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color'])
   expect([...view.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['', ''])
 
-  view.rerender(<SentenceTyper value="" item={testItem('cat dog')} usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: false, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
-  view.rerender(<SentenceTyper value="" item={testItem('cat dog')} usedAssists={[]} onChange={() => undefined} onSubmit={() => undefined} onReveal={() => undefined} onAssistShown={onAssistShown} helpers={{ length: true, firstLetter: true, liveColor: false }} preferences={{ mode: 'normal', autoNext: false, showHints: false }} />)
-
-  expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color', 'length', 'first-letter'])
+  view.rerender(<SentenceTyper {...view.props} preferences={{ mode: 'normal', autoNext: false, showHints: true }} />)
   expect(view.container.querySelector('.immersiveWordSlotHint')?.textContent).toBe('c')
+  expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color'])
+  press(screen.getByRole('textbox'), 'c')
+  expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['live-color', 'first-letter'])
 })
 
 test('sentence casing is display-only across target, typed, hint, and review text', () => {
@@ -649,4 +653,74 @@ test('word and phrase displays keep their authored initial when sentence casing 
 
   const phrase = renderTyper({ expected: 'take a break', displaySentenceInitial: false, preferences: { mode: 'easy', autoNext: false, showHints: true } })
   expect([...phrase.container.querySelectorAll('.immersiveWordSlotHint')].map(node => node.textContent)).toEqual(['take', 'a', 'break'])
+})
+
+test('an explicit mismatch rejection neither reports a disk error nor locks a completed attempt', () => {
+  const onSubmit = vi.fn<() => AttemptResult>().mockReturnValueOnce({ kind: 'mismatch' }).mockReturnValueOnce({ kind: 'accepted' })
+  renderTyper({ expected: 'cat', onAttemptSubmit: onSubmit, preferences: { mode: 'normal', autoNext: false } })
+  const input = screen.getByRole('textbox', { name: '输入英文句子' })
+  press(input, 'cat')
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.queryByText(/尚未保存|检查存储/)).toBeNull()
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onSubmit).toHaveBeenCalledTimes(2)
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onSubmit).toHaveBeenCalledTimes(2)
+})
+
+test.each([false, true])('chunk review respects sentence casing=%s and announces the part of speech once', capitalize => {
+  render(<ReviewRow item={{ id: 'chunked', cue: '例句', target: 'practice daily', chunks: [{ text: 'practice', kind: 'word', pos: '动词' }] }} displaySentenceInitial={capitalize}/>)
+  expect(screen.queryByText(capitalize ? 'Practice' : 'practice')).not.toBeNull()
+  expect(screen.queryAllByText('动词')).toHaveLength(1)
+})
+
+test('following ignores persisted free-input helper controls', () => {
+  const onAssistShown = vi.fn()
+  const { container } = renderTyper({
+    expected: 'cat', helpers: { length: true, firstLetter: true, liveColor: true }, preferences: { mode: 'normal', autoNext: false, showHints: false }, onAssistShown
+  })
+  expect(container.querySelector('.immersiveWordSlotHint')?.textContent).toBe('')
+  expect(onAssistShown).not.toHaveBeenCalledWith('length')
+  expect(onAssistShown).not.toHaveBeenCalledWith('first-letter')
+})
+
+test.each(['hover', 'focus', 'background'] as const)('animationend is paused by %s and a boundary event advances exactly once on resume', pause => {
+  vi.useFakeTimers()
+  const record = vi.fn(), navigate = vi.fn()
+  let hidden = false
+  const visibility = vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
+  try {
+    const { container } = renderTyper({ expected: 'cat', onSubmit: record, onNavigate: navigate, onPlay: vi.fn() })
+    const input = screen.getByRole('textbox', { name: '输入英文句子' })
+    press(input, 'cat')
+    act(() => { vi.advanceTimersByTime(500) })
+    const review = container.querySelector('.immersiveReviewStage')!
+    const play = screen.getByRole('button', { name: '播放发音' })
+    if (pause === 'hover') fireEvent.mouseEnter(review)
+    if (pause === 'focus') act(() => play.focus())
+    if (pause === 'background') { hidden = true; fireEvent(document, new Event('visibilitychange')) }
+    expect(review.getAttribute('data-paused')).toBe('true')
+    const Animation = window.AnimationEvent
+    act(() => review.dispatchEvent(new Animation('animationend', { bubbles: true, animationName: 'immersiveReviewDwell' })))
+    expect(record).not.toHaveBeenCalled()
+    if (pause === 'hover') fireEvent.mouseLeave(review)
+    if (pause === 'focus') act(() => input.focus())
+    if (pause === 'background') { hidden = false; fireEvent(document, new Event('visibilitychange')) }
+    expect(record).toHaveBeenCalledTimes(1)
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('next')
+  } finally { visibility.mockRestore() }
+})
+
+test('reduced-motion keeps the motionless CSS dwell animation as the only automatic commit trigger', () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })))
+  try {
+    const submit = vi.fn()
+    const { container } = renderTyper({ expected: 'cat', onSubmit: submit })
+    press(screen.getByRole('textbox', { name: '输入英文句子' }), 'cat')
+    act(() => { vi.advanceTimersByTime(5000) })
+    expect(submit).not.toHaveBeenCalled()
+    finishReview(container)
+    expect(submit).toHaveBeenCalledTimes(1)
+  } finally { vi.unstubAllGlobals() }
 })

@@ -13,7 +13,6 @@ vi.mock('./typingSounds', () => ({
 const preferences: PracticePreferences = {
   soundEnabled: true,
   soundVolume: .32,
-  sentenceInputMode: 'full',
   soundStyle: 'soft',
   feedbackSoundEnabled: true,
   autoPronounce: true,
@@ -26,7 +25,7 @@ const preferences: PracticePreferences = {
 function renderControls(overrides: Partial<PracticePreferences> = {}, onCloseFocus = vi.fn(), wordMode = true) {
   const onChange = {
     soundEnabled: vi.fn(), soundVolume: vi.fn(), soundStyle: vi.fn(), feedbackSoundEnabled: vi.fn(),
-    autoPronounce: vi.fn(), speechRate: vi.fn(), sentenceInputMode: vi.fn(), wordLengthHint: vi.fn(), firstLetterHint: vi.fn(), liveColorHint: vi.fn()
+    autoPronounce: vi.fn(), speechRate: vi.fn(), wordLengthHint: vi.fn(), firstLetterHint: vi.fn(), liveColorHint: vi.fn()
   }
   const view = render(<>
     <input aria-label="练习输入" />
@@ -131,7 +130,7 @@ test('preference controls expose and forward the full preference set', async () 
 
 test('speech tab keeps speech settings and exposes no removed sentence mode switch', async () => {
   const user = userEvent.setup()
-  const { onChange } = renderControls({ sentenceInputMode: 'full' }, vi.fn(), false)
+  renderControls({}, vi.fn(), false)
   await user.click(screen.getByRole('button', { name: '练习偏好' }))
   const panel = screen.getByRole('complementary', { name: '练习偏好' })
   await user.click(within(panel).getByRole('button', { name: '发音' }))
@@ -140,7 +139,6 @@ test('speech tab keeps speech settings and exposes no removed sentence mode swit
   expect(within(panel).getByRole('radio', { name: '正常' })).toBeTruthy()
   expect(within(panel).queryByRole('radio', { name: '完整输入' })).toBeNull()
   expect(within(panel).queryByRole('radio', { name: '词位引导' })).toBeNull()
-  expect(onChange.sentenceInputMode).not.toHaveBeenCalled()
   expect(within(panel).queryByRole('button', { name: '辅助' })).toBeNull()
 })
 

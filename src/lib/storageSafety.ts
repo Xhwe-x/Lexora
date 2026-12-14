@@ -69,13 +69,15 @@ export function createStorageSafety(storage?: StorageLike): StorageSafety {
   }
 }
 
-export function downloadJson(filename: string, value: unknown) {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(value, null, 2)], { type: 'application/json' }))
+export function downloadJson(filename: string, value: unknown, options: { compact?: boolean; maxBytes?: number } = {}) {
+  const blob = new Blob([JSON.stringify(value, null, options.compact ? undefined : 2)], { type: 'application/json' })
+  if (options.maxBytes !== undefined && blob.size > options.maxBytes) throw new RangeError('导出文件超过 10 MiB。')
+  const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
   document.body.append(anchor)
   anchor.click()
   anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+  window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }

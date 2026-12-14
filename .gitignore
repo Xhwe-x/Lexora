@@ -14,3 +14,23 @@ vite.config.d.ts
 !.env.example
 /docs/v1-baseline-status.txt
 /docs/screenshots/typing-primary/*.jpg
+/Temp/
+
+# Retain raw browser runs locally. Only the summary and reviewed examples belong in Git.
+/docs/screenshots/batch2/**
+!/docs/screenshots/batch2/freeze-15fb1695/
+!/docs/screenshots/batch2/freeze-15fb1695/900x600-light-c-fullscreen-select.png
+!/docs/screenshots/batch2/freeze-15fb1695/390x844-light-f-tabs-conflict.png
+/docs/screenshots/batch3/**
+!/docs/screenshots/batch3/freeze-c08eb72d/
+!/docs/screenshots/batch3/freeze-c08eb72d/390x844-dark-b3-session-choice-summary.png
+!/docs/screenshots/batch3/freeze-c08eb72d/900x600-light-routes-home-screen.png
+/docs/screenshots/batch3-final/**
+!/docs/screenshots/batch3-final/green-96949b04/
+!/docs/screenshots/batch3-final/green-96949b04/1440x900-light-opt2-border-normal.png
+!/docs/screenshots/batch3-final/green-96949b04/390x844-dark-opt2-border-forced.png
+!/docs/screenshots/batch3-final/green-96949b04/390x480-light-opt3-choice-initial.png
+!/docs/screenshots/batch3-final/green-96949b04/390x480-dark-opt3-cloze-initial.png
+!/docs/screenshots/batch3-final/green-96949b04/1440x900-dark-opt4-reader-controls.png
+!/docs/screenshots/batch3-final/green-96949b04/390x844-light-opt4-reader-controls.png
+!/docs/screenshots/batch3-final/web-evidence.json

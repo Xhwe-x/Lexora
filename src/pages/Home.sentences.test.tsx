@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { sentenceLessons } from '../features/sentences/data'
 import { Home } from './Home'
 
-function renderHome(onStartTyping: ReturnType<typeof vi.fn>) {
+function renderHome(onStartTyping: ReturnType<typeof vi.fn>, onStartSentences: ReturnType<typeof vi.fn>) {
   return render(<Home
     dueCount={0}
     newWords={[]}
@@ -15,13 +15,15 @@ function renderHome(onStartTyping: ReturnType<typeof vi.fn>) {
     onReview={() => undefined}
     onSettings={() => undefined}
     onStartTyping={onStartTyping}
+    onStartSentences={onStartSentences}
   />)
 }
 
 test('sentence practice uses the six shipped lessons and supports 2/4/6 grouped batches', async () => {
   const user = userEvent.setup()
   const onStartTyping = vi.fn()
-  renderHome(onStartTyping)
+  const onStartSentences = vi.fn()
+  renderHome(onStartTyping, onStartSentences)
 
   await user.click(screen.getByRole('radio', { name: '句子' }))
   expect(screen.getByText(`内置 ${sentenceLessons.length} 句 · 未分级`)).toBeTruthy()
@@ -42,4 +44,6 @@ test('sentence practice uses the six shipped lessons and supports 2/4/6 grouped 
   await user.click(screen.getByRole('button', { name: '加入学习列表' }))
 
   expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 2, 1)
+  await user.click(screen.getByRole('button', { name: '直接练习这一组句子' }))
+  expect(onStartSentences).toHaveBeenCalledWith(2, 1)
 })

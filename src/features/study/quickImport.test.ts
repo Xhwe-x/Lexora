@@ -25,11 +25,11 @@ describe('quick study import contracts', () => {
   })
 
   test('splits a word at the first Unicode whitespace and accepts fullwidth spaces', () => {
-    const result = parseQuickStudyImport('  hello\u3000你好 world\tignored', 'word')
+    const result = parseQuickStudyImport('  hello\u3000你好 world ignored', 'word')
 
     expect(result.entries).toHaveLength(1)
-    expect(result.entries[0]).toMatchObject({ type: 'word', en: 'hello', zh: '你好 world\tignored' })
-    expect(result.rows[0]).toMatchObject({ line: 1, raw: '  hello\u3000你好 world\tignored' })
+    expect(result.entries[0]).toMatchObject({ type: 'word', en: 'hello', zh: '你好 world ignored' })
+    expect(result.rows[0]).toMatchObject({ line: 1, raw: '  hello\u3000你好 world ignored' })
   })
 
   test('allows an English-only word with an empty Chinese meaning', () => {
@@ -76,4 +76,10 @@ describe('quick study import contracts', () => {
     expect(result.rows).toEqual([expect.objectContaining({ line: 1, raw, error: expect.any(String) })])
     expect(result.errors[0]).toContain('300')
   })
+})
+
+test('word quick import treats a tab as a column delimiter rather than whitespace between words', () => {
+  const parsed = parseQuickStudyImport('take notes\t记笔记', 'word')
+  expect(parsed.errors).toEqual([])
+  expect(parsed.entries[0]).toMatchObject({ en: 'take notes', zh: '记笔记' })
 })

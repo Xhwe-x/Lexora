@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { GlassSelect } from './GlassSelect'
+import { Modal } from './Modal'
 
 function Harness() {
   const [value, setValue] = useState('all')
@@ -165,4 +166,22 @@ test('short viewport limits menu height while retaining every option and closes 
   fireEvent.keyDown(listbox, { key: 'Escape' })
   expect(screen.queryByRole('listbox', { name: '几何状态' })).toBeNull()
   expect(document.activeElement).toBe(trigger)
+})
+
+test('a single outside pointer click closes only the GlassSelect, not its parent modal', async () => {
+  const user = userEvent.setup()
+  const onClose = vi.fn()
+  render(<Modal open onClose={onClose} ariaLabel="Parent dialog"><Harness/></Modal>)
+  const dialog = screen.getByRole('dialog', { name: 'Parent dialog' })
+  const trigger = within(dialog).getByRole('button', { name: '状态' })
+  const backdrop = dialog.parentElement!
+  await user.click(trigger)
+  expect(screen.getByRole('listbox')).toBeTruthy()
+
+  await user.click(backdrop)
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(onClose).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(trigger)
+  await user.click(backdrop)
+  expect(onClose).toHaveBeenCalledTimes(1)
 })

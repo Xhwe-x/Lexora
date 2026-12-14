@@ -23,6 +23,7 @@ import type { ReviewEvent } from '../learning/reviewHistory'
 import { ASSIST_LABELS, isPracticeEvidence, makePracticeEvidence, mergeUsedAssists, type AssistKind, type CurrentAssistance, type PracticeEvidence } from '../learning/practiceEvidence'
 import { setSpeechRate } from '../lib/speech'
 import type { ImmersiveAttemptMeta } from '../components/typing/SentenceTyper'
+import type { AttemptResult } from '../features/typing/attemptResult'
 import { ImmersivePracticeLayout } from '../components/typing/ImmersivePracticeLayout'
 import { WordPracticeFeedback } from '../components/typing/WordPracticeFeedback'
 import { todayKey } from '../lib/calendar'
@@ -42,12 +43,15 @@ function manualAssistLabel(event: ReviewEvent) {
   return evidence.independent ? '独立' : '未使用辅助'
 }
 
-export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onComplete, onRate, initialSnapshot, onSnapshotChange, reviewReason, onSessionSnapshot, onSessionComplete, reviewHistory = [], reviewContextByWordId }: {
+export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onDiscard, nextGroup, manualGroupSelected = false, onComplete, onRate, initialSnapshot, onSnapshotChange, reviewReason = initialSnapshot?.reviewReason, onSessionSnapshot, onSessionComplete, reviewHistory = [], reviewContextByWordId }: {
   mode: 'daily' | 'review'
   allWords: Word[]
   dueWords: Word[]
   newWords: Word[]
   onExit: () => void
+  onDiscard?: () => void
+  nextGroup?: { number: number; start: () => void }
+  manualGroupSelected?: boolean
   onComplete?: () => void
   onRate: (word: Word, correct: boolean, item: SessionItem, evidence?: PracticeEvidence) => void
   initialSnapshot?: ActiveSessionSnapshot
@@ -66,14 +70,15 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const sessionIdRef = useRef(initialSnapshot?.id ?? globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`)
   const startedAtRef = useRef(initialSnapshot?.startedAt ?? new Date().toISOString())
   const completionNotifiedRef = useRef(false)
-  const waitingButtonRef = useRef<HTMLButtonElement>(null)
   const exitButtonRef = useRef<HTMLButtonElement>(null)
   const exitCancelButtonRef = useRef<HTMLButtonElement>(null)
   const restoredFeedbackIdRef = useRef(initialSnapshot?.pendingFeedback?.itemId)
   const [queue, setQueue] = useState<SessionItem[]>(initial)
   const [coreTotal, setCoreTotal] = useState(() => initialSnapshot?.coreTotal ?? initial.filter(item => item.core).length)
   const [completedCore, setCompletedCore] = useState(() => initialSnapshot?.completedCore ?? 0)
-  const [step, setStep] = useState(() => initialSnapshot?.step ?? 0)
+  const [savedStep, setStep] = useState(() => initialSnapshot?.step ?? 0)
+  // A retry gap is spacing between other exercises, never an extra user action.
+  const step = queue.length ? Math.max(savedStep, Math.min(...queue.map(item => item.earliestStep))) : savedStep
   const [lastWordId, setLastWordId] = useState<string | undefined>(() => initialSnapshot?.lastWordId)
   const [answer, setAnswer] = useState('')
   const [selected, setSelected] = useState<string>()
@@ -86,6 +91,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const [currentAssistance, setCurrentAssistance] = useState<CurrentAssistance | undefined>(() => initialSnapshot?.currentAssistance)
   const assistanceRef = useRef<CurrentAssistance | undefined>(initialSnapshot?.currentAssistance)
   const immersiveAttemptRef = useRef<ImmersiveAttemptMeta | undefined>(undefined)
+  const sessionDateRef = useRef(initialSnapshot?.date ?? todayKey())
   const frozenQueue = useRef(initial)
   const outcomeRef = useRef<{ itemId: string; correct: boolean; results: SessionResults } | undefined>(initialSnapshot?.pendingFeedback ? { itemId: initialSnapshot.pendingFeedback.itemId, correct: initialSnapshot.pendingFeedback.result === 'right', results: initialSnapshot.results } : undefined)
 
@@ -110,7 +116,7 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     const snapshot: ActiveSessionSnapshot = {
       version: 1,
       id: sessionIdRef.current,
-      date: initialSnapshot?.date ?? todayKey(),
+      date: sessionDateRef.current,
       mode,
       ...(reviewReason ? { reviewReason } : {}),
       queue: nextQueue,
@@ -131,9 +137,10 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   }
 
   useEffect(() => {
+    if (reviewReason === 'manual' && !initialSnapshot && !manualGroupSelected && !focusedRetry && !currentAssistance && !pendingFeedback && !step) return
     if (!finished && queue.length > 0) publishSnapshot()
   // Persist stable session state only; draft answers are intentionally excluded.
-  }, [queue, coreTotal, completedCore, step, lastWordId, results, pendingFeedback, currentAssistance, finished])
+  }, [queue, coreTotal, completedCore, step, lastWordId, results, pendingFeedback, currentAssistance, finished, manualGroupSelected, focusedRetry])
 
   useEffect(() => {
     if (queue.length !== 0) return
@@ -145,10 +152,6 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     }
   }, [completionHandler, onSnapshotChange, queue.length])
 
-  useEffect(() => {
-    if (!current && queue.length > 0) waitingButtonRef.current?.focus()
-  }, [current, queue.length])
-
   const resetAnswerState = () => { setAnswer(''); setSelected(undefined); setPendingFeedback(undefined); setInputError(''); immersiveAttemptRef.current = undefined; outcomeRef.current = undefined }
 
   const isManualTyping = Boolean(current && mode === 'review' && current.exerciseType === 'typing' && (
@@ -158,7 +161,6 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const usedAssists = isManualTyping && currentAssistance && currentAssistance.itemId === current?.id ? currentAssistance.assists : []
   const showAssist = (assist: AssistKind) => {
     if (!current || !isManualTyping || pendingFeedback) return
-    if (assist === 'answer') return
     const next = { itemId: current.id, assists: mergeUsedAssists(assistanceRef.current?.itemId === current.id ? assistanceRef.current.assists : undefined, [assist]) }
     assistanceRef.current = next
     setCurrentAssistance(previous => {
@@ -194,8 +196,11 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     const nextPendingFeedback = { itemId: current.id, result: correct ? 'right' as const : 'wrong' as const, ...(submittedAnswer ? { submittedAnswer } : {}), ...(evidence ? { evidence } : {}) }
     if (!publishSnapshot(queue, coreTotal, completedCore, step, lastWordId, nextResults, nextPendingFeedback, null)) { setInputError('本次作答未能保存，请检查存储后按 Enter 重试。'); return false }
     outcomeRef.current = { itemId: current.id, correct, results: nextResults }
-    if (evidence) onRate(word, correct, current, evidence)
-    else onRate(word, correct, current)
+    const rated: SessionItem = current.exerciseType === 'typing'
+      ? { ...current, skill: immersiveAttemptRef.current?.answerMode === 'free' ? 'spelling' : 'recall' }
+      : current
+    if (evidence) onRate(word, correct, rated, evidence)
+    else onRate(word, correct, rated)
     setResults(nextResults)
     setPendingFeedback(nextPendingFeedback)
     setCurrentAssistance(undefined)
@@ -213,32 +218,22 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     judge(selected === (current?.context?.answer ?? word.en))
   }
 
-  const submitTyping = (finalValue?: string) => {
-    if (!word) return false
-    if (outcomeRef.current?.itemId === current?.id || pendingFeedback) return true
-    const finalAnswer = (finalValue ?? answer).trim()
-    const immersiveMeta = immersiveAttemptRef.current
-    if (!finalAnswer && !immersiveMeta?.revealed) { if (isManualTyping) setInputError('请先输入英文单词，再检查答案。'); return false }
+  const submitTyping = (immersiveMeta?: ImmersiveAttemptMeta): AttemptResult => {
+    const finalAnswer = (immersiveMeta?.answer ?? answer).trim()
+    if (!word || (!finalAnswer && !immersiveMeta?.revealed)) { if (isManualTyping) setInputError('请先输入英文单词，再检查答案。'); return { kind: 'empty' } }
+    const committed: AttemptResult = { kind: immersiveMeta?.revealed ? 'revealed' : 'accepted' }
+    if (outcomeRef.current?.itemId === current?.id || pendingFeedback) return committed
+    immersiveAttemptRef.current = immersiveMeta
     setAnswer(finalAnswer)
     const correct = !immersiveMeta?.revealed && isTypingCorrect(finalAnswer, current?.context?.answer ?? word.en)
     const trackedAssistance = assistanceRef.current
     const currentUsedAssists = trackedAssistance && trackedAssistance.itemId === current?.id ? trackedAssistance.assists : []
     const evidence = isManualTyping ? immersiveMeta ? makePracticeEvidence(correct, immersiveMeta.assists, immersiveMeta.revealed) : makePracticeEvidence(correct, currentUsedAssists) : undefined
-    return judge(correct, evidence, finalAnswer)
-  }
-
-  const revealAnswer = () => {
-    if (!word || !current || current.exerciseType !== 'typing' || pendingFeedback) return
-    if (!isManualTyping) { judge(false); return }
-    showAssist('answer')
-    const trackedAssistance = assistanceRef.current
-    const currentUsedAssists = trackedAssistance && trackedAssistance.itemId === current?.id ? trackedAssistance.assists : usedAssists
-    const evidence = makePracticeEvidence(false, mergeUsedAssists(currentUsedAssists, ['answer']), true)
-    judge(false, evidence)
+    return judge(correct, evidence, finalAnswer) ? committed : { kind: 'storage' }
   }
 
   const requestExit = () => {
-    if (step === 0) onExit()
+    if (!step && !pendingFeedback && !currentAssistance && !answer && !selected && !initialSnapshot && !manualGroupSelected) onExit()
     else setExitConfirmOpen(true)
   }
 
@@ -247,6 +242,10 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
     const next = createReviewSessionItems(weakWords, { reason: reviewReason === 'manual' ? 'manual' : 'mistake', history: reviewHistory })
     sessionIdRef.current = globalThis.crypto?.randomUUID?.() ?? `session-${Date.now()}`
     startedAtRef.current = new Date().toISOString()
+    sessionDateRef.current = todayKey()
+    completionNotifiedRef.current = false
+    restoredFeedbackIdRef.current = undefined
+    frozenQueue.current = next
     setQueue(next)
     setCoreTotal(next.filter(item => item.core).length)
     setCompletedCore(0)
@@ -272,20 +271,15 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
       </div>
       {weakWords.length > 0 && <div className="summaryWeak"><span>需要再留意</span><p lang="en">{weakWords.slice(0, 5).map(item => item.en).join('、')}</p></div>}
       {manualLog}
-      <div className="summaryActions"><Button className="sessionPrimary" onClick={onExit}>返回今日</Button>{weakWords.length > 0 && <Button variant="secondary" className="summaryRetry" onClick={retryWeakWords}><RotateCcw size={16}/>再练错词</Button>}</div>
+      <div className="summaryActions">
+        {reviewReason === 'manual' && nextGroup && <Button type="button" className="sessionPrimary" onClick={nextGroup.start}>下一组（第 {nextGroup.number} 组）</Button>}
+        {weakWords.length > 0 && <Button type="button" variant="secondary" className="summaryRetry" onClick={retryWeakWords}><RotateCcw size={16}/>再练错词</Button>}
+        <Button type="button" variant={reviewReason === 'manual' && nextGroup ? 'secondary' : 'default'} onClick={onExit}>{reviewReason === 'manual' ? '前往我的学习' : '返回今日'}</Button>
+      </div>
     </section>
   </ExerciseShell>
 
-  if (!current) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
-    <section className="sessionWaiting exerciseCard" aria-live="polite">
-      <span className="exerciseKicker">稍后再练</span>
-      <h1>下一步正在准备。</h1>
-      <p>错词会在合适的步骤再次出现。</p>
-      <Button ref={waitingButtonRef} className="sessionPrimary" type="button" aria-keyshortcuts="Enter" onClick={() => { setStep(value => value + 1); setLastWordId(undefined) }}>继续 <kbd>Enter</kbd></Button>
-    </section>
-  </ExerciseShell>
-
-  if (!word) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
+  if (!current || !word) return <ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} progressLabel={progressLabel} progressTitle={progressLabel}>
     <section className="sessionWaiting exerciseCard" aria-live="polite"><span className="exerciseKicker">内容不可用</span><h1>这组内容已更新。</h1><p>当前词条暂时无法加载，请返回后重新开始。</p><Button className="sessionPrimary" type="button" onClick={onExit}>返回今日</Button></section>
   </ExerciseShell>
 
@@ -293,30 +287,30 @@ export function LearnSession({ mode, allWords, dueWords, newWords, onExit, onCom
   const submittedAnswer = feedback ? pendingFeedback?.submittedAnswer : current.exerciseType === 'choice' || current.exerciseType === 'context-choice' ? selected : current.exerciseType === 'typing' || current.exerciseType === 'cloze' ? answer : undefined
   const playInputSound = (sound: TypingSound) => { if (preferences.soundEnabled && preferences.soundVolume > 0) playTypingSound(sound, preferences.soundVolume, preferences.soundStyle) }
   const helpers = { length: preferences.wordLengthHint, firstLetter: preferences.firstLetterHint, liveColor: preferences.liveColorHint }
-  const preferenceControls = <PracticeControls preferences={preferences} onChange={{ soundEnabled: preferences.setSoundEnabled, soundVolume: preferences.setSoundVolume, soundStyle: preferences.setSoundStyle, feedbackSoundEnabled: preferences.setFeedbackSoundEnabled, autoPronounce: preferences.setAutoPronounce, speechRate: preferences.setSpeechRate, sentenceInputMode: preferences.setSentenceInputMode, wordLengthHint: preferences.setWordLengthHint, firstLetterHint: preferences.setFirstLetterHint, liveColorHint: preferences.setLiveColorHint }} wordMode={isManualTyping} portalHostId="session-practice-panel-host" onCloseFocus={() => { const target = feedback ? document.querySelector<HTMLElement>('.exerciseWithFeedback .wordFollowup input:not(:disabled), .exerciseWithFeedback .wordFollowup textarea:not(:disabled)') ?? document.querySelector<HTMLButtonElement>('.exerciseWithFeedback [data-followup-primary]') ?? document.querySelector<HTMLButtonElement>('.exerciseWithFeedback .feedbackContinue') : document.getElementById('word-typing-input') ?? document.getElementById('typing-surface-input') ?? document.querySelector<HTMLInputElement>('.guidedSentenceField'); target?.focus() }}/>
+  const preferenceControls = <PracticeControls preferences={preferences} onChange={{ soundEnabled: preferences.setSoundEnabled, soundVolume: preferences.setSoundVolume, soundStyle: preferences.setSoundStyle, feedbackSoundEnabled: preferences.setFeedbackSoundEnabled, autoPronounce: preferences.setAutoPronounce, speechRate: preferences.setSpeechRate, wordLengthHint: preferences.setWordLengthHint, firstLetterHint: preferences.setFirstLetterHint, liveColorHint: preferences.setLiveColorHint }} wordMode={isManualTyping} portalHostId="session-practice-panel-host" onCloseFocus={() => { const target = feedback ? document.querySelector<HTMLElement>('.exerciseWithFeedback .wordFollowup input:not(:disabled), .exerciseWithFeedback .wordFollowup textarea:not(:disabled)') ?? document.querySelector<HTMLButtonElement>('.exerciseWithFeedback [data-followup-primary]') ?? document.querySelector<HTMLButtonElement>('.exerciseWithFeedback .feedbackContinue') : document.getElementById('word-typing-input') ?? document.getElementById('typing-surface-input'); target?.focus() }}/>
 
   const sessionView = <><ExerciseShell completed={completedCore} total={coreTotal} onExit={requestExit} exitButtonRef={exitButtonRef} progressLabel={progressLabel} progressTitle={progressLabel} headerEnd={preferenceControls}>
     <div className={`exerciseWithFeedback ${feedback ? 'hasFeedback' : ''}${isManualTyping ? ' manualFlow' : ''}`} onPointerDownCapture={() => { if (preferences.soundEnabled) prepareTypingSounds() }}>
       {!feedback && current.exerciseType === 'intro' && <IntroExercise word={word} onContinue={() => advance()}/>}
       {!feedback && current.exerciseType === 'choice' && <ChoiceExercise word={word} options={options} selected={selected} disabled={false} onSelect={choose} onSubmit={submitChoice}/>}
-      {!feedback && current.exerciseType === 'typing' && <WordTypingInput key={current.id} itemKey={current.id} expected={word.en} sourceWordId={word.id} reviewChinese={word.zh} value={answer} disabled={exitConfirmOpen} onChange={value => { setAnswer(value); if (inputError) setInputError('') }} onSubmit={submitTyping} onSound={playInputSound} inputError={inputError} usedAssists={usedAssists} onAssistShown={showAssist} onReveal={() => revealAnswer()} helpers={helpers} immersive onAttemptComplete={meta => { immersiveAttemptRef.current = meta }}/>}
+      {!feedback && current.exerciseType === 'typing' && <WordTypingInput key={current.id} itemKey={current.id} expected={word.en} sourceWordId={word.id} reviewChinese={word.zh} value={answer} disabled={exitConfirmOpen} onChange={value => { setAnswer(value); if (inputError) setInputError('') }} onAttemptSubmit={submitTyping} onSound={playInputSound} inputError={inputError} usedAssists={usedAssists} onAssistShown={showAssist} onReveal={() => undefined} helpers={helpers} immersive/>}
       {!feedback && current.exerciseType === 'context-choice' && current.context && <ContextChoiceExercise word={word} context={current.context} options={options} selected={selected} disabled={false} onSelect={choose} onSubmit={submitChoice}/>}
       {!feedback && current.exerciseType === 'cloze' && current.context && <ClozeExercise word={word} context={current.context} value={answer} disabled={false} onChange={setAnswer} onSubmit={submitTyping} onSound={playInputSound}/>}
       {feedback && isManualTyping && <section className="manualFeedbackPrompt"><span className="exerciseKicker">主动回忆</span><h1>{word.zh}</h1>{word.exampleZh && <p className="typingHint">语境：{word.exampleZh.replace(/[。]+$/, '')}</p>}</section>}
-      {feedback && <ExerciseFeedback key={current.id} onSound={playInputSound} result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} evidence={pendingFeedback?.evidence} helpers={helpers} onContinue={() => advance(feedback === 'right')} soundEnabled={preferences.feedbackSoundEnabled} soundVolume={preferences.soundVolume} suppressSound={restoredFeedbackIdRef.current === current.id} autoPronounce={isManualTyping && preferences.autoPronounce && !immersiveAttemptRef.current}/>}
+      {feedback && <ExerciseFeedback key={current.id} onSound={playInputSound} result={feedback} word={word} submittedAnswer={submittedAnswer} item={current} evidence={pendingFeedback?.evidence} helpers={helpers} onContinue={() => advance(feedback === 'right')} soundEnabled={preferences.feedbackSoundEnabled} soundVolume={preferences.soundVolume} soundStyle={preferences.soundStyle} suppressSound={restoredFeedbackIdRef.current === current.id} autoPronounce={isManualTyping && preferences.autoPronounce && immersiveAttemptRef.current?.answerMode !== 'follow'}/>}
     </div>
   </ExerciseShell>
   <Modal open={exitConfirmOpen} onClose={() => setExitConfirmOpen(false)} triggerRef={exitButtonRef} initialFocusRef={exitCancelButtonRef} ariaLabel="确认退出学习" className="sessionExitDialog">
     <h2>退出当前学习？</h2>
-    <p>已提交的学习记录会保留。</p>
-    <div className="sessionExitDialogActions"><Button ref={exitCancelButtonRef} variant="secondary" type="button" onClick={() => setExitConfirmOpen(false)}>继续学习</Button><Button type="button" onClick={onExit}>退出学习</Button></div>
+    <p>已提交的学习记录会保留。保留进度会记住当前题目，但不会保存未提交的输入。</p>
+    <div className="sessionExitDialogActions"><Button ref={exitCancelButtonRef} variant="secondary" type="button" onClick={() => setExitConfirmOpen(false)}>继续学习</Button><Button type="button" onClick={onExit}>保留进度退出</Button><Button type="button" variant="ghost" onClick={() => { if (onDiscard) onDiscard(); else onSnapshotChange?.(null); onExit() }}>放弃本轮进度</Button></div>
   </Modal></>
   if (current.exerciseType !== 'typing') return sessionView
   const practiceEntries = [...new Map([...frozenQueue.current, ...queue].filter(item => item.exerciseType === 'typing').map(item => {
     const target = allWords.find(candidate => candidate.id === item.wordId)
     return [item.id, { id: item.id, text: target?.en ?? '', zh: target?.zh ?? '', type: 'word' as const, sourceWordId: item.wordId }] as const
   })).values()].filter(entry => entry.text)
-  return <ImmersivePracticeLayout id={current.id} title={progressLabel} chinese={word.zh} expected={word.en} sourceWordId={word.id} completed={completedCore} total={coreTotal} entries={practiceEntries} audioPreferences={preferences} paused={exitConfirmOpen} submitted={Boolean(feedback)} previousAnswer={feedback ? submittedAnswer : undefined} recentAttempts={manualAttemptEntries} onExit={requestExit} status={inputError ? <p role="status">{inputError}</p> : undefined} reading={<WordPracticeFeedback word={word} suppressAuto/>} onNavigate={direction => {
+  return <ImmersivePracticeLayout retry={current.source === 'retry'} id={current.id} title={progressLabel} chinese={word.zh} expected={word.en} sourceWordId={word.id} completed={completedCore} total={coreTotal} entries={practiceEntries} audioPreferences={preferences} paused={exitConfirmOpen} submitted={Boolean(feedback)} previousAnswer={feedback ? submittedAnswer : undefined} recentAttempts={manualAttemptEntries} onExit={requestExit} status={inputError ? <p role="status">{inputError}</p> : undefined} reading={<WordPracticeFeedback word={word} suppressAuto/>} onNavigate={direction => {
     if (direction === 'next' && outcomeRef.current?.itemId === current.id) advance(outcomeRef.current.correct)
   }}>{sessionView}</ImmersivePracticeLayout>
 }

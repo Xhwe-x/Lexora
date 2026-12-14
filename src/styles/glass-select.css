@@ -31,7 +31,7 @@
 
 .glassSelectPopover {
   position: fixed;
-  z-index: 90;
+  z-index: var(--z-popover);
   max-height: min(300px, calc(100vh - 16px));
   display: grid;
   gap: 2px;

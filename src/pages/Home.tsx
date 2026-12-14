@@ -20,11 +20,11 @@ type HomeProps = {
   now?: Date; dueCount: number; newWords: Word[]; progress: Record<string, WordProgress>; reviewHistory?: ReviewEvent[]
   learningHistory?: LearningDayRecord[]; completedToday: boolean; placementProfile?: PlacementProfile | null; activeSession?: ActiveSessionSnapshot | null
   onResume?: () => void; onStart: () => void; onReview: () => void; onSettings: () => void; onGoWords?: () => void; onGoReader?: () => void
-  onGoReview?: () => void; onGoMy?: () => void; onStudy?: () => void; onStartTyping?: (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex?: number) => void; onStartManualPractice?: (ids: string[]) => void; allWords?: Word[]
+  onGoReview?: () => void; onGoMy?: () => void; onStudy?: () => void; onStartTyping?: (mode: 'words' | 'sentences', level: TypingLevel, count: number, groupIndex?: number) => void; onStartManualPractice?: (ids: string[]) => void; onSelectWordGroup?: (level: TypingLevel, count: number, group: number) => void; onStartSentences?: (count: number, group: number) => void; allWords?: Word[]
 }
 
 /** Course configuration is rendered only inside the navigation drawer. */
-export function Home({ newWords, onStart, onStudy, onStartTyping, onStartManualPractice, allWords = [] }: HomeProps) {
+export function Home({ newWords, onStart, onStudy, onStartTyping, onStartManualPractice, onSelectWordGroup, onStartSentences, allWords = [] }: HomeProps) {
   const [mode, setMode] = useState<'words' | 'sentences'>('words')
   const [level, setLevel] = useState<TypingLevel>('all')
   const [count, setCount] = useState(10)
@@ -47,7 +47,8 @@ export function Home({ newWords, onStart, onStudy, onStartTyping, onStartManualP
     <div className="typingGroupControl"><button type="button" onClick={() => setGroupIndex(value => Math.max(0, value - 1))} disabled={activeGroup === 0}>上一组</button><span>第 {activeGroup + 1} / {groupCount} 组</span><span>本组 {activeGroupCount} {isSentenceMode ? '句' : '个'}</span><button type="button" onClick={() => setGroupIndex(value => Math.min(groupCount - 1, value + 1))} disabled={activeGroup === groupCount - 1}>下一组</button></div>
     {activeGroupCount === 0 && <p className="typingHomeRecovery" role="status">这个难度暂时没有可练单词。<button type="button" onClick={() => { setLevel('all'); setGroupIndex(0) }}>查看全部难度</button></p>}
     <Button type="button" disabled={!activeGroupCount} onClick={() => onStartTyping ? onStartTyping(mode, level, groupSize, activeGroup) : onStart()}>加入学习列表</Button>
-    {!isSentenceMode && onStartManualPractice && <Button type="button" variant="secondary" disabled={!activeGroupCount} onClick={() => onStartManualPractice(groupWords.map(word => word.id))}>练习这一组单词</Button>}
+    {isSentenceMode && onStartSentences && <Button type="button" variant="secondary" disabled={!activeGroupCount} onClick={() => onStartSentences(groupSize, activeGroup)}>直接练习这一组句子</Button>}
+    {!isSentenceMode && (onStartManualPractice || onSelectWordGroup) && <Button type="button" variant="secondary" disabled={!activeGroupCount} onClick={() => onSelectWordGroup ? onSelectWordGroup(level, groupSize, activeGroup) : onStartManualPractice?.(groupWords.map(word => word.id))}>练习这一组单词</Button>}
     <p>加入列表后可在学习内容中继续。句子练习不改变单词复习安排。</p>
   </section>
 }

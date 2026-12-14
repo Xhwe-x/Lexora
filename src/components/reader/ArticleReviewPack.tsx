@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, BookOpenCheck, CheckCircle2, RotateCcw, XCircle } from 'lucide-react'
 import type { ArticleReviewPack as ArticleReviewPackData } from '../../features/reader/reviewPack'
-import { buildReviewContextByWordId } from '../../features/reader/reviewPack'
+import { buildReviewContextByWordId, recallPromptText } from '../../features/reader/reviewPack'
 import type { Word } from '../../features/words/types'
 import type { ReviewContextByWordId } from '../../learning/sessionQueue'
 import { Button } from '../ui/button'
@@ -24,11 +24,16 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState<'idle' | 'correct' | 'incorrect'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
+  const continueRef = useRef<HTMLButtonElement>(null)
   const composingRef = useRef(false)
   const prompt = pack.prompts[index]
   const finalPrompt = index >= pack.prompts.length
   const gradedPrompt = Boolean(prompt?.answer) && (prompt?.type === 'cloze' || prompt?.type === 'recall')
   const canOpenReview = savedWords.length > 0
+  // Older V1 packs stored the unmasked sentence. Never display that legacy prompt.
+  const question = prompt?.type === 'recall' && prompt.contextSentence && prompt.answer && !prompt.prompt.includes('_____')
+    ? recallPromptText(prompt.contextSentence, prompt.answer, savedWords.find(word => word.id === prompt.wordId)?.zh)
+    : prompt?.prompt
 
   useEffect(() => {
     setIndex(0)
@@ -38,8 +43,9 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
 
   useEffect(() => {
     if (!prompt || !gradedPrompt) return
-    inputRef.current?.focus()
-  }, [gradedPrompt, index, prompt])
+    if (result === 'idle') inputRef.current?.focus()
+    else continueRef.current?.focus()
+  }, [gradedPrompt, index, prompt, result])
 
   const next = () => {
     setIndex(value => value + 1)
@@ -67,11 +73,17 @@ export function ArticleReviewPack({ pack, savedWords = [], onBack, onOpenReview 
         <p className="articleReviewUngraded">这是一条非评分回顾提示。你可以在心里回答，或直接继续。</p>
         <Button variant="secondary" type="button" onClick={next}>跳过 / 继续</Button>
       </> : <>
-        <p className="articleReviewPrompt">{prompt.prompt}</p>
+        <p className="articleReviewPrompt">{question}</p>
         <label className="articleReviewAnswer">你的答案
-          <input ref={inputRef} value={answer} onCompositionStart={() => { composingRef.current = true }} onCompositionEnd={() => { composingRef.current = false }} onChange={event => { setAnswer(event.target.value); setResult('idle') }} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (!event.nativeEvent.isComposing && !composingRef.current) submit() } }} placeholder="输入英文答案" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" />
+          <input ref={inputRef} value={answer} onCompositionStart={() => { composingRef.current = true }} onCompositionEnd={() => { composingRef.current = false }} onChange={event => { setAnswer(event.target.value); setResult('idle') }} onKeyDown={event => { if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || composingRef.current) return
+            event.preventDefault()
+            if (event.repeat) return
+            if (result === 'idle') submit()
+            else next() }} placeholder="输入英文答案" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} lang="en" />
         </label>
-        {result === 'idle' ? <Button type="button" onClick={submit} disabled={!answer.trim()}>检查答案</Button> : <div className={`feedback ${result === 'correct' ? 'good' : 'bad'}`}><span>{result === 'correct' ? <CheckCircle2 size={17}/> : <XCircle size={17}/>}</span><div><strong>{result === 'correct' ? '正确。' : '再看一次原句。'}</strong>{result === 'incorrect' && prompt.answer && <p>答案：{prompt.answer}</p>}</div><Button variant="secondary" type="button" onClick={next}>继续</Button></div>}
+        {result === 'idle' ? <Button type="button" onClick={submit} disabled={!answer.trim()}>检查答案</Button> : <div className={`feedback ${result === 'correct' ? 'good' : 'bad'}`}><span>{result === 'correct' ? <CheckCircle2 size={17}/> : <XCircle size={17}/>}</span><div><strong>{result === 'correct' ? '正确。' : '再看一次原句。'}</strong>{result === 'incorrect' && prompt.answer && <p>答案：{prompt.answer}</p>}</div><Button ref={continueRef} variant="secondary" type="button" onClick={next} onKeyDown={event => {
+          if (event.key === 'Enter' && (event.repeat || event.nativeEvent.isComposing || event.keyCode === 229)) event.preventDefault()
+        }}>继续</Button></div>}
       </>}
     </section> : <section className="articleReviewSection">
       <div className="sectionHeading"><div><h2>把这些词带回复习</h2></div></div>

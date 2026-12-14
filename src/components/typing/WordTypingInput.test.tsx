@@ -1,6 +1,7 @@
-import { createEvent, fireEvent, render, screen } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import type { ComponentProps } from 'react'
+import { createRef, type ComponentProps } from 'react'
+import type { ImmersiveTyperActions } from './SentenceTyper'
 import { WordTypingInput } from './WordTypingInput'
 
 const helpers = { length: false, firstLetter: false, liveColor: false, autoPronounce: false }
@@ -489,4 +490,44 @@ test('immersive adapter can toggle false to true to false without a hooks-order 
     view.rerender(<WordTypingInput {...view.props} immersive={false} />)
   }).not.toThrow()
   expect(view.container.querySelector('.wordCellCard')).not.toBeNull()
+})
+
+test('free reveal is immediately ready via the same imperative handle and records answer exposure', () => {
+  const actionsRef = createRef<ImmersiveTyperActions>()
+  const assist = vi.fn()
+  const onAttemptSubmit = vi.fn(() => ({ kind: 'revealed' as const }))
+  renderInput({ immersive: true, immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' }, actionsRef, onAssistShown: assist, onAttemptSubmit })
+  const handle = actionsRef.current!
+  act(() => {
+    handle.reveal()
+    expect(handle.status()).toBe('ready')
+  })
+  expect(assist).toHaveBeenCalledExactlyOnceWith('answer')
+  expect(onAttemptSubmit).not.toHaveBeenCalled()
+})
+
+test('free input with previously stored answer assist is revealed after remount and grades an empty confirmation as exposed', () => {
+  const actionsRef = createRef<ImmersiveTyperActions>()
+  const onAttemptSubmit = vi.fn(() => ({ kind: 'revealed' as const }))
+  renderInput({ immersive: true, immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' }, usedAssists: ['answer'], actionsRef, onAttemptSubmit })
+  expect(actionsRef.current?.status()).toBe('ready')
+  act(() => { actionsRef.current?.check() })
+  expect(onAttemptSubmit).toHaveBeenCalledWith(expect.objectContaining({ answer: '', revealed: true, independent: false }))
+})
+
+test('remembered free input hints do not emit draft assists before work begins', () => {
+  const onAssistShown = vi.fn()
+  renderInput({ immersive: true, immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' }, onAssistShown, helpers: { ...helpers, firstLetter: true, length: true, liveColor: true } })
+  expect(onAssistShown).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'a' } })
+  expect(onAssistShown.mock.calls.map(([assist]) => assist)).toEqual(['length', 'first-letter', 'live-color'])
+})
+
+test('free punctuation-optional evidence agrees with sentence grading', () => {
+  const onAttemptComplete = vi.fn()
+  renderInput({ immersive: true, expected: "It's ready.", punctuationOptional: true, immersivePreferences: { mode: 'normal', autoNext: false, answerMode: 'free' }, onAttemptComplete })
+  const input = screen.getByRole('textbox')
+  fireEvent.change(input, { target: { value: 'Its ready' } })
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(onAttemptComplete).toHaveBeenCalledWith(expect.objectContaining({ errors: 0, independent: true, revealed: false }))
 })

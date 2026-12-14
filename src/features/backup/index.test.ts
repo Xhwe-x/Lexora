@@ -3,6 +3,7 @@ import {
   applyBackup,
   confirmBackupSaved,
   createBackup,
+  createBackupRecovery,
   createStorageFingerprint,
   getBackupMetadata,
   getStorageMigrationGate,
@@ -116,10 +117,10 @@ afterEach(() => {
   localStorage.clear()
 })
 
-describe('strict Stage 0 backup files', () => {
+describe('strict v2 backup files', () => {
   test('exports the complete state and optional UI preferences while excluding service secrets', () => {
     const backup = createBackup(withDocument(), undefined, new Date('2026-08-30T10:00:00.000Z'))
-    expect(backup).toMatchObject({ format: 'lexora-backup', schemaVersion: 1, exportedAt: '2026-08-30T10:00:00.000Z' })
+    expect(backup).toMatchObject({ format: 'lexora-backup', schemaVersion: 2, exportedAt: '2026-08-30T10:00:00.000Z' })
     expect(backup.state.readerDocument).toEqual(readerDocument)
     expect(backup).not.toHaveProperty('token')
     expect(backup).not.toHaveProperty('serviceUrl')
@@ -143,7 +144,7 @@ describe('strict Stage 0 backup files', () => {
     const valid = fixtureBackup()
     const invalidCases: unknown[] = [
       null,
-      { ...valid, schemaVersion: 2 },
+      { ...valid, schemaVersion: 3 },
       { ...valid, exportedAt: 'not-a-date' },
       { ...valid, state: null },
       { ...valid, state: { ...valid.state, settings: undefined } },
@@ -204,7 +205,8 @@ describe('strict Stage 0 backup files', () => {
     expect(Array.isArray(parsedReviewHistory)).toBe(true)
     if (!Array.isArray(parsedReviewHistory)) throw new Error('parsed review history should be an array')
     expect(parsedReviewHistory[0]).toMatchObject({ assists: ['length'], independent: false, revealed: false })
-    expect(parsed.state.activeSession).toMatchObject({
+    expect(parsed.state.activeSession).toBeNull()
+    expect(parsed.manualSession).toMatchObject({
       currentAssistance: { itemId: item.id, assists: ['length'] },
       pendingFeedback: { evidence: { assists: ['length'], independent: false, revealed: false } }
     })
@@ -235,7 +237,8 @@ describe('strict Stage 0 backup files', () => {
     expect(Array.isArray(parsedReviewHistory)).toBe(true)
     if (!Array.isArray(parsedReviewHistory)) throw new Error('parsed review history should be an array')
     expect(parsedReviewHistory[0]).toMatchObject({ assists, independent: false, revealed: false })
-    expect(parsed.state.activeSession).toMatchObject({
+    expect(parsed.state.activeSession).toBeNull()
+    expect(parsed.manualSession).toMatchObject({
       currentAssistance: { itemId: item.id, assists },
       pendingFeedback: { evidence: { assists, independent: false, revealed: false } }
     })
@@ -524,4 +527,231 @@ describe('backup metadata and migration gate', () => {
       for (const unresolved of [false, true]) expect(getStorageMigrationGate(metadata, unresolved).allowed).toBe(false)
     }
   })
+})
+
+describe('v2 local-only backup contract', () => {
+  const entry = { id: 'same', type: 'word' as const, en: 'local', zh: '本地' }
+  const local = { version: 1, entries: [entry], run: { entries: [entry], index: 0, stage: 'test', assists: [], draft: 'lo', results: [] } }
+  const manual = {
+    version: 1 as const, id: 'manual', date: '2026-08-30', mode: 'review' as const, reviewReason: 'manual' as const, queue: [],
+    coreTotal: 0, completedCore: 0, step: 0, results: {},
+    startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:00:00.000Z'
+  }
+  const incoming = createBackup(baseState(), undefined, new Date(), {
+    studyLibrary: { version: 1, entries: [{ ...entry, en: 'cloud', zh: '云' }, { id: 'suffix', type: 'phrase', en: 'a cloud', zh: '一朵云', sourceWordId: 'same' }] },
+    sentenceReading: { version: 1, records: [{ sentence: 'Hi!', translation: '你好！' }] },
+    immersivePreferences: { mode: 'hard', autoNext: false },
+    manualSession: manual
+  })
+  function initial() {
+    const storage = new MemoryStorage()
+    seedState(storage, baseState())
+    storage.put(STORAGE_KEYS.studyLibrary, JSON.stringify(local))
+    storage.put(STORAGE_KEYS.sentenceReading, JSON.stringify({ version: 1, records: [{ sentence: 'Hi!', translation: '嗨！' }] }))
+    storage.put(STORAGE_KEYS.immersivePreferences, JSON.stringify({ mode: 'easy', autoNext: true }))
+    return storage
+  }
+  test('strips only the volatile run on export; merges IDs and preserves a frozen run and colliding local data', () => {
+    const storage = initial()
+    const before = readBackupSnapshot(storage)
+    const backup = createBackup(before.state, before.practicePreferences, new Date(), before)
+    expect(backup.studyLibrary).toEqual({ version: 1, entries: [entry] })
+    expect(backup.state).not.toHaveProperty('studyLibrary')
+    expect(parseBackup(JSON.stringify(incoming))).toEqual(incoming)
+    applyBackup(incoming, 'merge', storage)
+    const after = JSON.parse(storage.getItem(STORAGE_KEYS.studyLibrary)!)
+    expect(after.entries).toHaveLength(3)
+    expect(after.entries[1].id).not.toBe(entry.id)
+    expect(after.entries[2].sourceWordId).toBe(after.entries[1].id)
+    expect(after.run).toEqual(local.run)
+    expect(readBackupSnapshot(storage)).toMatchObject({ sentenceReading: before.sentenceReading, immersivePreferences: before.immersivePreferences, manualSession: manual })
+    restoreBackupRecovery(storage)
+    expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe(JSON.stringify(local))
+    expect(storage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  })
+  test('replaces all four sections, then restores the exact prior data including the local run', () => {
+    const storage = initial()
+    const prior = storage.snapshot()
+    applyBackup(incoming, 'replace', storage)
+    expect(loadBackupRecovery(storage)?.version).toBe(2)
+    for (const key of ['studyLibrary', 'sentenceReading', 'immersivePreferences', 'manualSession'] as const) {
+      expect(JSON.parse(storage.getItem(STORAGE_KEYS[key])!)).toEqual(incoming[key])
+    }
+    restoreBackupRecovery(storage)
+    expect(storage.snapshot().filter(([key]) => key !== STORAGE_KEYS.backupRecovery)).toEqual(prior)
+  })
+  test('v1 backup and recovery preserve local-only data; a legacy manual session is moved, not synced', () => {
+    const storage = initial()
+    const oldValues = Object.fromEntries([...stateStorageKeys.map(([, key]) => [key, storage.getItem(key)]), ['lexora.practice.ui.v1', null]])
+    // Build the historical wire format directly. createBackup() now deliberately splits manual into a v2-only field.
+    const v1 = { ...fixtureBackup(), state: { ...baseState(), activeSession: manual }, schemaVersion: 1 as const }
+    expect(v1).not.toHaveProperty('manualSession')
+    applyBackup(v1, 'replace', storage)
+    expect(storage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+    expect(JSON.parse(storage.getItem(STORAGE_KEYS.manualSession)!)).toEqual(manual)
+    expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe(JSON.stringify(local))
+    storage.put(STORAGE_KEYS.backupRecovery, JSON.stringify({ version: 1, capturedAt: incoming.exportedAt, values: oldValues }))
+    restoreBackupRecovery(storage)
+    expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe(JSON.stringify(local))
+    expect(readBackupSnapshot(storage)).toMatchObject({ manualSession: manual, immersivePreferences: { mode: 'easy' }, sentenceReading: { records: [{ translation: '嗨！' }] } })
+  })
+  test('rejects malformed local sections, over-limit merges and study-only changes before writing', () => {
+    const storage = initial()
+    for (const invalid of [
+      { schemaVersion: 1 }, { manualSession: { ...manual, reviewReason: 'scheduled' } },
+      { studyLibrary: local }, { sentenceReading: { version: 1, records: [false] } },
+      { immersivePreferences: { mode: 'other', autoNext: false } }
+    ]) expect(() => applyBackup({ ...incoming, ...invalid }, 'replace', storage)).toThrow()
+    const expectedCurrentFingerprint = createStorageFingerprint(storage)
+    const entries = Array.from({ length: 500 }, (_, i) => ({ ...entry, id: 'id-' + i, en: 'local ' + i }))
+    storage.put(STORAGE_KEYS.studyLibrary, JSON.stringify({ version: 1, entries }))
+    expect(() => applyBackup(incoming, 'replace', storage, { expectedCurrentFingerprint })).toThrow('已变化')
+    expect(() => applyBackup(incoming, 'merge', storage)).toThrow('500')
+    expect(storage.calls).toEqual([])
+  })
+  test('rolls back all earlier v2 writes exactly on a late failure and keeps the prior sync recovery', () => {
+    const storage = initial()
+    createBackupRecovery(storage)
+    const before = storage.snapshot()
+    const original = storage.setItem.bind(storage)
+    vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+      if (key === STORAGE_KEYS.manualSession) throw new Error('full')
+      original(key, value)
+    })
+    expect(() => applyBackup(incoming, 'replace', storage)).toThrow('已恢复')
+    expect(storage.snapshot()).toEqual(before)
+    storage.put(STORAGE_KEYS.studyLibrary, '{"version":1,"entries":[]}')
+    restoreBackupRecovery(storage)
+    expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe(JSON.stringify(local))
+  })
+  test('emergency v2 preserves a healthy omitted manual draft, but honors explicit null and valid replacements', () => {
+    const storage = initial()
+    const raw = ' ' + JSON.stringify(manual) + ' '
+    storage.put(STORAGE_KEYS.manualSession, raw)
+    const file = createBackup(baseState())
+    applyBackup(file, 'replace', storage, { skipRecovery: true })
+    expect(storage.getItem(STORAGE_KEYS.manualSession)).toBe(raw)
+    expect(storage.calls).not.toContain('remove:' + STORAGE_KEYS.manualSession)
+    applyBackup({ ...file, manualSession: null }, 'replace', storage, { skipRecovery: true })
+    expect(storage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+    storage.put(STORAGE_KEYS.manualSession, '{"mode":"invalid"}')
+    applyBackup({ ...file, manualSession: manual }, 'replace', storage, { skipRecovery: true })
+    expect(JSON.parse(storage.getItem(STORAGE_KEYS.manualSession)!)).toEqual(manual)
+  })
+
+  test('emergency replacement cannot merge and never writes a recovery copy', () => {
+    const storage = initial()
+    expect(() => applyBackup(incoming, 'merge', storage, { skipRecovery: true })).toThrow()
+    applyBackup(incoming, 'replace', storage, { skipRecovery: true })
+    expect(storage.calls).not.toContain('set:' + STORAGE_KEYS.backupRecovery)
+    expect(JSON.parse(storage.getItem(STORAGE_KEYS.studyLibrary)!)).toEqual(incoming.studyLibrary)
+  })
+})
+
+test('merge moves a legacy local manual draft off the old active-session key without losing it', () => {
+  const storage = new MemoryStorage()
+  const manual = { version: 1, id: 'legacy-draft', date: '2026-08-30', mode: 'review', reviewReason: 'manual', queue: [], coreTotal: 0, completedCore: 0, step: 0, results: {}, startedAt: '2026-08-30T10:00:00.000Z', updatedAt: '2026-08-30T10:00:00.000Z' }
+  seedState(storage, { ...baseState(), activeSession: manual })
+  applyBackup(fixtureBackup(), 'merge', storage)
+  expect(storage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+  expect(storage.getItem(STORAGE_KEYS.manualSession)).toBe(JSON.stringify(manual))
+})
+
+test('omitted corrupt local-only data requires an explicit emergency override with no rewrite of the omitted bytes', () => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  const raw = '{corrupt local-only data'
+  storage.put(STORAGE_KEYS.studyLibrary, raw)
+  const backup = { ...fixtureBackup(), schemaVersion: 1 }
+  expect(() => applyBackup(backup, 'replace', storage)).toThrow(/损坏|无效/)
+  expect(storage.calls).toEqual([])
+  storage.put('fixture-other-app', 'untouched')
+  applyBackup(backup, 'replace', storage, { skipRecovery: true })
+  expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe(raw)
+  expect(storage.calls).not.toContain('set:' + STORAGE_KEYS.studyLibrary)
+  expect(storage.calls).not.toContain('remove:' + STORAGE_KEYS.studyLibrary)
+  expect(storage.getItem('fixture-other-app')).toBe('untouched')
+})
+
+test('emergency rollback does not reinsert malformed JSON from a managed key it already replaced', () => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  const corrupt = '{broken emergency progress'
+  storage.put(STORAGE_KEYS.progress, corrupt)
+  const save = storage.setItem.bind(storage)
+  const set = vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+    if (key === STORAGE_KEYS.settings && value === '{"dailyCount":4}') throw new Error('simulated late write failure')
+    save(key, value)
+  })
+  const backup = fixtureBackup({ ...baseState(), settings: { dailyCount: 4 } })
+  expect(() => applyBackup(backup, 'replace', storage, { skipRecovery: true })).toThrow()
+  expect(set).not.toHaveBeenCalledWith(STORAGE_KEYS.progress, corrupt)
+  expect(storage.getItem(STORAGE_KEYS.settings)).toBe('{"dailyCount":8}')
+})
+
+test.each(['{broken-legacy-prefs', '{"soundEnabled":true,"soundVolume":"not-a-number"}'])('normal replace rejects omitted invalid local practice preferences before writing its recovery point (%s)', raw => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  storage.put(STORAGE_KEYS.practicePreferences, raw)
+  const backup = createBackup({ ...baseState(), settings: { dailyCount: 5 } })
+  const previous = storage.snapshot()
+  expect(() => applyBackup(backup, 'replace', storage)).toThrow(/练习偏好.*(损坏|无效)/)
+  expect(storage.snapshot()).toEqual(previous)
+  expect(storage.calls).toEqual([])
+})
+
+test.each([1, 2] as const)('emergency v%s import removes only the bad omitted manual draft blocking startup and preserves unrelated or healthy values', schemaVersion => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  storage.put(STORAGE_KEYS.manualSession, JSON.stringify({ version: 1, mode: 'corrupt-fixture' }))
+  const healthy = '{ "version":1, "records":[] }'
+  storage.put(STORAGE_KEYS.sentenceReading, healthy)
+  storage.put(STORAGE_KEYS.studyLibrary, '{unrelated-corruption-not-a-bootstrap-key')
+  const backup = { ...fixtureBackup(), schemaVersion }
+  applyBackup(backup, 'replace', storage, { skipRecovery: true })
+  expect(storage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  expect(storage.getItem(STORAGE_KEYS.sentenceReading)).toBe(healthy)
+  expect(storage.getItem(STORAGE_KEYS.studyLibrary)).toBe('{unrelated-corruption-not-a-bootstrap-key')
+  expect(storage.calls).not.toContain('set:' + STORAGE_KEYS.manualSession)
+  expect(storage.calls).not.toContain('set:' + STORAGE_KEYS.backupRecovery)
+})
+
+test.each([1, 2] as const)('emergency v%s startup repair clears a corrupt onboarding marker and leaves a healthy marker untouched', schemaVersion => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  const key = STORAGE_KEYS.onboardingComplete
+  const backup = { ...fixtureBackup(), schemaVersion }
+  storage.put(key, '{"not":"a boolean"}')
+  applyBackup(backup, 'replace', storage, { skipRecovery: true })
+  expect(storage.getItem(key)).toBeNull()
+  storage.put(key, ' true ')
+  storage.calls.length = 0
+  applyBackup(backup, 'replace', storage, { skipRecovery: true })
+  expect(storage.getItem(key)).toBe(' true ')
+  expect(storage.calls).not.toContain('set:' + key)
+  expect(storage.calls).not.toContain('remove:' + key)
+})
+
+test('v2 emergency rollback never restores syntactically valid but invalid startup values after a later write fails', () => {
+  const storage = new MemoryStorage()
+  seedState(storage, baseState())
+  const corrupt = '{"not":"a valid startup value"}'
+  storage.put(STORAGE_KEYS.manualSession, corrupt)
+  storage.put(STORAGE_KEYS.onboardingComplete, corrupt)
+  const write = storage.setItem.bind(storage)
+  let failedOnce = false
+  const spy = vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+    if (!failedOnce && key === STORAGE_KEYS.settings) {
+      failedOnce = true
+      throw new Error('fixture quota refusal')
+    }
+    write(key, value)
+  })
+  const file = createBackup({ ...baseState(), settings: { dailyCount: 9 } })
+  expect(() => applyBackup(file, 'replace', storage, { skipRecovery: true })).toThrow(/回滚不完整/)
+  expect(storage.getItem(STORAGE_KEYS.settings)).toBe('{"dailyCount":8}')
+  expect(storage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  expect(storage.getItem(STORAGE_KEYS.onboardingComplete)).toBeNull()
+  expect(spy).not.toHaveBeenCalledWith(STORAGE_KEYS.manualSession, corrupt)
+  expect(spy).not.toHaveBeenCalledWith(STORAGE_KEYS.onboardingComplete, corrupt)
 })

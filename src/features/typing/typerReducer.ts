@@ -14,7 +14,9 @@ export type TyperRejected = { character: string; wordIndex: number }
 export type TyperInputResult = { state: TyperState; rejected?: TyperRejected; acceptedDelta: number; completedNow: boolean }
 
 function comparable(value: string, punctuationOptional: boolean) {
-  return normalizeAnswer(punctuationOptional ? value.replace(/\p{P}/gu, '') : value)
+  // Keep legacy ASCII sentence punctuation tolerance, but preserve literal punctuation-only prompts.
+  if (punctuationOptional) return normalizeAnswer(value.replace(/\p{P}/gu, ''))
+  return /[^\p{P}\s]/u.test(value) ? normalizeAnswer(value) : value.trim().toLowerCase()
 }
 
 export function typingSlots(item: Item) {
@@ -29,6 +31,11 @@ function acceptedCharacters(value: string, punctuationOptional: boolean) {
   return Array.from(comparable(value, punctuationOptional))
 }
 
+// Mark-only custom prompts must remain typeable, not complete before the first keystroke.
+function maySkipPunctuation(item: Item, optional: boolean) {
+  return optional && /[^\p{P}\s]/u.test(item.target)
+}
+
 function nextTypableWord(slots: readonly string[], index: number, punctuationOptional: boolean) {
   while (index < slots.length && expectedCharacters(slots[index], punctuationOptional).length === 0) index += 1
   return index
@@ -36,7 +43,7 @@ function nextTypableWord(slots: readonly string[], index: number, punctuationOpt
 
 export function createTyperState(item: Item, punctuationOptional = false): TyperState {
   const slots = typingSlots(item)
-  return { wi: nextTypableWord(slots, 0, punctuationOptional), typed: slots.map(() => ''), errors: 0 }
+  return { wi: nextTypableWord(slots, 0, maySkipPunctuation(item, punctuationOptional)), typed: slots.map(() => ''), errors: 0 }
 }
 
 export function selectCompleted(item: Item, state: TyperState) {
@@ -44,7 +51,7 @@ export function selectCompleted(item: Item, state: TyperState) {
 }
 
 export function selectCurrentChar(item: Item, state: TyperState, punctuationOptional = false) {
-  return selectCompleted(item, state) ? 0 : acceptedCharacters(state.typed[state.wi] ?? '', punctuationOptional).length
+  return selectCompleted(item, state) ? 0 : acceptedCharacters(state.typed[state.wi] ?? '', maySkipPunctuation(item, punctuationOptional)).length
 }
 
 export function selectTypedCount(state: TyperState) {
@@ -80,16 +87,18 @@ function restorePunctuation(expected: string, accepted: string) {
 /** Legacy-grade answer shape, including target punctuation when punctuation is optional. */
 export function selectSubmittedAnswer(item: Item, state: TyperState, punctuationOptional = false) {
   const slots = typingSlots(item)
+  const skipPunctuation = maySkipPunctuation(item, punctuationOptional)
   const lastTyped = state.typed.reduce((last, value, index) => value ? index : last, -1)
   if (lastTyped < 0) return ''
   const end = selectCompleted(item, state) ? slots.length : lastTyped + 1
   return slots.slice(0, end).map((slot, index) => {
-    if (!punctuationOptional) return state.typed[index] ?? ''
+    if (!skipPunctuation) return state.typed[index] ?? ''
     return expectedCharacters(slot, true).length === 0 ? slot : restorePunctuation(slot, state.typed[index] ?? '')
   }).join(' ')
 }
 
 function reduceInput(item: Item, state: TyperState, text: string, punctuationOptional: boolean): TyperInputResult {
+  punctuationOptional = maySkipPunctuation(item, punctuationOptional)
   if (selectCompleted(item, state) || !text) return { state, acceptedDelta: 0, completedNow: false }
   const slots = typingSlots(item)
   const typed = [...state.typed]
@@ -106,6 +115,7 @@ function reduceInput(item: Item, state: TyperState, text: string, punctuationOpt
     if (/\s/u.test(raw)) continue
     const target = expectedCharacters(slots[wi], punctuationOptional)
     const accepted = typed[wi] ?? ''
+    if (!punctuationOptional && /[^\p{P}\s]/u.test(slots[wi]) && !normalizeAnswer(raw)) continue
     const input = acceptedCharacters(raw, punctuationOptional)
     if (input.length === 0) continue
     if (input.length !== 1 || acceptedCharacters(accepted, punctuationOptional).length >= target.length || target[acceptedCharacters(accepted, punctuationOptional).length] !== input[0]) {
@@ -123,6 +133,7 @@ function reduceInput(item: Item, state: TyperState, text: string, punctuationOpt
 
 function reduceBackspace(item: Item, state: TyperState, punctuationOptional: boolean): TyperState {
   const slots = typingSlots(item)
+  punctuationOptional = maySkipPunctuation(item, punctuationOptional)
   if (!slots.length) return state
   const typed = [...state.typed]
   let wi = selectCompleted(item, state) ? slots.length - 1 : state.wi

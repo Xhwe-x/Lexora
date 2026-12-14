@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, Brain, CheckCircle2, RotateCcw, Sparkles } from '
 import type { Word, WordProgress } from '../features/words/types'
 import type { ReaderWordInteraction } from '../features/reader/state'
 import { buildReviewInsights } from '../learning/reviewInsights'
-import type { ReviewEvent } from '../learning/reviewHistory'
+import { isEffectiveReview, type ReviewEvent } from '../learning/reviewHistory'
 import type { SessionReviewReason } from '../learning/types'
 import type { ActiveSessionSnapshot } from '../learning/activeSession'
 import { buildSkillInsights } from '../learning/skillInsights'
@@ -23,7 +23,7 @@ function dateLabel(date: string) {
   return new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric' }).format(new Date(`${date}T12:00:00`))
 }
 
-export function Review({ allWords, progress, history, dueWords, readerInteractions, onStart, activeSession, onResume, onGoReader, onGoWords }: {
+export function Review({ allWords, progress, history, dueWords, readerInteractions, onStart, activeSession, onResume, onDiscard, onGoReader, onGoWords }: {
   allWords: Word[]
   progress: Record<string, WordProgress>
   history: ReviewEvent[]
@@ -32,13 +32,12 @@ export function Review({ allWords, progress, history, dueWords, readerInteractio
   onStart: (wordIds?: string[], reason?: ReviewReason, contextByWordId?: ReviewContextByWordId) => void
   activeSession?: ActiveSessionSnapshot | null
   onResume?: () => void
+  onDiscard?: () => void
   onGoReader: () => void
   onGoWords: () => void
 }) {
   const insights = buildReviewInsights(allWords, progress, history)
   const recentErrorWords = insights.weak
-  const dueSet = new Set(dueWords.map(word => word.id))
-  const recentErrorExtra = recentErrorWords.filter(word => !dueSet.has(word.id)).length
   const readerWordIds = [...new Set(readerInteractions.filter(item => item.savedToVocabulary && item.wordId && allWords.some(word => word.id === item.wordId)).map(item => item.wordId!))]
   const readerContextByWordId = readerInteractions.reduce<ReviewContextByWordId>((contexts, interaction) => {
     if (!interaction.savedToVocabulary || !interaction.wordId || contexts[interaction.wordId]) return contexts
@@ -53,23 +52,33 @@ export function Review({ allWords, progress, history, dueWords, readerInteractio
   const suggestedReason: ReviewReason = dueWords.length ? 'scheduled' : 'mistake'
   const activeReview = activeSession?.mode === 'review' && activeSession.reviewReason !== 'manual' ? activeSession : undefined
   const estimate = Math.max(2, Math.ceil(suggestedWords.length * .45))
-  const activity = history.filter(event => event.source === 'due' || event.source === 'scheduled-review' || event.source === 'practice' || event.source === 'retry').reduce<Record<string, number>>((acc, event) => { const date = new Date(event.at); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; acc[key] = (acc[key] ?? 0) + 1; return acc }, {})
+  const activity = history.filter(isEffectiveReview).reduce<Record<string, number>>((acc, event) => { const date = new Date(event.at); const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; acc[key] = (acc[key] ?? 0) + 1; return acc }, {})
   const recentActivity = Object.entries(activity).sort(([a], [b]) => b.localeCompare(a)).slice(0, 4)
   const skillInsights = buildSkillInsights(history)
 
   return <div className="reviewCenter pageEnter">
     <div className="pageHeading compactHeading reviewHeading"><div><span className="reviewEyebrow">复习 · 回顾与巩固</span><h1>让所学的知识，留在记忆里</h1><p>Lexora 会优先处理到期内容和最近真正出错的词，让每一次复习都有清楚的理由。</p></div></div>
 
+    {activeSession?.mode === 'daily' && <div role="status" className="reviewSection">今日学习进行中（{activeSession.completedCore}/{activeSession.coreTotal}）。可以继续浏览，开始另一项复习前会先询问你。</div>}
     {activeReview ? <section className="reviewHero">
       <div className="reviewHeroIcon"><Brain size={25}/></div>
       <div className="reviewHeroCopy"><h2>上次复习还没有结束</h2><p>已完成 {activeReview.completedCore} / {activeReview.coreTotal} 个核心步骤</p></div>
-      <Button className="reviewPrimary reviewAction" onClick={onResume ?? (() => undefined)}>继续复习 <ArrowRight size={18}/></Button>
+      <div className="reviewHeroActions" role="group" aria-label="复习操作">
+        {onDiscard && <Button type="button" variant="ghost" onClick={onDiscard}>放弃上次进度</Button>}
+        <Button className="reviewPrimary reviewAction" onClick={onResume ?? (() => undefined)}>继续复习 <ArrowRight size={18}/></Button>
+      </div>
     </section> : suggestedWords.length > 0 ? <section className="reviewHero">
       <div className="reviewHeroIcon"><Brain size={25}/></div>
-      <div className="reviewHeroCopy"><h2>{suggestedWords.length} 个词现在值得复习</h2><p>约 {estimate} 分钟 · {dueWords.length ? `${dueWords.length} 个到期` : '最近错词优先'}{recentErrorExtra > 0 ? ` · ${recentErrorExtra} 个最近易错` : ''}</p></div>
-      <Button className="reviewPrimary reviewAction" onClick={() => onStart(suggestedWords.map(word => word.id), suggestedReason)}>开始复习 <ArrowRight size={18}/></Button>
+      <div className="reviewHeroCopy"><h2>{suggestedWords.length} 个词现在值得复习</h2><p>约 {estimate} 分钟 · {suggestedWords.length} 个{dueWords.length ? '到期' : '最近易错'}</p></div>
+      <div className="reviewHeroActions" role="group" aria-label="复习操作">
+        <Button className="reviewPrimary reviewAction" onClick={() => onStart(suggestedWords.map(word => word.id), suggestedReason)}>开始复习 <ArrowRight size={18}/></Button>
+      </div>
     </section> : <section className="reviewEmpty">
-      <div className="emptyIcon"><CheckCircle2 size={23}/></div><h2>今天没有到期复习</h2><p>说明你的复习队列现在很干净。不需要为了完成数字继续刷旧词。</p><Button className="reviewEmptyAction" onClick={onGoReader}><BookOpen size={17}/> 去阅读一会儿</Button><Button variant="ghost" onClick={onGoWords}>看看最近学过的词 <ArrowRight size={15}/></Button>
+      <div className="emptyIcon"><CheckCircle2 size={23}/></div><h2>今天没有到期复习</h2><p>说明你的复习队列现在很干净。不需要为了完成数字继续刷旧词。</p>
+      <div className="reviewEmptyActions" role="group" aria-label="其他学习方式">
+        <Button className="reviewEmptyAction" onClick={onGoReader}><BookOpen size={17}/> 去阅读一会儿</Button>
+        <Button variant="ghost" onClick={onGoWords}>看看最近学过的词 <ArrowRight size={15}/></Button>
+      </div>
     </section>}
 
     <section className="reviewSection"><div className="sectionHeading"><div><h2>记忆状态</h2></div><span>只展示可解释的分组，不给出伪精确百分比。</span></div>

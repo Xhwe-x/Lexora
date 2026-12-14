@@ -10,6 +10,7 @@ import {
 } from "./import.mjs";
 import {
   DEFAULT_SYNC_MAX_BYTES,
+  SyncPreconditionError,
   createSyncStore,
   getDefaultSyncDataDir,
   validateSyncPayload,
@@ -25,6 +26,8 @@ const REQUEST_OVERHEAD_BYTES = 16_384;
 const DEFAULT_ALLOWED_ORIGINS = [
   "http://localhost:5173",
   "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173",
 ];
 
 export class HttpError extends Error {
@@ -316,6 +319,9 @@ function sendError(response, error) {
   const safeError = isPublicError
     ? error
     : new HttpError(500, "The server could not complete the request.");
+  if (safeError instanceof SyncPreconditionError && safeError.currentEtag !== null) {
+    response.setHeader("ETag", safeError.currentEtag);
+  }
   sendJson(response, safeError.status, { error: safeError.message });
 }
 
@@ -331,8 +337,9 @@ function applyCors(request, response, config) {
   response.setHeader("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
   response.setHeader(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-Lexora-User-ID",
+    "Content-Type, Authorization, X-Lexora-User-ID, If-Match, If-None-Match",
   );
+  response.setHeader("Access-Control-Expose-Headers", "ETag");
   response.setHeader("Access-Control-Max-Age", "600");
   response.setHeader("Vary", "Origin");
   return true;
@@ -412,16 +419,21 @@ function requireSyncAccess(request, config) {
 async function handleSyncState(request, response, config) {
   const namespaceId = requireSyncAccess(request, config);
   if (request.method === "GET") {
-    const payload = await config.store.read(namespaceId);
-    if (payload === null) {
+    const current = await config.store.readWithMeta(namespaceId);
+    if (current === null) {
       fail(404, "Sync state was not found.");
     }
-    sendJson(response, 200, payload);
+    response.setHeader("ETag", current.etag);
+    sendJson(response, 200, current.payload);
     return;
   }
 
+  const preconditions = {
+    ifMatch: request.headers["if-match"],
+    ifNoneMatch: request.headers["if-none-match"],
+  };
   if (request.method === "DELETE") {
-    await config.store.remove(namespaceId);
+    await config.store.remove(namespaceId, preconditions);
     sendNoContent(response);
     return;
   }
@@ -430,7 +442,8 @@ async function handleSyncState(request, response, config) {
     await readJsonBody(request, config.limits.syncRequestMaxBytes),
   );
   validateSyncPayload(payload, config.limits.syncMaxBytes);
-  await config.store.write(namespaceId, payload);
+  const { etag } = await config.store.write(namespaceId, payload, preconditions);
+  response.setHeader("ETag", etag);
   sendJson(response, 200, payload);
 }
 
@@ -578,7 +591,7 @@ if (isMainModule()) {
     const address = server.address();
     const displayAddress =
       typeof address === "object" && address !== null
-        ? `${address.address}:${address.port}`
+        ? `${address.family === "IPv6" ? "[" + address.address + "]" : address.address}:${address.port}`
         : "configured address";
     console.log(`Lexora optional service listening on ${displayAddress}`);
   } catch {

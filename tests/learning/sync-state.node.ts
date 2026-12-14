@@ -145,13 +145,24 @@ test('complete SyncState passes validation and round-trips without losing fields
 
 test('partial SyncState passes when omitted sections are absent rather than malformed', async () => {
   const mod = await loadSyncSchema()
-  assertAccepted(mod, { version: 1, progress: {} })
+  const value = { version: 1, progress: {} }
+  assertAccepted(mod, value)
+  assert.equal(Object.hasOwn(mod.parseSyncState!(value) as object, 'readerDocument'), false)
+  assert.equal(Object.hasOwn(mod.parseSyncState!(value) as object, 'readerReviewPack'), false)
 })
 
-test('readerDocument null or malformed settings and cues fail closed', async () => {
+test('explicit null reader document and review pack round-trip as clear instructions', async () => {
+  const mod = await loadSyncSchema()
+  assertAccepted(mod, { version: 1, readerDocument: null })
+  assertAccepted(mod, { version: 1, readerReviewPack: null })
+  assertAccepted(mod, { version: 1, readerDocument: null, readerReviewPack: null })
+})
+
+test('reader document with malformed settings and cues still fails closed', async () => {
   const mod = await loadSyncSchema()
   const cases = [
-    { ...completeSyncState, readerDocument: null },
+    { ...completeSyncState, readerDocument: [] },
+    { ...completeSyncState, readerReviewPack: { version: 1, prompts: [false] } },
     { ...completeSyncState, readerDocument: { ...validReaderDocument, settings: { ...validSettings, fontSize: 'large' } } },
     { ...completeSyncState, readerDocument: { ...validReaderDocument, cues: [{ ...validCues[0], endMs: -1 }] } }
   ]
@@ -300,5 +311,20 @@ test('new practice hint evidence appends after legacy assists and rejects unknow
         revealed: assists.includes('answer')
       })]
     })
+  }
+})
+
+test('spelling is a typing-only skill in both review evidence and restored queues', async () => {
+  const mod = await loadSyncSchema()
+  const item = {
+    id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing', source: 'practice',
+    reviewReason: 'manual', skill: 'spelling', attempt: 0, earliestStep: 0, core: true
+  }
+  const history = manualTypingReview({ skill: 'spelling' })
+  const activeSession = { ...validActiveSession, reviewReason: 'manual', queue: [item], coreTotal: 1 }
+  assertAccepted(mod, { version: 1, reviewHistory: [history], activeSession })
+  for (const exerciseType of ['choice', 'intro', 'context-choice', 'cloze']) {
+    assertRejected(mod, { version: 1, reviewHistory: [{ ...validReviewHistory[0], exerciseType, skill: 'spelling' }] })
+    assertRejected(mod, { version: 1, activeSession: { ...activeSession, queue: [{ ...item, exerciseType }] } })
   }
 })

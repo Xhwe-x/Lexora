@@ -25,11 +25,8 @@ describe('study import', () => {
 
   test('reports physical line errors while retaining valid rows and rejects malformed quoting', () => {
     const result = parseStudyImport('ability\t能力\nmissing-only\n"unterminated,中文\nword:ability\t能力', 'word')
-    expect(result.entries).toHaveLength(2)
-    expect(result.errors).toEqual(expect.arrayContaining([
-      expect.stringContaining('第 2 行'),
-      expect.stringContaining('第 3 行')
-    ]))
+    expect(result.entries).toHaveLength(3)
+    expect(result.errors).toEqual([expect.stringContaining('第 3 行')])
   })
 
   test('enforces non-empty line and character caps without processing later rows', () => {
@@ -42,4 +39,22 @@ describe('study import', () => {
     expect(oversized.entries).toEqual([])
     expect(oversized.errors[0]).toContain('120 万字符')
   })
+})
+
+test('recognizes only a known prefix at the physical row start and accepts single-column vocabulary', () => {
+  const single = parseStudyImport('ability\nword: agree', 'word')
+  expect(single.errors).toEqual([])
+  expect(single.entries).toEqual([expect.objectContaining({ type: 'word', en: 'ability', zh: '' }), expect.objectContaining({ type: 'word', en: 'agree', zh: '' })])
+  const sentence = parseStudyImport('Note: keep it | 注意：保留。\n注意保留 | Remember: keep it.', 'sentence')
+  expect(sentence.errors).toEqual([])
+  expect(sentence.entries.map(entry => entry.en)).toEqual(['Note: keep it', 'Remember: keep it.'])
+})
+
+test('preserves full-width pipes in meanings and quoted CSV while accepting legacy full-width separators', () => {
+  const parsed = parseStudyImport('ability | 能力｜才能\n"take ""notes""","记下｜备忘, 保存"\nkeep｜保留｜维持\nshout,喊｜叫', 'word')
+  expect(parsed.errors).toEqual([])
+  expect(parsed.entries.map(({ en, zh }) => ({ en, zh }))).toEqual([
+    { en: 'ability', zh: '能力｜才能' }, { en: 'take "notes"', zh: '记下｜备忘, 保存' },
+    { en: 'keep', zh: '保留｜维持' }, { en: 'shout', zh: '喊｜叫' }
+  ])
 })

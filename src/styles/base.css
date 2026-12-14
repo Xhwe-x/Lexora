@@ -1,7 +1,7 @@
 * { box-sizing: border-box; }
 html { background: var(--canvas); color: var(--ink); scrollbar-gutter: stable; }
 html:has(.immersivePractice) { scrollbar-gutter: auto; }
-body { min-width: 0; margin: 0; background: radial-gradient(ellipse 52% 34% at 76% -8%, rgba(0, 113, 227, .045), transparent 72%), var(--canvas); color: var(--ink); line-height: 1.5; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
+body { min-width: 0; margin: 0; background: var(--page); color: var(--ink); line-height: 1.5; text-rendering: optimizeLegibility; font-variant-numeric: tabular-nums; }
 button, input, textarea, select { font: inherit; }
 button { -webkit-tap-highlight-color: transparent; }
 button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -10,6 +10,10 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: .4; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
 :root[data-theme='dark'] body { background: radial-gradient(ellipse 52% 34% at 76% -8%, rgba(10, 132, 255, .07), transparent 72%), var(--canvas); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) body { background: var(--canvas, #000); }
+}
 
 /* Content remains solid. Only explicit navigation, overlay and select hooks use glass. */
 .glassPanel, .glassSurface, .glassControl, .glassDock, .glassPill, .glassDense { background: var(--surface); border: 1px solid var(--line); }
@@ -23,8 +27,6 @@ button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: .4; }
 .storageSafetyNotice h1 { margin: 0 0 12px; font-size: 1.5rem; }
 .storageSafetyNotice p { color: var(--ink-muted); line-height: 1.65; }
 .storageSafetyActions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
-.storageSafetyConfirm { margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; }
-.storageSafetyConfirm button + button { margin-left: 8px; }
 /* Route chunks retain a calm, usable boundary while optional screens load or fail. */
 .pageLoadStatus { display: grid; place-items: center; align-content: center; min-height: 42vh; gap: 12px; padding: 32px; text-align: center; color: var(--ink-muted); }
 .pageLoadStatus h1, .pageLoadStatus p { margin: 0; }

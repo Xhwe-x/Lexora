@@ -1,7 +1,7 @@
-import { openRecentAttempts, seedCompletedOnboarding } from './phase1TestUtils'
+import { navigateApp, openRecentAttempts, seedCompletedOnboarding } from './phase1TestUtils'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from './App'
 import type { WordProgress } from './features/words/types'
 import type { ActiveSessionSnapshot } from './learning/activeSession'
@@ -50,7 +50,11 @@ function activeSession(item: SessionItem, options: Partial<ActiveSessionSnapshot
 
 function seedSession(snapshot: ActiveSessionSnapshot, progress: WordProgress = baseProgress) {
   localStorage.setItem(STORAGE_KEYS.progress, JSON.stringify({ ability: progress }))
-  localStorage.setItem(STORAGE_KEYS.activeSession, JSON.stringify(snapshot))
+  if (snapshot.reviewReason === 'manual') localStorage.setItem(STORAGE_KEYS.manualSession, JSON.stringify(snapshot))
+  else {
+    localStorage.setItem(STORAGE_KEYS.activeSession, JSON.stringify(snapshot))
+    window.history.replaceState(null, '', '#/session')
+  }
 }
 
 async function openSeededSession() {
@@ -107,13 +111,8 @@ test('manual core wrong then retry success preserves progress while recording bo
   await revealManualAndSubmit(user)
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
   await skipManualFollowup(user)
-  await waitFor(() => expect(screen.getByRole('heading', { name: '下一步正在准备。' })).toBeTruthy())
-  for (let index = 0; index < 3 && !screen.queryByRole('textbox', { name: /^输入英文单词/ }); index += 1) {
-    await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
-  }
-  await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
-  await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
-
+  expect(screen.queryByText('下一步正在准备。')).toBeNull()
+  expect(await screen.findByText('错词重试')).toBeTruthy()
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'ability')
   await user.keyboard('{Enter}')
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
@@ -126,16 +125,15 @@ test('manual core wrong then retry success preserves progress while recording bo
   ])
 })
 
-test('Home word-library practice resumes an existing active session instead of replacing it', async () => {
+test('Home resumes a manual draft without creating an active SRS session', async () => {
   const snapshot = activeSession(baseItem)
   seedSession(snapshot)
   const beforeProgress = localStorage.getItem(STORAGE_KEYS.progress)
-  const user = userEvent.setup()
   render(<App />)
 
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
 
-  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession) ?? '{}')).toMatchObject({
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.manualSession) ?? '{}')).toMatchObject({
     id: snapshot.id,
     mode: snapshot.mode,
     reviewReason: snapshot.reviewReason,
@@ -145,6 +143,7 @@ test('Home word-library practice resumes an existing active session instead of r
     step: snapshot.step,
     results: snapshot.results
   })
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
   expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(beforeProgress)
   expect(localStorage.getItem(STORAGE_KEYS.reviewHistory)).toBeNull()
 })
@@ -156,11 +155,14 @@ test('fresh Home word-library practice enters the manual flow and leaves existin
   render(<App />)
 
   const input = await waitFor(() => screen.getByRole('textbox', { name: /^输入英文单词/ }))
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
   await user.type(input, 'ability')
   await user.keyboard('{Enter}')
 
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
   expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'pass', attempt: 0 })])
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.manualSession)!)).toMatchObject({ reviewReason: 'manual' })
 })
 
 test('manual core correct leaves an existing word progress record byte-for-byte unchanged', async () => {
@@ -186,7 +188,7 @@ test('manual correct submission after new hints records evidence without changin
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
   expect(storedHistory()).toEqual([expect.objectContaining({
     source: 'practice', reviewReason: 'manual', result: 'pass', independent: false, revealed: false,
-    assists: ['length', 'live-color']
+    assists: ['live-color']
   })])
   await skipManualFollowup(user)
   expect(screen.getByText('本组练习完成了')).toBeTruthy()
@@ -195,7 +197,6 @@ test('manual correct submission after new hints records evidence without changin
 test('a manual session with pending feedback remains continuable from Home', async () => {
   const item = { ...baseItem, id: 'practice:ability:typing:0:4' }
   seedSession(activeSession(item, { pendingFeedback: { itemId: item.id, result: 'wrong', submittedAnswer: 'abilty' } }))
-  const user = await userEvent.setup()
   render(<App />)
 
   expect(screen.getByRole('status')).toBeTruthy()
@@ -241,12 +242,16 @@ test('a restored manual correct pending feedback can continue from a zero-progre
 test('manual redo of a weak word stays manual and leaves SRS progress untouched', async () => {
   const before = JSON.stringify({ ability: baseProgress })
   seedSession(activeSession(baseItem, {
-    queue: [], completedCore: 1, step: 2,
+    queue: [{ ...baseItem, id: 'retry:ability:typing:2:2', source: 'retry', attempt: 2, core: false }], completedCore: 1, step: 2,
     results: { ability: { wordId: 'ability', coreAttempts: 1, corePasses: 0, retryAttempts: 0, retryPasses: 0, errorAttempts: 1, hadError: true, finalState: 'needs-review', gradedAttempts: 1, firstGradedCorrect: false } }
   }))
   const user = userEvent.setup()
   render(<App />)
-  await waitFor(() => expect(screen.getByRole('button', { name: /再练错词/ })).toBeTruthy())
+  await screen.findByRole('textbox', { name: /^输入英文单词/ })
+  await revealManualAndSubmit(user)
+  await skipManualFollowup(user)
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  await screen.findByRole('button', { name: /再练错词/ })
   await user.click(screen.getByRole('button', { name: /再练错词/ }))
   await waitFor(() => expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy())
   await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), 'abilty')
@@ -254,8 +259,18 @@ test('manual redo of a weak word stays manual and leaves SRS progress untouched'
   await revealManualAndSubmit(user)
 
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
-  expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'fail', attempt: 0 })])
-})
+  expect(storedHistory()).toEqual([
+    expect.objectContaining({ source: 'retry', reviewReason: 'manual', result: 'fail', attempt: 2 }),
+    expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'fail', attempt: 0 })
+  ])
+  await skipManualFollowup(user)
+  await user.type(await screen.findByRole('textbox', { name: /^输入英文单词/ }), 'ability')
+  await user.keyboard('{Enter}')
+  await skipManualFollowup(user)
+  expect(await screen.findByText('错词加练完成了')).toBeTruthy()
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before)
+}, 15_000)
 
 test('manual reveal records canonical answer assistance as a failed attempt without promoting progress', async () => {
   const before = JSON.stringify({ ability: baseProgress })
@@ -265,16 +280,16 @@ test('manual reveal records canonical answer assistance as a failed attempt with
   await revealManualAndSubmit(user)
 
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
-  expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'fail', independent: false, revealed: true, assists: ['length', 'live-color', 'answer'] })])
+  expect(storedHistory()).toEqual([expect.objectContaining({ source: 'practice', reviewReason: 'manual', result: 'fail', independent: false, revealed: true, assists: ['live-color', 'answer'] })])
   await openRecentAttempts(user)
   const recentDrawer = await screen.findByRole('dialog', { name: '最近手动作答' })
   expect(within(recentDrawer).getByText(/已显示答案/)).toBeTruthy()
   await user.click(within(recentDrawer).getByRole('button', { name: '关闭面板' }))
   await skipManualFollowup(user)
-  expect(screen.getByRole('heading', { name: '下一步正在准备。' })).toBeTruthy()
+  expect(await screen.findByText('错词重试')).toBeTruthy()
 })
 
-test('manual L6 hint uses the existing answer reveal failure flow and keeps progress unchanged', async () => {
+test('manual answer reveal uses the existing answer reveal failure flow and keeps progress unchanged', async () => {
   const before = JSON.stringify({ ability: baseProgress })
   seedSession(activeSession(baseItem))
   const user = await openSeededSession()
@@ -284,7 +299,7 @@ test('manual L6 hint uses the existing answer reveal failure flow and keeps prog
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.progress)).toBe(before))
   expect(storedHistory()).toEqual([expect.objectContaining({
     source: 'practice', reviewReason: 'manual', result: 'fail', independent: false, revealed: true,
-    assists: ['length', 'live-color', 'answer']
+    assists: ['live-color', 'answer']
   })])
   await openRecentAttempts(user)
   const recentDrawer = await screen.findByRole('dialog', { name: '最近手动作答' })
@@ -294,7 +309,7 @@ test('manual L6 hint uses the existing answer reveal failure flow and keeps prog
   const followupInput = await waitFor(() => screen.getByRole('textbox', { name: /^输入搭配拼写/ }))
   expect(document.activeElement).toBe(followupInput)
   await skipManualFollowup(user)
-  expect(screen.getByRole('heading', { name: '下一步正在准备。' })).toBeTruthy()
+  expect(await screen.findByText('错词重试')).toBeTruthy()
 })
 
 async function runManualSecondChoiceRetry(user: ReturnType<typeof userEvent.setup>, correct: boolean) {
@@ -315,7 +330,7 @@ async function runManualSecondChoiceRetry(user: ReturnType<typeof userEvent.setu
   await user.keyboard('{Enter}')
   await revealManualAndSubmit(user)
   await skipManualFollowup(user)
-  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession) ?? '{}').queue?.[0]?.exerciseType).toBe('choice')
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.manualSession) ?? '{}').queue?.[0]?.exerciseType).toBe('choice')
   for (let index = 0; index < 3 && !screen.queryByRole('group', { name: '英文选项' }); index += 1) {
     const next = screen.queryByRole('button', { name: /下一题.*Enter/ }) ?? screen.getByRole('button', { name: /继续.*Enter/ })
     await user.click(next)
@@ -423,4 +438,18 @@ describe('non-manual result sources retain their existing progress semantics', (
     if (reviewReason === undefined) expect(storedHistory()[0]).not.toHaveProperty('reviewReason')
     else expect(storedHistory()[0]).toHaveProperty('reviewReason', reviewReason)
   })
+})
+
+test('choosing a different group clears the persisted manual draft before the new attempt', async () => {
+  seedSession(activeSession(baseItem))
+  const user = userEvent.setup()
+  render(<App />)
+  await navigateApp(user, 'words')
+  const choose = await screen.findByRole('button', { name: /练习当前筛选的 .* 个词/ })
+  const remove = vi.spyOn(Storage.prototype, 'removeItem')
+  try {
+    await user.click(choose)
+    expect(remove).toHaveBeenCalledWith(STORAGE_KEYS.manualSession)
+    expect(localStorage.getItem(STORAGE_KEYS.manualSession) ?? '').not.toContain('manual-practice-regression')
+  } finally { remove.mockRestore() }
 })

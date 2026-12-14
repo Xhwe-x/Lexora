@@ -93,6 +93,21 @@ describe('pure typer reducer', () => {
     expect(withPhrase.chunks).toHaveLength(1)
   })
 
+  test('all-punctuation targets require exact typing; mixed targets still skip punctuation-only slots', () => {
+    const item = { id: 'marks', cue: '', target: '?! …' }
+    const fresh = createTyperState(item, true)
+    expect(selectCompleted(item, fresh)).toBe(false)
+    const partial = applyTyperInput(item, fresh, '?', true).state
+    expect(selectCurrentChar(item, partial, true)).toBe(1)
+    expect(selectSubmittedAnswer(item, partial, true)).toBe('?')
+    const completed = applyTyperInput(item, partial, '!…', true)
+    expect(completed.completedNow).toBe(true)
+    expect(selectSubmittedAnswer(item, completed.state, true)).toBe('?! …')
+    expect(typerReducer(item, completed.state, { type: 'backspace' }, true).wi).toBe(1)
+    const mixed = { ...item, target: '… hello !' }
+    expect(applyTyperInput(mixed, createTyperState(mixed, true), 'hello', true).completedNow).toBe(true)
+  })
+
   test('legacy character guard rejects input after the target is already accepted', () => {
     expect(acceptsImmersiveCharacter('cat', 'cat', 'x')).toEqual({ accepted: 'cat', matched: false })
   })

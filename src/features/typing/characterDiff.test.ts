@@ -20,11 +20,12 @@ test('characterDiff uses normalized answers and keeps one insertion/deletion ali
   ])
 })
 
-test('characterDiff bounds very large paste alignment and marks the result truncated', () => {
+test('characterDiff simplifies alignment at the matrix limit without claiming input was cut', () => {
   const expected = 'a'.repeat(MAX_CHARACTER_DIFF_INPUT / 2)
   const result = characterDiff(expected, expected)
 
-  expect(result.truncated).toBe(true)
+  expect(result.truncated).toBe(false)
+  expect(result.simplified).toBe(true)
   expect(result.normalizedExpected).toBe(expected)
   expect(result.normalizedSubmitted).toBe(expected)
   expect(result.segments).toEqual([{ kind: 'equal', expected, submitted: expected }])

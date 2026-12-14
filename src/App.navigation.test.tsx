@@ -1,8 +1,9 @@
-import { navigateApp, openAppMenu, seedCompletedOnboarding } from './phase1TestUtils'
+import { navigateApp, openAppMenu, openCourseConfiguration, seedCompletedOnboarding } from './phase1TestUtils'
 import { render, screen, waitFor, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import App from './App'
+import { sentenceLessons } from './features/sentences/data'
 import { STORAGE_KEYS } from './lib/storageKeys'
 
 function resetUrl() {
@@ -58,9 +59,29 @@ test('a direct workflow hash restores after remount and rejects a session route 
   window.location.hash = '#/session'
   await waitFor(() => expect(window.location.hash).toBe('#/'))
   expect(await screen.findByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
-  const fresh = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
-  expect(fresh.mode).toBe('review')
-  expect(fresh.reviewReason).toBe('manual')
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+})
+
+test('sentence typing is reachable through both menus and honors a selected group', async () => {
+  const user = userEvent.setup()
+  render(<App/>)
+  await openAppMenu(user)
+  await user.click(screen.getByRole('button', { name: '句子打字' }))
+  expect(await screen.findByRole('textbox', { name: /^输入英文目标句/ })).toBeTruthy()
+  expect(window.location.hash).toBe('#/sentences')
+  await navigateApp(user, 'my')
+  await screen.findByRole('heading', { name: '我的学习' })
+  await openCourseConfiguration(user)
+  await user.click(screen.getByRole('radio', { name: '句子' }))
+  await user.click(screen.getByRole('button', { name: '减少练习数量' }))
+  await user.click(screen.getByRole('button', { name: '减少练习数量' }))
+  await user.click(screen.getByRole('button', { name: '下一组' }))
+  await user.click(screen.getByRole('button', { name: '直接练习这一组句子' }))
+  expect((await screen.findAllByText(sentenceLessons[2].cn)).length).toBeGreaterThan(0)
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.studyLibrary)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
 })
 
 test('session and sentence workflow hashes switch modes in both directions', async () => {
@@ -69,8 +90,8 @@ test('session and sentence workflow hashes switch modes in both directions', asy
     id: 'navigation-session',
     date: '2026-01-01',
     mode: 'review' as const,
-    reviewReason: 'manual' as const,
-    queue: [{ id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'practice' as const, reviewReason: 'manual' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true }],
+    reviewReason: 'scheduled' as const,
+    queue: [{ id: 'practice:ability:typing:0:0', wordId: 'ability', exerciseType: 'typing' as const, source: 'scheduled-review' as const, reviewReason: 'scheduled' as const, skill: 'recall' as const, attempt: 0, earliestStep: 0, core: true }],
     coreTotal: 1,
     completedCore: 0,
     step: 0,

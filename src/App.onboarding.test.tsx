@@ -47,20 +47,34 @@ test('now-add word and sentence open the correct tab, return to the next guide s
 
   await user.click(within(await onboardingDialog()).getByRole('button', { name: '下一步' }))
   await user.click(screen.getByRole('button', { name: '现在添加' }))
-  expect(screen.getByRole('dialog', { name: '添加学习内容' })).toBeTruthy()
+  expect(await screen.findByRole('dialog', { name: '添加学习内容' })).toBeTruthy()
   expect(screen.getByRole('button', { name: '单词' })).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '关闭' }))
   expect(screen.getByRole('heading', { name: '也可以练习句子' })).toBeTruthy()
 
   await user.click(screen.getByRole('button', { name: '现在添加' }))
-  const panel = screen.getByRole('dialog', { name: '添加学习内容' })
+  const panel = await screen.findByRole('dialog', { name: '添加学习内容' })
   await user.click(within(panel).getByRole('button', { name: '句子' }))
-  expect(within(panel).getByPlaceholderText('给我一分钟。 | Give me a minute.')).toBeTruthy()
+  expect(within(panel).getByPlaceholderText('Give me a minute. | 给我一分钟。')).toBeTruthy()
   await user.click(within(panel).getByRole('button', { name: '关闭' }))
 
   await user.click(screen.getByRole('button', { name: '开始练习' }))
   await waitFor(() => expect(screen.queryByRole('dialog', { name: '可选的本地分析' })).toBeNull())
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.onboardingComplete)!)).toBe(true)
+})
+
+test('going straight from quick add to Study completes the guide', async () => {
+  const user = userEvent.setup()
+  render(<App />)
+  await user.click(within(await onboardingDialog()).getByRole('button', { name: '下一步' }))
+  await user.click(screen.getByRole('button', { name: '现在添加' }))
+  const add = await screen.findByRole('dialog', { name: '添加学习内容' })
+  await user.type(within(add).getByLabelText('输入内容'), 'ability 能力')
+  await user.click(within(add).getByRole('button', { name: '确认保存' }))
+  await user.click(await within(add).findByRole('button', { name: '去练习' }))
+  expect(await screen.findByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.onboardingComplete)).toBe('true')
 })
 
 test('more actions can reopen onboarding without changing the persisted completion flag', async () => {
@@ -95,14 +109,16 @@ test('wizard keyboard input does not mark or advance the hidden practice while i
   const user = userEvent.setup()
   localStorage.setItem(STORAGE_KEYS.onboardingComplete, JSON.stringify(true))
   render(<App />)
-  const sessionBefore = localStorage.getItem(STORAGE_KEYS.activeSession)
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
 
   await user.click(await screen.findByRole('button', { name: '更多操作' }))
   const more = await screen.findByRole('dialog', { name: '更多操作' })
   await user.click(within(more).getByRole('button', { name: '新手引导' }))
+  await onboardingDialog()
   await user.keyboard('n')
 
-  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(sessionBefore)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
   await user.click(screen.getByRole('button', { name: '跳过' }))
   await user.click(await screen.findByRole('button', { name: '更多操作' }))
   const reopenedMore = await screen.findByRole('dialog', { name: '更多操作' })

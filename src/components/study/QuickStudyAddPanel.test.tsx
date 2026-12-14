@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within, cleanup } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within, cleanup } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -32,7 +32,7 @@ test('reopening after a draft starts a clean requested tab without losing saved 
   await screen.findByRole('heading', { name: '确认分析' })
   view.rerender(<QuickStudyAddPanel {...props} open={false} initialType="word"/>)
   view.rerender(<QuickStudyAddPanel {...props} open initialType="sentence"/>)
-  expect((screen.getByPlaceholderText('给我一分钟。 | Give me a minute.') as HTMLTextAreaElement).value).toBe('')
+  expect((screen.getByPlaceholderText('Give me a minute. | 给我一分钟。') as HTMLTextAreaElement).value).toBe('')
   expect(screen.queryByRole('heading', { name: '确认分析' })).toBeNull()
   expect((screen.getByRole('button', { name: '确认保存' }) as HTMLButtonElement).disabled).toBe(true)
   expect(storedEntries().entries.map(entry => entry.en)).toEqual(['hello'])
@@ -160,7 +160,7 @@ test('local analysis keeps mixed valid drafts, reports discarded count, and pers
   const saved = storedEntries().entries.find(entry => entry.chunks)
   expect(saved).toBeTruthy()
   expect(saved!.chunks).toEqual([{ text: 'a minute', kind: 'phrase', meaning: '一分钟' }])
-  await user.click(screen.getByRole('button', { name: '返回添加' }))
+  expect(screen.queryByRole('button', { name: '返回添加' })).toBeNull()
   expect(screen.getByRole('textbox', { name: '输入内容' })).toBeTruthy()
   expect(screen.queryByRole('heading', { name: '确认分析' })).toBeNull()
 })
@@ -315,7 +315,7 @@ test('editing an analysis draft onto another existing target rejects the collisi
   await user.clear(english)
   await user.type(english, 'beta')
   const beforeImport = localStorage.getItem(STORAGE_KEYS.studyLibrary)
-  await user.click(within(confirmation).getByRole('button', { name: '导入已确认分析' }))
+  await user.click(within(screen.getByRole('dialog', { name: '添加学习内容' })).getByRole('button', { name: '导入已确认分析' }))
 
   expect(localStorage.getItem(STORAGE_KEYS.studyLibrary)).toBe(beforeImport)
   expect(storedEntries().entries.find(entry => entry.id === beta.id)).toEqual(beta)
@@ -335,5 +335,58 @@ test('manual chunk edits are revalidated and reject malformed five-column import
   await user.type(chunkEditor, 'hello | 你好 | noun | /h/ | extra')
   await user.click(screen.getByRole('button', { name: '导入已确认分析' }))
   expect(screen.getByRole('status').textContent).toContain('请修正内容和词块')
+  expect(screen.getByRole('alert').textContent).toContain('每行最多 4 列')
   expect(localStorage.getItem(STORAGE_KEYS.studyLibrary)).toBe(before)
+})
+
+test('reviewed analysis uses the pinned footer action and does not offer a destructive shortcut to practice', async () => {
+  const user = userEvent.setup()
+  getAiMock.mockReturnValue({ description: '合成提供方：仅在本地分析', analyze: vi.fn().mockResolvedValue([{ text: 'hello', chunks: [{ text: 'hello', kind: 'word' }] }]) })
+  renderPanel()
+  await user.type(screen.getByLabelText('输入内容'), 'hello 你好')
+  await user.click(screen.getByRole('button', { name: '确认保存' }))
+  await user.click(screen.getByRole('button', { name: '可选本地分析' }))
+  const action = await screen.findByRole('button', { name: '导入已确认分析' })
+  expect(action.closest('footer')).toBeTruthy()
+  expect(action.getAttribute('data-variant')).toBe('default')
+  expect(screen.queryByRole('button', { name: '去练习' })).toBeNull()
+})
+
+test('a hanging analyzer times out and leaves the saved entries available for retry', async () => {
+  vi.useFakeTimers()
+  try {
+    const analyze = vi.fn((_entries: unknown, _signal: AbortSignal) => new Promise(() => {}))
+    getAiMock.mockReturnValue({ description: '测试分析', analyze })
+    renderPanel()
+    fireEvent.change(screen.getByLabelText('输入内容'), { target: { value: 'hello 你好' } })
+    fireEvent.click(screen.getByRole('button', { name: '确认保存' }))
+    fireEvent.click(screen.getByRole('button', { name: '可选本地分析' }))
+    expect(screen.getByRole('button', { name: '分析中…' })).toBeTruthy()
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(screen.getByRole('status').textContent).toMatch(/超时/)
+    expect(analyze.mock.calls[0][1].aborted).toBe(true)
+    expect((screen.getByRole('button', { name: '可选本地分析' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(storedEntries().entries.map(entry => entry.en)).toEqual(['hello'])
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a confirmed JSON import offers practice without asking for a text entry', async () => {
+  const user = userEvent.setup()
+  const { onSaved, onPractice } = renderPanel()
+  const input = document.querySelector<HTMLInputElement>('input[type="file"]')!
+  const json = { version: 1, entries: [{ id: 'fixture-id', type: 'word', en: 'seed', zh: '种子' }] }
+  await user.upload(input, new File([JSON.stringify(json)], 'fixture.json', { type: 'application/json' }))
+  await user.click(await screen.findByRole('button', { name: '确认导入' }))
+  expect(onSaved).toHaveBeenCalledOnce()
+  await user.click(await screen.findByRole('button', { name: '去练习' }))
+  expect(onPractice).toHaveBeenCalledOnce()
+  expect(storedEntries().entries.map(entry => entry.en)).toEqual(['seed'])
+})
+
+test('shows the configured local analyzer description before asking the user to run it', () => {
+  getAiMock.mockReturnValue({ description: '合成提供方：仅在本地分析', analyze: vi.fn() })
+  renderPanel()
+  expect(screen.getByText('合成提供方：仅在本地分析')).toBeTruthy()
 })

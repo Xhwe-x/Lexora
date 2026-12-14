@@ -22,8 +22,8 @@
 - `src/features/words/` — 词汇类型、筛选、展示与 SRS 调度。
 - `src/features/reader/` — 阅读内容、导入、音频、阅读状态与文章复习包。
 - `src/features/sentences/` — 固定句子课程数据，以及句子成分 span/目标位置的审核门禁；草稿分析不作为已审核语法结论。
-- `src/features/sync/` — 可选同步状态的客户端与校验。
-- `src/features/backup/` — 本地 JSON 备份封套、严格 schema 校验、导入预览、冲突处理与恢复保护栏。
+- `src/features/sync/` — 可选同步状态的客户端与校验；保留条件写入的 ETag、取消信号及冲突通知。
+- `src/features/backup/` — 本地 JSON 备份封套（当前 v2，兼容 v1）、严格 schema 校验、导入预览、恢复点和紧急恢复保护栏；备份不含可选同步的 ETag。
 - `src/learning/` — 每日计划、会话队列、测评、历史、复习与活动会话领域逻辑。
 - `src/lib/` — 存储、文本、语音和通用工具。
 - `src/lib/platform.ts` — 唯一桌面平台识别入口，使用 Tauri 官方 isTauri；共用快捷键按网页/桌面映射。
@@ -35,7 +35,7 @@
 
 - `src-tauri/` — Windows Tauri 2 壳、NSIS `embedBootstrapper` 配置、最小窗口能力、Rust 单实例/窗口状态与应用图标；已完成锁定构建与有限 QA，完整 Windows 验收仍在进行。
 
-- `server/` — 可选本地 Node 服务：受限文本/字幕导入与手动同步；使用说明见 `server/README.md`。
+- `server/` — 可选本地 Node 服务：受限文本/字幕导入、手动同步、紧凑 JSON 存储及同一 Node 进程内按用户串行处理 ETag 条件写入；使用说明见 `server/README.md`。
 - `modules/` — 可独立测试的基础核心、阅读器与句子训练模块。
 
 ## 测试与质量
@@ -60,5 +60,8 @@
 - `docs/TYPING_PHASE2_IMPLEMENTATION.md`、`docs/screenshots/typing-phase2/` — Phase 2 的六级提示、审核门禁、首页截图、自动化验证及人工内容／真实设备未完成项。
 - `docs/AI-ADAPTER.md` — AI 适配器、草稿结构、校验和未来 Rust 网络边界。
 - `docs/ONBOARDING_ACCEPTANCE_2026-10-28.md`、`docs/screenshots/desktop-onboarding/` — 首次引导、快捷添加与本地分析的变更清单、测试/浏览器证据、截图及产物指标。
+- [第三批终审](docs/LEXORA_BATCH3_FINAL_REVIEW_2026-12-13.md)与[验收摘要及代表截图索引](docs/screenshots/batch3-final/web-evidence.json)：终审自动化 1,042 项、Chrome 定向复测 12 个场景、主入口 265.26 kB。完整过程截图与原始矩阵留在本机。
+- [第二批验收](docs/LEXORA_BATCH2_ACCEPTANCE_2026-12-13.md)与[第三批改前基线](docs/LEXORA_BATCH3_ACCEPTANCE_2026-12-13.md)：保留各批次数据及构建哈希。第三批原有 1,032 项自动化、154 个 Chrome 场景，不能重复计入终审。
+- [Windows 人工签收](docs/LEXORA_BATCH2_WINDOWS_MANUAL_2026-12-13.md)：切后台、微软拼音和 Tauri 共 11 项待实测。
 - `docs/` — 架构、设计与历史实施记录。
 - `LICENSE`、`LICENSES/`、`SOURCES.md`、`docs/LICENSE-NOTES.md` — 许可与来源边界。

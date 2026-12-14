@@ -35,3 +35,22 @@ test('manual playback sends the exact English text and does not use a global can
   expect(speakWithRequest).toHaveBeenCalledWith('Practice improves ability.', 'en-US', expect.any(Object))
   expect(cancelSpeechRequest).not.toHaveBeenCalled()
 })
+
+test('synchronous onerror does not leave a button playing or retain a stale token', async () => {
+  speakWithRequest.mockReset()
+  cancelSpeechRequest.mockReset()
+  speakWithRequest.mockImplementationOnce((_text, _lang, callbacks) => {
+    callbacks.onError()
+    return { token: 99, started: true }
+  })
+  const user = userEvent.setup()
+  render(<SpeechButton text="sample" localOnly/>)
+  const button = screen.getByRole('button')
+  await user.click(button)
+  expect(button.getAttribute('aria-pressed')).toBe('false')
+  expect(button.getAttribute('aria-label')).toContain('本地发音暂不可用')
+  expect(screen.getByRole('status').textContent).toMatch(/系统.*英语.*语音/)
+  await user.click(button)
+  expect(speakWithRequest).toHaveBeenCalledTimes(2)
+  expect(cancelSpeechRequest).not.toHaveBeenCalled()
+})

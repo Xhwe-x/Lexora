@@ -65,8 +65,11 @@ export function filterVocabulary({ words, progress, history = [], now = new Date
     if (sort === 'due') {
       const dueDifference = Number(dueAt(progress[right.id], now)) - Number(dueAt(progress[left.id], now))
       if (dueDifference) return dueDifference
-      const leftDue = progress[left.id]?.nextReviewAt ?? ''
-      const rightDue = progress[right.id]?.nextReviewAt ?? ''
+      const known = (id: string) => progress[id] !== undefined && progress[id].status !== 'new'
+      const knownDifference = Number(known(right.id)) - Number(known(left.id))
+      if (knownDifference) return knownDifference
+      const leftDue = progress[left.id]?.nextReviewAt ?? '\uffff'
+      const rightDue = progress[right.id]?.nextReviewAt ?? '\uffff'
       return leftDue.localeCompare(rightDue) || left.en.localeCompare(right.en, 'en')
     }
     return lastActivityAt(right.id, progress, history).localeCompare(lastActivityAt(left.id, progress, history)) || left.en.localeCompare(right.en, 'en')

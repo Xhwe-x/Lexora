@@ -46,15 +46,19 @@ test('legacy active sessions keep their queue and history while the Study entry 
   render(<App />)
 
   await openAppMenu(user)
-  const resumed = localStorage.getItem(STORAGE_KEYS.activeSession)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
+  const resumed = localStorage.getItem(STORAGE_KEYS.manualSession)
   expect(JSON.parse(resumed!).queue).toEqual(active.queue)
   await user.click(within(screen.getByRole('dialog', { name: '课程菜单' })).getByRole('button', { name: '录入学习内容' }))
   await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: '录入学习内容' })).toBeTruthy())
-  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBe(resumed)
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBe(resumed)
+  expect(localStorage.getItem(STORAGE_KEYS.activeSession)).toBeNull()
 })
 
 test('reset removes the local Study library together with the existing learning records', async () => {
   const user = userEvent.setup()
+  localStorage.setItem(STORAGE_KEYS.theme, 'dark')
+  localStorage.setItem(STORAGE_KEYS.immersiveMeta, '{}')
   localStorage.setItem(STORAGE_KEYS.studyLibrary, JSON.stringify({ version: 1, entries: [{ id: 'study-1', type: 'word', en: 'ability', zh: '能力' }] }))
   render(<App />)
 
@@ -65,4 +69,6 @@ test('reset removes the local Study library together with the existing learning 
   await user.click(screen.getByRole('button', { name: '重置学习记录' }))
 
   await waitFor(() => expect(localStorage.getItem(STORAGE_KEYS.studyLibrary)).toBeNull())
+  expect(localStorage.getItem(STORAGE_KEYS.immersiveMeta)).toBeNull()
+  expect(localStorage.getItem(STORAGE_KEYS.theme)).toBe('dark')
 })

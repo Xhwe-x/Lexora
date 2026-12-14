@@ -194,3 +194,49 @@ test('persist requests report unsupported, denied, and granted outcomes truthful
   await user.click(screen.getByRole('button', { name: '请求持久存储' }))
   await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/同意/))
 })
+
+test('v2 preview counts local study entries and can be dismissed without applying', async () => {
+  const user = userEvent.setup()
+  const onApply = vi.fn()
+  renderControls({ onApply })
+  const file = { ...backupFor('2026-08-30T10:00:00.000Z'), studyLibrary: { version: 1, entries: [{ id: 'one', type: 'word', en: 'one', zh: '一' }] } }
+  await user.upload(fileInput(), new File([JSON.stringify(file)], 'v2.json', { type: 'application/json' }))
+  expect(await screen.findByText(/1 条自定义学习内容/)).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: '取消预览' }))
+  expect(document.querySelector('.backupPreview')).toBeNull()
+  expect(onApply).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '导入备份' }))
+})
+
+test('v2 replacement confirmation distinguishes sections written, explicitly cleared, and left unchanged', async () => {
+  const user = userEvent.setup()
+  renderControls()
+  const file = { ...backupFor('2026-08-30T10:00:00.000Z'), studyLibrary: { version: 1, entries: [{ id: 'one', type: 'word', en: 'one', zh: '一' }] }, manualSession: null }
+  await user.upload(fileInput(), new File([JSON.stringify(file)], 'v2.json', { type: 'application/json' }))
+  await user.click(await screen.findByRole('radio', { name: '覆盖本地数据' }))
+  await user.click(screen.getByRole('button', { name: '继续' }))
+  const dialog = screen.getByRole('dialog', { name: '确认应用备份' })
+  expect(dialog.textContent).toMatch(/覆盖[^。]*自定义学习库/)
+  expect(dialog.textContent).toMatch(/清除[^。]*手动练习会话/)
+  expect(dialog.textContent).toMatch(/保留[^。]*句子阅读记录/)
+})
+
+test('v1 import hides omitted collection counts, reports impact and treats replacement as destructive', async () => {
+  const user = userEvent.setup()
+  renderControls()
+  const file = { ...backupFor('2026-08-30T10:00:00.000Z'), schemaVersion: 1 }
+  await user.upload(fileInput(), new File([JSON.stringify(file)], 'legacy-fixture.json', { type: 'application/json' }))
+  await screen.findByRole('radio', { name: '覆盖本地数据' })
+  expect(screen.queryByText(/0 条自定义学习内容/)).toBeNull()
+  await user.click(screen.getByRole('radio', { name: '覆盖本地数据' }))
+  await user.click(screen.getByRole('button', { name: '继续' }))
+  const dialog = screen.getByRole('dialog', { name: '确认应用备份' })
+  expect(dialog.textContent).toMatch(/保留不变[^。]*句子阅读记录/)
+  expect(within(dialog).getByRole('button', { name: '覆盖本地数据' }).getAttribute('data-variant')).toBe('destructive')
+})
+
+test('backup picker is hidden from both Tab navigation and assistive technology', () => {
+  renderControls()
+  expect(fileInput().tabIndex).toBe(-1)
+  expect(fileInput().getAttribute('aria-hidden')).toBe('true')
+})

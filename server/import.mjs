@@ -285,7 +285,7 @@ function parseIpv6Address(address) {
 
   const normalizedAddress = address.toLowerCase();
   const compressionParts = normalizedAddress.split("::");
-  if (compressionParts.length > 2) {
+  if (compressionParts.length > 2 || (compressionParts.length === 2 && compressionParts[0].includes("."))) {
     return null;
   }
 
@@ -382,6 +382,12 @@ function isBlockedIpv6(words) {
   const isMulticast = (value >> 120n) === 0xffn;
   const isIpv4Mapped = (value >> 32n) === 0xffffn;
   const isIpv4Compatible = (value >> 32n) === 0n;
+  const isNat64 = words[0] === 0x64 && words[1] === 0xff9b &&
+    ((value >> 32n) === 0x64_ff9b_0000_0000_0000_0000n || words[2] === 1);
+  const is6to4 = words[0] === 0x2002;
+  const isTeredo = words[0] === 0x2001 && words[1] === 0;
+  const isDocumentation = words[0] === 0x2001 && words[1] === 0xdb8;
+  const isDiscard = (value >> 64n) === 0x0100_0000_0000_0000n;
   if (isIpv4Mapped) {
     return isBlockedIpv4(ipv4FromInteger(value & 0xffff_ffffn));
   }
@@ -390,17 +396,25 @@ function isBlockedIpv6(words) {
     isUniqueLocal ||
     isLinkLocal ||
     isMulticast ||
-    isIpv4Compatible
+    isIpv4Compatible ||
+    isNat64 ||
+    is6to4 ||
+    isTeredo ||
+    isDocumentation ||
+    isDiscard
   );
 }
 
-function isBlockedIpAddress(address) {
+function isBlockedIpAddress(address, requireAddress = false) {
+  if (typeof address !== "string" || address.includes("%")) {
+    return true;
+  }
   const ipv4 = parseIpv4Address(address);
   if (ipv4) {
     return isBlockedIpv4(ipv4);
   }
   const ipv6 = parseIpv6Address(address);
-  return ipv6 ? isBlockedIpv6(ipv6) : false;
+  return ipv6 ? isBlockedIpv6(ipv6) : requireAddress;
 }
 
 function isBlockedHostname(hostname) {
@@ -440,10 +454,13 @@ async function assertSafeRemoteTarget(url, dnsLookup, timeoutSignal) {
       abortPromise,
     ]);
     const addresses = Array.isArray(records) ? records : [records];
+    if (addresses.length === 0) {
+      fail(502, "The remote host could not be resolved.");
+    }
     if (
       addresses.some((record) => {
         const address = typeof record === "string" ? record : record?.address;
-        return isBlockedIpAddress(address);
+        return isBlockedIpAddress(address, true);
       })
     ) {
       fail(400, "The remote target is not allowed.");
@@ -452,8 +469,8 @@ async function assertSafeRemoteTarget(url, dnsLookup, timeoutSignal) {
     if (error instanceof ImportError) {
       throw error;
     }
-    // A transient DNS failure is allowed to flow to fetch, which reports the
-    // eventual network failure without exposing resolver details.
+    // Do not start a fetch for an unvalidated destination.
+    fail(502, "The remote host could not be resolved.");
   } finally {
     if (abortHandler) {
       timeoutSignal.removeEventListener("abort", abortHandler);

@@ -4,8 +4,6 @@ import { WordTypingInput } from '../typing/WordTypingInput'
 import { stripTrailingChineseFullStops } from '../../lib/text'
 import type { AssistKind } from '../../learning/practiceEvidence'
 import type { TypingSound } from '../typing/typingSounds'
-import { getExampleAnalysis } from '../../features/sentences/exampleAnalysis'
-import { PracticeHints } from '../typing/PracticeHints'
 import { ImmersivePracticeLayout } from '../typing/ImmersivePracticeLayout'
 import type { ImmersiveAttemptMeta } from '../typing/SentenceTyper'
 
@@ -18,10 +16,7 @@ export function TypingExercise({ word, value, disabled, onChange, onSubmit, onSo
     {word.exampleZh && <p className="typingHint">语境：{stripTrailingChineseFullStops(word.exampleZh)}</p>}
     {!manualPractice && <p className="typingHint typingPartOfSpeech">{word.meanings?.[0]?.partOfSpeech ? `目标词性：${word.meanings[0].partOfSpeech}` : '\u00a0'}</p>}
     {manualPractice && onAssistShown && onReveal
-      ? <>
-        <div className="manualFlowStage manualInputStage"><p className="followupPreviousAnswer is-reserved" aria-hidden="true">{'\u00a0'}</p><WordTypingInput itemKey={word.id} value={value} expected={word.en} disabled={disabled} inputError={inputError} usedAssists={usedAssists} onChange={onChange} onSubmit={onSubmit} onReveal={onReveal} onAssistShown={onAssistShown} onSound={onSound} helpers={helpers}/></div>
-        <PracticeHints word={word} analysis={getExampleAnalysis(word.example)} disabled={disabled} onAssistShown={onAssistShown} onReveal={onReveal}/>
-      </>
+      ? <div className="manualFlowStage manualInputStage"><p className="followupPreviousAnswer is-reserved" aria-hidden="true">{'\u00a0'}</p><WordTypingInput itemKey={word.id} value={value} expected={word.en} disabled={disabled} inputError={inputError} usedAssists={usedAssists} onChange={onChange} onSubmit={onSubmit} onReveal={onReveal} onAssistShown={onAssistShown} onSound={onSound} helpers={helpers}/></div>
       : <TypingSurface helpers={helpers} onReveal={onReveal} value={value} expected={word.en} disabled={disabled} label="输入英文单词" placeholder="输入英文单词" onChange={onChange} onSubmit={onSubmit} onSound={onSound}/>}
   </section>
 }

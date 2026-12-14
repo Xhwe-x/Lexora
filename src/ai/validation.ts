@@ -1,4 +1,4 @@
-import { parseChunks } from '../features/typing/chunks'
+import { CHUNK_MAX_TEXT, parseChunks } from '../features/typing/chunks'
 import type { AnalyzeDraft } from './AiPort'
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -10,15 +10,16 @@ export function validateAnalyzeDrafts(value: unknown): { drafts: AnalyzeDraft[];
   const drafts: AnalyzeDraft[] = []
   let discarded = Math.max(0, value.length - 500)
   for (const item of value.slice(0, 500)) {
-    if (!record(item) || !Object.keys(item).every(key => ['text', 'cue', 'chunks'].includes(key))
-      || typeof item.text !== 'string' || !item.text.trim() || item.text.length > 200
-      || (item.cue !== undefined && (typeof item.cue !== 'string' || item.cue.length > 300))) {
+    if (!record(item) || !Object.keys(item).every(key => ['sourceId', 'text', 'cue', 'chunks'].includes(key))
+      || (item.sourceId !== undefined && (typeof item.sourceId !== 'string' || !item.sourceId || item.sourceId.length > 200 || /[\s\p{Cc}]/u.test(item.sourceId)))
+      || typeof item.text !== 'string' || !item.text.trim() || item.text.length > CHUNK_MAX_TEXT
+      || (item.cue !== undefined && (typeof item.cue !== 'string' || item.cue.length > CHUNK_MAX_TEXT))) {
       discarded += 1
       continue
     }
     const chunks = parseChunks(item.chunks)
     if (!chunks) { discarded += 1; continue }
-    drafts.push({ text: item.text, ...(item.cue !== undefined ? { cue: item.cue } : {}), chunks })
+    drafts.push({ ...(item.sourceId !== undefined ? { sourceId: item.sourceId } : {}), text: item.text, ...(item.cue !== undefined ? { cue: item.cue } : {}), chunks })
   }
   return { drafts, discarded }
 }

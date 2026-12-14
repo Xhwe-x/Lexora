@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "scope": "Synthetic Web browser checks only; excludes manual OS, IME and Tauri sign-off",
+  "runs": [
+    {
+      "name": "batch2",
+      "indexHtmlSha256": "15fb1695eae63246e0ccad1741e9d4137cdef06ccde24bc8ee5439b3530d0773",
+      "chrome": "158.0.8127.108",
+      "browserScenarios": {
+        "passed": 122,
+        "total": 122
+      },
+      "localOnlyReport": {
+        "path": "docs/screenshots/batch2/acceptance-15fb1695.json",
+        "sha256": "1fee319a4ead68b06c7377557f1fc3bf78d7bf7fc281d51fe8d4c4e0cf8aa370"
+      },
+      "screenshots": [
+        {
+          "path": "docs/screenshots/batch2/freeze-15fb1695/900x600-light-c-fullscreen-select.png",
+          "width": 900,
+          "height": 600,
+          "sha256": "7908ddba4eebce29e90ca88d0ce37d747e5feb9434702c933d57e7edb3400858"
+        },
+        {
+          "path": "docs/screenshots/batch2/freeze-15fb1695/390x844-light-f-tabs-conflict.png",
+          "width": 390,
+          "height": 844,
+          "sha256": "40c6e0ddc8c14d7a877c33c8e23a8177ad67c7ccca48a6c71130a686036d028c"
+        }
+      ]
+    },
+    {
+      "name": "batch3",
+      "indexHtmlSha256": "c08eb72dbcef1c63b101ff8a5815e009465eaa8590a5202f0ebbcef96231e762",
+      "chrome": "158.0.8127.108",
+      "browserScenarios": {
+        "passed": 154,
+        "total": 154
+      },
+      "localOnlyReport": {
+        "path": "docs/screenshots/batch3/acceptance-c08eb72d.json",
+        "sha256": "6839de9fd3ff029f8814d7fd53f8663967e27843333d4a23d04de7fb1dc02bb7"
+      },
+      "screenshots": [
+        {
+          "path": "docs/screenshots/batch3/freeze-c08eb72d/390x844-dark-b3-session-choice-summary.png",
+          "width": 390,
+          "height": 844,
+          "sha256": "4d1dc2fc146003f66c29e3ec3ec5ffd9d1f33051a8ade29f579987374a0b9ee2"
+        },
+        {
+          "path": "docs/screenshots/batch3/freeze-c08eb72d/900x600-light-routes-home-screen.png",
+          "width": 900,
+          "height": 600,
+          "sha256": "732483d241b6a7252b8d330fac070d092b0d46b158eff9626347fd6b590a0d8d"
+        }
+      ]
+    },
+    {
+      "name": "batch3-final",
+      "indexHtmlSha256": "96949b04b2cbdfc90e15374449b8edc54b7b6a9d4f902c77d3bb47f965d4bfc0",
+      "chrome": "158.0.8127.108",
+      "browserScenarios": {
+        "passed": 12,
+        "total": 12
+      },
+      "localOnlyReport": {
+        "path": "docs/screenshots/batch3-final/green-96949b04/matrix.json",
+        "sha256": "3b82b7e3498fe77023b4263d9ed0a685b999370ba0d992d2f0247060e7a47cb2"
+      },
+      "screenshots": [
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/1440x900-light-opt2-border-normal.png",
+          "width": 1440,
+          "height": 900,
+          "sha256": "45f84a7bc2f94e8d5f6aa3a8b7cbca7d8c0809d529885c63dc290614d281a8ba"
+        },
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/390x844-dark-opt2-border-forced.png",
+          "width": 390,
+          "height": 844,
+          "sha256": "932e11d3c7a1f2920c9535a792f647ac3fb1a6a2b45d6a78a1df48730b21ea1a"
+        },
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/390x480-light-opt3-choice-initial.png",
+          "width": 390,
+          "height": 480,
+          "sha256": "355d279fba4d564b4efeb7100e602e086ca8925a7b6c465736d5173c80ac60e2"
+        },
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/390x480-dark-opt3-cloze-initial.png",
+          "width": 390,
+          "height": 480,
+          "sha256": "b867d82a44f3098653df8f96f865e4a28125c99a36aec60326ea5b5a815e6783"
+        },
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/1440x900-dark-opt4-reader-controls.png",
+          "width": 1440,
+          "height": 900,
+          "sha256": "9a8bf9615fa7af4b0094771cf4580d7c850d762c2279f93156a1fe3f0c103ea0"
+        },
+        {
+          "path": "docs/screenshots/batch3-final/green-96949b04/390x844-light-opt4-reader-controls.png",
+          "width": 390,
+          "height": 844,
+          "sha256": "d1ea4c629c347748d177c206e998c874f18a86b2c09a86341245ef801c9f9e9a"
+        }
+      ]
+    }
+  ]
+}

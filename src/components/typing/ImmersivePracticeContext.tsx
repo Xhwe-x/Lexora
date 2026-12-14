@@ -4,12 +4,13 @@ import type { ImmersiveAttemptMeta, ImmersiveTyperActions } from './SentenceType
 
 export type ImmersiveProgress = Pick<ImmersiveAttemptMeta, 'elapsedMs' | 'errors' | 'typedCount' | 'currentWordIndex'>
 export type ImmersiveActiveInput = { text: string; zh?: string; sourceWordId?: string }
-export type ImmersiveStageActions = { check: () => void; reveal?: () => void; reset?: () => void; focus?: () => void; checkLabel?: string; revealLabel?: string }
+export type ImmersiveStageActions = { check: () => void; reveal?: () => void; reset?: () => void; focus?: () => void; checkLabel?: string; revealLabel?: string; useInputReviewActions?: boolean }
 export type ImmersivePracticeController = {
   preferences: ImmersivePreferences
   reviewEntry?: { text: string; zh: string; sourceWordId?: string }
   actionsRef: MutableRefObject<ImmersiveTyperActions | null>
   paused: boolean
+  speaking?: boolean
   onProgress: (progress: ImmersiveProgress) => void
   onDraft: (answer: string) => void
   onAttemptComplete: (meta: ImmersiveAttemptMeta, localPractice?: boolean) => void

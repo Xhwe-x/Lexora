@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { playTypingSound } from '../typing/typingSounds'
+vi.mock('../typing/typingSounds', async importOriginal => ({ ...await importOriginal<typeof import('../typing/typingSounds')>(), playTypingSound: vi.fn() }))
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { ExerciseFeedback } from './ExerciseFeedback'
@@ -41,8 +43,9 @@ test('manual wrong comparison keeps the submitted answer and uses it in the foll
 
   await user.click(screen.getByRole('button', { name: /继续.*Enter/ }))
   expect(screen.getByRole('textbox', { name: '输入搭配拼写' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '显示答案' })).toBeTruthy()
-  expect(screen.getByRole('button', { name: '检查' })).toBeTruthy()
+  const footer = within(screen.getByRole('contentinfo'))
+  expect(footer.getByRole('button', { name: /显示答案/ })).toBeTruthy()
+  expect(footer.getByRole('button', { name: /提交/ })).toBeTruthy()
   const previousAnswer = document.querySelector('.followupPreviousAnswer')!
   expect(previousAnswer.textContent).toContain('abilty')
   expect(previousAnswer.textContent).not.toContain('刚才的答案 ability')
@@ -80,4 +83,14 @@ test('manual reading Enter and Ctrl+; are ignored while an edit control owns the
   fireEvent.keyDown(edit, { key: 'Enter' })
   fireEvent.keyDown(edit, { key: ';', ctrlKey: true })
   expect(onContinue).not.toHaveBeenCalled()
+})
+
+test('feedback uses the selected sound style and plays once per answer', () => {
+  const settings = { soundStyle: 'typewriter' as const }
+  const sound = vi.mocked(playTypingSound)
+  sound.mockClear()
+  const view = render(<ExerciseFeedback {...settings} result="wrong" word={word} item={item} soundEnabled soundVolume={0.65} onContinue={vi.fn()}/>)
+  expect(sound).toHaveBeenCalledExactlyOnceWith('error', 0.65, 'typewriter')
+  view.rerender(<ExerciseFeedback {...settings} result="wrong" word={word} item={item} soundEnabled soundVolume={0.5} onContinue={vi.fn()}/>)
+  expect(sound).toHaveBeenCalledTimes(1)
 })

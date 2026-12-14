@@ -1,7 +1,7 @@
 import { Check, ChevronDown } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { acquireGlassOverlay } from './glassOverlay'
+import { registerOverlay, useOverlayContainer } from './glassOverlay'
 
 export type GlassSelectOption = { value: string; label: string }
 
@@ -20,6 +20,7 @@ type PopoverPosition = { left: number; top: number; width: number; maxHeight: nu
 const PANEL_GAP = 7
 
 export function GlassSelect({ label, id, value, options, onChange, className = '', disabled = false }: GlassSelectProps) {
+  const container = useOverlayContainer()
   const generatedId = useId().replace(/:/g, '')
   const listboxId = `${id ?? `glass-select-${generatedId}`}-listbox`
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -86,6 +87,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   const moveActive = (nextIndex: number) => setActiveIndex(Math.max(0, Math.min(options.length - 1, nextIndex)))
 
   const onTriggerKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'Tab' && open) {
       event.preventDefault()
       event.stopPropagation()
@@ -111,6 +113,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
   }
 
   const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return
     if (event.key === 'ArrowDown') { event.preventDefault(); moveActive(activeIndex + 1); return }
     if (event.key === 'ArrowUp') { event.preventDefault(); moveActive(activeIndex - 1); return }
     if (event.key === 'Home') { event.preventDefault(); moveActive(0); return }
@@ -159,15 +162,23 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node
       if (rootRef.current?.contains(target) || listRef.current?.contains(target)) return
+      const parentBackdrop = rootRef.current?.closest('[role="dialog"][aria-modal="true"]')?.parentElement
+      if (parentBackdrop === target) {
+        // Consume this one gesture before its compatibility mouse event can dismiss the parent too.
+        event.preventDefault()
+        event.stopPropagation()
+        close(true)
+        return
+      }
       close()
     }
-    document.addEventListener('pointerdown', onPointerDown)
-    return () => document.removeEventListener('pointerdown', onPointerDown)
+    document.addEventListener('pointerdown', onPointerDown, true)
+    return () => document.removeEventListener('pointerdown', onPointerDown, true)
   }, [open])
 
   useEffect(() => {
     if (!open) return
-    return acquireGlassOverlay()
+    return registerOverlay(() => close(true))
   }, [open])
 
   useEffect(() => { if (!open) setActiveIndex(selectedIndex) }, [open, selectedIndex])
@@ -178,7 +189,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
     option?.scrollIntoView?.({ block: 'nearest' })
   }, [activeIndex, listboxId, open])
 
-  const popover = open && position && typeof document !== 'undefined' ? createPortal(
+  const popover = open && position && container ? createPortal(
     <div
       ref={listRef}
       id={listboxId}
@@ -207,7 +218,7 @@ export function GlassSelect({ label, id, value, options, onChange, className = '
         </button>
       })}
     </div>,
-    document.body
+    container
   ) : null
 
   return <div ref={rootRef} className={`glassSelect ${className}`.trim()}>

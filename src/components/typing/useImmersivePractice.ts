@@ -38,9 +38,12 @@ export function useImmersivePractice() {
     const item = { ...mark, updatedAt: Date.now() }
     if (isMark(item)) update(value => ({ ...value, marks: [item, ...value.marks.filter(previous => previous.id !== item.id)].slice(0, LIMIT) }))
   }, [update])
+  const unmark = useCallback((id: string) => {
+    update(value => ({ ...value, marks: value.marks.filter(mark => mark.id !== id) }))
+  }, [update])
   const record = useCallback((metric: Omit<ImmersiveMetric, 'updatedAt'>) => {
     const item = { ...metric, updatedAt: Date.now() }
     if (isMetric(item)) update(value => ({ ...value, metrics: [item, ...value.metrics.filter(previous => previous.id !== item.id)].slice(0, LIMIT) }))
   }, [update])
-  return useMemo(() => ({ ...data, mark, record }), [data, mark, record])
+  return useMemo(() => ({ ...data, mark, unmark, record }), [data, mark, unmark, record])
 }

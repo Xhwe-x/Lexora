@@ -210,7 +210,7 @@ export const defaultReaderContent = readerContents[0]
 
 export function getReaderContent(document: ReaderDocument): ReaderContent {
   const builtIn = readerContents.find(content => content.id === document.id || content.text === document.text)
-  if (builtIn) return builtIn
+  if (builtIn && document.source !== 'custom' && document.source !== 'imported') return builtIn
   return {
     id: document.id,
     title: document.title || '我的阅读',

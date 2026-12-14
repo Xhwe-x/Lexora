@@ -75,3 +75,20 @@
 .studyReadingEntry .typingSurface { width: 100%; margin: 20px 0 12px; }
 .studyReadingEntry:has(.typingSurface-word) { background: transparent; border-color: transparent; box-shadow: none; }
 .studyReadingNotice { color: var(--ink-muted); font-size: 13px; line-height: 22px; }
+
+.appShell .studyPage.mainArea { max-width: 820px; padding-inline: clamp(16px, 4vw, 32px); }
+.appShell .studyLaunch { top: max(56px, calc(env(safe-area-inset-top) + 52px)); }
+.studyPage .libraryTransfer { padding: 16px; border: 1px solid var(--line); background: var(--surface); border-radius: 16px; }
+.studyPage .libraryTransfer h3 { margin: 0; }
+.studyPage .libraryTransferPreview { margin-top: 12px; }
+.studyFilters { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+.studyFilters label { display: grid; gap: 6px; font-size: 14px; }
+.studyFilters label:first-child { flex: 1 1 180px; min-width: 0; }
+.studyFilters :is(input, select) { min-height: 44px; width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; }
+.studyFilters :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.studyDeletePrompt { overflow-wrap: anywhere; }
+.studyEntryForm [role=alert] { color: var(--danger, var(--ink)); margin: 0; }
+@media (max-width: 620px), (max-height: 520px) {
+  .appShell .studyLaunch { position: static; }
+  .studyEntryForm { scroll-margin-top: 62px; }
+}

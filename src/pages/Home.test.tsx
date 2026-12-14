@@ -9,23 +9,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { Home } from './Home'
-import type { PlacementProfile } from '../learning/placement'
 import type { LearningDayRecord } from '../learning/learningHistory'
 import type { Word } from '../features/words/types'
-
-const placementProfile: PlacementProfile = {
-  version: 1,
-  completedAt: '2026-08-30T00:00:00.000Z',
-  level: 'A2',
-  goal: 'both',
-  primaryTrack: 'daily',
-  dailyRatio: 60,
-  examRatio: 40,
-  overallScore: 60,
-  skillScores: { meaning: 50, context: 50, recall: 50, spelling: 50 },
-  recommendation: 'A2',
-  answeredQuestionIds: []
-}
 
 function typingWord(index: number, level: Word['level'] = 'A1'): Word {
   return { id: `typing-${index}`, en: `word${index}`, zh: `词${index}`, example: `Use word${index}.`, exampleZh: `使用词${index}。`, level, category: '学习' }
@@ -39,9 +24,13 @@ beforeEach(() => {
   seedCompletedOnboarding()
 })
 
-test('Home automatically resumes the active daily session instead of creating a manual queue', async () => {
+test('Home leaves an active daily session untouched and writes no manual draft on mount', async () => {
   const snapshot = seedHomeSession('daily')
   render(<App />)
+  expect(await screen.findByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
+  expect(localStorage.getItem(STORAGE_KEYS.manualSession)).toBeNull()
+  await openAppMenu(userEvent.setup())
+  expect(screen.getByRole('button', { name: '继续今日学习（0/1）' })).toBeTruthy()
   await waitFor(() => {
     const restored = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
     expect(restored.id).toBe(snapshot.id)
@@ -120,12 +109,17 @@ test('Home hides word-only controls for sentence typing and forwards the sentenc
   expect(onStartTyping).toHaveBeenCalledWith('sentences', 'all', 6, 0)
 })
 
-test('the course drawer respects an existing snapshot instead of replacing it with a typing launch', async () => {
+test('selecting a group immediately launches manual practice and closes the panel without replacing SRS', async () => {
   const user = userEvent.setup()
   const snapshot = seedHomeSession('review')
   render(<App />)
   await openCourseConfiguration(user)
+  await user.click(screen.getByRole('button', { name: '下一组' }))
   await user.click(screen.getByRole('button', { name: '练习这一组单词' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const manual = JSON.parse(localStorage.getItem(STORAGE_KEYS.manualSession)!)
+  expect(manual.reviewReason).toBe('manual')
+  expect(manual.queue[0].wordId).not.toBe('ability')
   const restored = JSON.parse(localStorage.getItem(STORAGE_KEYS.activeSession)!)
   expect(restored.id).toBe(snapshot.id)
   expect(restored.queue).toEqual(snapshot.queue)
@@ -155,7 +149,7 @@ test('the drawer can start the first guided session without replacing the defaul
   render(<App />)
   expect(screen.getByRole('textbox', { name: /^输入英文单词/ })).toBeTruthy()
   await openAppMenu(user)
-  await user.click(screen.getByRole('button', { name: '每日学习 / 继续进度' }))
+  await user.click(screen.getByRole('button', { name: '开始今日学习' }))
   await waitFor(() => expect(window.location.hash).toBe('#/placement'))
 })
 
@@ -242,8 +236,8 @@ afterEach(() => {
 function seedHomeSession(mode: 'daily' | 'review') {
   const snapshot = {
     version: 1, id: `existing-home-${mode}`, date: todayKey(), mode,
-    reviewReason: mode === 'review' ? 'manual' : 'scheduled',
-    queue: [{ id: 'existing-ability', wordId: 'ability', exerciseType: 'typing', source: mode === 'daily' ? 'due' : 'practice', reviewReason: mode === 'review' ? 'manual' : 'scheduled', skill: 'recall', attempt: 0, earliestStep: 0, core: true }],
+    reviewReason: 'scheduled',
+    queue: [{ id: 'existing-ability', wordId: 'ability', exerciseType: 'typing', source: 'scheduled-review', reviewReason: 'scheduled', skill: 'recall', attempt: 0, earliestStep: 0, core: true }],
     coreTotal: 1, completedCore: 0, step: 0, results: {},
     startedAt: '2026-10-01T10:00:00.000Z', updatedAt: '2026-10-01T10:01:00.000Z'
   }

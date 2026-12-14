@@ -1,9 +1,11 @@
 import { openRecentAttempts } from '../phase1TestUtils'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ComponentProps } from 'react'
+import * as studySpeech from '../lib/speech'
 import { Study } from './Study'
+import { loadStudy } from '../features/study/storage'
 import { STORAGE_KEYS } from '../lib/storageKeys'
 import type { StudyEntry, StudySnapshot } from '../features/study/library'
 
@@ -92,6 +94,10 @@ test('entry editing, source selection, dedupe and deletion preserve stable IDs',
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries).toHaveLength(2)
 
   await within(screen.getByText('take a short break').closest('li')!).getByRole('button', { name: '删除' }).click()
+  expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries).toHaveLength(2)
+  await user.click(screen.getByRole('button', { name: '取消' }))
+  await user.click(within(screen.getByText('take a short break').closest('li')!).getByRole('button', { name: '删除' }))
+  await user.click(screen.getByRole('button', { name: '确认删除' }))
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries).toHaveLength(1)
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!).entries[0].id).toBe(word.id)
 })
@@ -114,6 +120,7 @@ test('editing a cue preserves chunks, while changing the target clears stale chu
   const english = screen.getByLabelText('英文')
   await user.clear(english)
   await user.type(english, 'capability')
+  expect(screen.getByRole('alert').textContent).toContain('保存将清除原有词块')
   await user.click(screen.getByRole('button', { name: '保存修改' }))
   saved = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
   expect(saved.entries[0]).toMatchObject({ en: 'capability' })
@@ -124,16 +131,17 @@ test('bulk import uses quoted CSV and preserves mixed type rows and line errors'
   const user = userEvent.setup()
   renderStudy()
   await user.click(screen.getByText('批量导入'))
-  await user.type(screen.getByLabelText('批量文本'), 'word:ability,能力\nphrase:"take, a break","休息一下","课堂,语境"\nsentence:Practice improves your ability.\t练习提高你的能力。\ninvalid-only')
+  await user.type(screen.getByLabelText('批量文本'), 'word:ability,能力\nphrase:"take, a break","休息一下","课堂,语境"\nsentence:Practice improves your ability.\t练习提高你的能力。\nunknown-word\nsentence:missing-only')
   await user.click(screen.getByRole('button', { name: '导入文本' }))
 
-  expect(screen.getByRole('status').textContent).toContain('已保存 3 条')
-  expect(screen.getByRole('status').textContent).toContain('第 4 行')
+  expect(screen.getByRole('status').textContent).toContain('已保存 4 条')
+  expect(screen.getByRole('status').textContent).toContain('第 5 行')
   const snapshot = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
   expect(snapshot.entries.map(entry => [entry.type, entry.en, entry.context])).toEqual([
     ['word', 'ability', undefined],
     ['phrase', 'take, a break', '课堂,语境'],
-    ['sentence', 'Practice improves your ability.', undefined]
+    ['sentence', 'Practice improves your ability.', undefined],
+    ['word', 'unknown-word', undefined]
   ])
 })
 
@@ -171,8 +179,8 @@ test('a three-type frozen run keeps its content through live edits and records w
   expect(stored.run?.stage).toBe('reading')
   expect(stored.run?.entries.map(entry => entry.id)).toEqual([word.id, phrase.id, sentence.id])
   expect(stored.run?.results).toEqual([
-    expect.objectContaining({ id: word.id, answer: 'abil', correct: false, revealed: true, assists: ['length', 'live-color', 'answer'] }),
-    expect.objectContaining({ id: phrase.id, answer: '', correct: false, revealed: true, assists: ['length', 'live-color', 'answer'] }),
+    expect.objectContaining({ id: word.id, answer: 'abil', correct: false, revealed: true, assists: ['live-color', 'answer'] }),
+    expect.objectContaining({ id: phrase.id, answer: '', correct: false, revealed: true, assists: ['live-color', 'answer'] }),
     expect.objectContaining({ id: sentence.id, correct: true, revealed: false })
   ])
   expect(phraseInput).toBeTruthy()
@@ -198,7 +206,10 @@ test('a frozen run continues after every live entry is edited away and reads fro
   await user.click(screen.getByRole('button', { name: '开始测试' }))
   await user.click(screen.getByRole('button', { name: '返回录入' }))
 
-  for (const _ of [word, second]) await user.click(screen.getAllByRole('button', { name: '删除' })[0])
+  for (const _ of [word, second]) {
+    await user.click(screen.getAllByRole('button', { name: '删除' })[0])
+    await user.click(screen.getByRole('button', { name: '确认删除' }))
+  }
   expect(screen.getByText('学习列表（0 / 500）')).toBeTruthy()
   await user.click(screen.getByRole('button', { name: '继续本次测试' }))
 
@@ -247,7 +258,7 @@ test('an external valid storage change keeps submitted text but prevents a stale
   await user.type(input, word.en)
 
   expect(input.value).toBe(word.en)
-  expect(screen.getAllByRole('status').some(node => node.textContent?.includes('学习列表已在其他页面改变'))).toBe(true)
+  await waitFor(() => expect(screen.getAllByRole('status').some(node => node.textContent?.includes('学习列表已在其他页面改变'))).toBe(true))
   expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!)).toEqual(snapshot)
   expect(screen.queryByRole('button', { name: /下一题/ })).toBeNull()
 })
@@ -343,4 +354,111 @@ test('sentence comparison capitalizes only the reference while frozen storage ke
   const stored = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
   expect(stored.run?.entries[0]?.en).toBe('i study english.')
   expect(stored.run?.results[0]?.answer).toBe('i study english.')
+})
+
+test('study draft changes are coalesced, pagehide flushes pending edits and restart requires confirmation', async () => {
+  const user = userEvent.setup()
+  const view = renderStudy({ version: 1, entries: [word] })
+  await user.click(screen.getByRole('button', { name: '开始测试' }))
+  const input = screen.getByRole('textbox', { name: /^输入英文单词/ })
+  const current = () => JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  const writes = vi.spyOn(Storage.prototype, 'setItem')
+  const studyWrites = () => writes.mock.calls.filter(([key]) => key === STORAGE_KEYS.studyLibrary)
+  vi.useFakeTimers()
+  try {
+    fireEvent.keyDown(input, { key: 'a' })
+    const before = studyWrites().length
+    fireEvent.keyDown(input, { key: 'b' })
+    fireEvent.keyDown(input, { key: 'i' })
+    act(() => { vi.advanceTimersByTime(299) })
+    expect(studyWrites()).toHaveLength(before)
+    act(() => { vi.advanceTimersByTime(1) })
+    expect(studyWrites()).toHaveLength(before + 1)
+    expect(current().run?.draft).toBe('abi')
+    fireEvent.keyDown(input, { key: 'l' })
+    fireEvent(window, new Event('pagehide'))
+    expect(current().run?.draft).toBe('abil')
+    act(() => { vi.advanceTimersByTime(400) })
+    expect(studyWrites()).toHaveLength(before + 2)
+  } finally { vi.useRealTimers() }
+  view.unmount()
+  renderStudy(current())
+  const restart = screen.getByRole('button', { name: '重新开始本列表测试' })
+  await user.click(restart)
+  const dialog = screen.getByRole('dialog', { name: '重新开始本列表测试？' })
+  const cancel = within(dialog).getByRole('button', { name: '取消' })
+  await user.click(cancel)
+  expect(current().run?.draft).toBe('abil')
+  await user.click(restart)
+  await user.click(screen.getByRole('button', { name: '确认重新开始' }))
+  expect(current().run?.draft).toBe('')
+  expect(current().entries).toEqual([word])
+})
+
+test('Study free reveal waits for explicit confirmation and survives a reload without credit', async () => {
+  const user = userEvent.setup()
+  localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false, answerMode: 'free' }))
+  const view = renderStudy({ version: 1, entries: [word] })
+  await user.click(screen.getByRole('button', { name: '开始测试' }))
+  await user.keyboard('{Control>};{/Control}')
+  const pending = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  expect(pending.run?.results).toEqual([])
+  expect(pending.run?.assists).toContain('answer')
+  expect(screen.queryByText(/参考答案：/)).not.toBeNull()
+  view.unmount()
+  const restored = loadStudy()
+  expect(restored.writeBlocked).toBe(false)
+  expect(restored.snapshot).toEqual(pending)
+  render(<Study initial={restored.snapshot} onExit={vi.fn()} />)
+  await user.click(screen.getByRole('button', { name: '继续本次测试' }))
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), word.en)
+  await user.keyboard('{Enter}')
+  const graded = JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot
+  expect(graded.run?.results[0]).toMatchObject({ answer: word.en, correct: false, revealed: true, assists: ['answer'] })
+})
+
+test('Study oversized uncommitted native input keeps every character and does not masquerade as failed storage', async () => {
+  const user = userEvent.setup()
+  localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false, answerMode: 'free' }))
+  renderStudy({ version: 1, entries: [word] })
+  await user.click(screen.getByRole('button', { name: '开始测试' }))
+  const input = screen.getByRole('textbox', { name: /^输入英文单词/ }) as HTMLInputElement
+  const oversized = 'a'.repeat(8001)
+  input.value = oversized
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(screen.queryByText(/检查存储/)).toBeNull()
+  expect(screen.queryByText(/请输入|输入最多 8000 字符/)).not.toBeNull()
+  expect(input.value).toBe(oversized)
+  expect((JSON.parse(localStorage.getItem(STORAGE_KEYS.studyLibrary)!) as StudySnapshot).run?.results).toEqual([])
+})
+
+test('Study free grading restores its automatic voice request', async () => {
+  const user = userEvent.setup()
+  localStorage.setItem('lexora.practice.immersive.v1', JSON.stringify({ mode: 'normal', autoNext: false, answerMode: 'free' }))
+  localStorage.setItem('lexora.practice.ui.v1', JSON.stringify({ autoPronounce: true }))
+  const speak = vi.spyOn(studySpeech, 'speak').mockReturnValue(true)
+  renderStudy({ version: 1, entries: [word] })
+  await user.click(screen.getByRole('button', { name: '开始测试' }))
+  await user.type(screen.getByRole('textbox', { name: /^输入英文单词/ }), word.en)
+  await user.keyboard('{Enter}')
+  expect(speak).toHaveBeenCalledTimes(1)
+  expect(speak).toHaveBeenCalledWith(word.en)
+})
+
+const studyAttemptDriver = vi.hoisted(() => ({ submit: undefined as ((answer: string) => unknown) | undefined }))
+vi.mock('../components/typing/WordTypingInput', async () => {
+  const actual = await vi.importActual<typeof import('../components/typing/WordTypingInput')>('../components/typing/WordTypingInput')
+  return { ...actual, WordTypingInput: (props: Parameters<typeof actual.WordTypingInput>[0]) => {
+    if (props.inputId === 'study-spelling-input') studyAttemptDriver.submit = answer => props.onAttemptSubmit
+      ? props.onAttemptSubmit({ answerMode: 'free', answer, elapsedMs: 0, errors: 0, typedCount: answer.length, assists: [], independent: false, revealed: false, currentWordIndex: 0 })
+      : props.onSubmit?.(answer)
+    return <actual.WordTypingInput {...props} />
+  } }
+})
+
+test('Study reports oversized input as a rejected submission, not the storage failure result', async () => {
+  const user = userEvent.setup()
+  renderStudy({ version: 1, entries: [word] })
+  await user.click(screen.getByRole('button', { name: '开始测试' }))
+  act(() => { expect(studyAttemptDriver.submit?.('a'.repeat(8001))).toEqual({ kind: 'mismatch' }) })
 })

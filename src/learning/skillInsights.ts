@@ -16,11 +16,14 @@ export type SkillInsight = {
 
 export const SKILL_DIMENSIONS: SkillDimension[] = ['meaning', 'context', 'recall', 'spelling']
 const MINIMUM_EVIDENCE = 3
-const RECENT_WINDOW = 5
+export const RECENT_WINDOW = 5
 
 export function buildSkillInsights(history: ReviewEvent[], placementProfile?: PlacementProfile | null): SkillInsight[] {
   return SKILL_DIMENSIONS.map(skill => {
-    const evidence = history.filter(event => event.skill === skill && !(event.reviewReason === 'manual' && event.result === 'pass' && event.independent === false)).slice(-RECENT_WINDOW)
+    const evidence = history.filter(event => {
+      if (event.reviewReason === 'manual' && event.result === 'pass' && event.independent === false) return false
+      return event.skill === skill || (skill === 'recall' && event.exerciseType === 'typing' && event.skill === 'spelling')
+    }).slice(-RECENT_WINDOW)
     const recentFailures = evidence.filter(event => event.result === 'fail').length
     const base = { skill, evidenceCount: evidence.length, recentFailures, ...(evidence.at(-1) ? { lastSeenAt: evidence.at(-1)!.at } : {}) }
     if (evidence.length < MINIMUM_EVIDENCE) {

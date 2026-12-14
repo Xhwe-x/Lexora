@@ -40,6 +40,7 @@ export function isStudyType(value: unknown): value is StudyType {
 }
 export const normalizeStudy = normalizeAnswer
 export function gradeStudy(expected: string, answer: string, type: StudyType) {
+  if (!/[^\p{P}\s]/u.test(expected)) return expected.trim().replace(/\s+/gu, ' ') === answer.trim().replace(/\s+/gu, ' ')
   const strip = (value: string) => type === 'word' ? value : value.replace(/\p{P}/gu, '')
   return normalizeAnswer(strip(expected)) === normalizeAnswer(strip(answer))
 }
@@ -113,11 +114,11 @@ export function parseStudySnapshot(value: unknown): StudySnapshot | null {
   }
   const currentResult = results[run.index]
   if (currentResult && (run.draft.trim() !== currentResult.answer || run.assists.join('|') !== currentResult.assists.join('|'))) return null
-  if (!currentResult && run.assists.includes('answer')) return null
+  // Pending tests may persist answer exposure before Enter; a finished result must still agree with its assists.
   return { version: 1, entries, run: { entries: frozen, index: run.index, results, draft: run.draft, assists: [...run.assists], stage: run.stage } }
 }
 export function studyKey(entry: Pick<StudyEntry, 'type' | 'en' | 'sourceWordId'>) {
-  return JSON.stringify([entry.type, normalizeAnswer(entry.en), entry.sourceWordId ?? ''])
+  return JSON.stringify([entry.type, normalizeAnswer(entry.en) || entry.en.trim(), entry.sourceWordId ?? ''])
 }
 export function mergeStudyEntries(existing: StudyEntry[], incoming: StudyEntry[], options?: { updateExisting?: boolean }) {
   const entries = [...existing]

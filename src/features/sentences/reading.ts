@@ -12,7 +12,7 @@ export type SentenceReading = Readonly<{
 }>
 
 type CachedReading = Readonly<{ sentence: string; translation?: string; sentenceParts?: SentencePartsRecord['sentenceParts']; source?: SentencePartsSource }>
-type ReadingSnapshot = Readonly<{ version: 1; records: readonly CachedReading[] }>
+export type ReadingSnapshot = Readonly<{ version: 1; records: readonly CachedReading[] }>
 const MAX_RECORDS = 300
 const MAX_TEXT = 2000
 const blank = (): ReadingSnapshot => ({ version: 1, records: [] })
@@ -36,7 +36,7 @@ function parseRecord(value: unknown): CachedReading | null {
   return { sentence: value.sentence, translation: translation as string | undefined, sentenceParts: copyParts(sentenceParts), source }
 }
 
-function parseSnapshot(value: unknown): ReadingSnapshot | null {
+export function parseReadingSnapshot(value: unknown): ReadingSnapshot | null {
   if (!object(value) || !Object.hasOwn(value, 'version') || !Object.hasOwn(value, 'records') || value.version !== 1 || !Array.isArray(value.records) || value.records.length > MAX_RECORDS || !Object.keys(value).every(key => key === 'version' || key === 'records')) return null
   const keys = new Set<string>(); const records: CachedReading[] = []
   for (const valueRecord of value.records) {
@@ -47,13 +47,13 @@ function parseSnapshot(value: unknown): ReadingSnapshot | null {
   return { version: 1, records }
 }
 
-function loadSnapshot(storage?: SentenceReadingStorage): { snapshot: ReadingSnapshot; issue?: string; writeBlocked: boolean } {
+function loadSnapshot(storage?: SentenceReadingStorage): { snapshot: ReadingSnapshot; issue?: string; writeBlocked: boolean; unavailable?: boolean } {
   let raw: string | null
   try { raw = (storage ?? globalThis.localStorage).getItem(STORAGE_KEYS.sentenceReading) }
-  catch { return { snapshot: blank(), issue: '无法读取句子分析记录，已暂停写入。', writeBlocked: true } }
+  catch { return { snapshot: blank(), unavailable: true, issue: '无法读取句子分析记录，已暂停写入。', writeBlocked: true } }
   if (raw === null) return { snapshot: blank(), writeBlocked: false }
   try {
-    const parsed = parseSnapshot(JSON.parse(raw))
+    const parsed = parseReadingSnapshot(JSON.parse(raw))
     return parsed ? { snapshot: parsed, writeBlocked: false } : { snapshot: blank(), issue: '句子分析记录格式无效；原始记录已保留，已暂停写入。', writeBlocked: true }
   } catch { return { snapshot: blank(), issue: '句子分析记录无法读取；原始记录已保留，已暂停写入。', writeBlocked: true } }
 }
@@ -77,27 +77,45 @@ export function loadSentenceReading(sentence: string, storage?: SentenceReadingS
   }
 }
 
+export type ReadingSaveResult = { ok: true } | { ok: false; code: 'quota' | 'limit' | 'conflict' | 'invalid' | 'unavailable'; message: string }
+const invalid = (): ReadingSaveResult => ({ ok: false, code: 'invalid', message: '句子记录格式无效。翻译不能为空，且最多 2000 字符。' })
+
 /** Preserves an existing translation when saving parts and preserves parts when saving a translation. */
-export function saveSentenceReading(sentence: string, patch: Readonly<{ sentenceParts?: SentencePartsRecord['sentenceParts']; translation?: string; source?: SentencePartsSource }>, storage?: SentenceReadingStorage): boolean {
-  if (!text(sentence) || !sentence || !object(patch) || !Object.keys(patch).every(key => ['sentenceParts', 'translation', 'source'].includes(key))) return false
+export function saveSentenceReading(sentence: string, patch: Readonly<{ sentenceParts?: SentencePartsRecord['sentenceParts']; translation?: string; source?: SentencePartsSource }>, storage?: SentenceReadingStorage, expected?: SentenceReading): ReadingSaveResult {
+  if (!text(sentence) || !sentence || !object(patch) || !Object.keys(patch).every(key => ['sentenceParts', 'translation', 'source'].includes(key))) return invalid()
   const translation = own(patch, 'translation') ? patch.translation : undefined
   const sentenceParts = own(patch, 'sentenceParts') ? patch.sentenceParts : undefined
   const source = own(patch, 'source') ? patch.source : undefined
-  if (translation !== undefined && (!text(translation) || !translation)) return false
-  if (sentenceParts !== undefined && (!validateSentenceParts(sentence, sentenceParts) || (source !== 'preset' && source !== 'local-generator'))) return false
-  if (sentenceParts === undefined && source !== undefined) return false
+  if (translation !== undefined && (!text(translation) || !translation)) return invalid()
+  if (sentenceParts !== undefined && (!validateSentenceParts(sentence, sentenceParts) || (source !== 'preset' && source !== 'local-generator'))) return invalid()
+  if (sentenceParts === undefined && source !== undefined) return invalid()
   const loaded = loadSnapshot(storage)
-  if (loaded.writeBlocked) return false
+  if (loaded.writeBlocked) return { ok: false, code: loaded.unavailable ? 'unavailable' : 'invalid', message: loaded.issue! }
   const prior = loaded.snapshot.records.find(item => keyFor(item.sentence) === keyFor(sentence))
+  // Compare the edited sentence only: edits to unrelated sentences are safe to retain.
+  if (expected) {
+    const preset = getPresetSentenceParts(sentence)
+    if (expected.translationEdited !== (prior?.translation !== undefined)
+      || expected.translation !== (prior?.translation ?? preset?.translation)
+      || expected.source !== (prior?.source ?? preset?.source)
+      || JSON.stringify(expected.sentenceParts) !== JSON.stringify(prior?.sentenceParts ?? preset?.sentenceParts)) {
+      return { ok: false, code: 'conflict', message: '这句的记录已在其他页面更改，请重新打开后再编辑。' }
+    }
+  }
   const next: CachedReading = {
     sentence,
     translation: translation ?? (prior && own(prior, 'translation') ? prior.translation : undefined),
     sentenceParts: sentenceParts ? copyParts(sentenceParts) : prior && own(prior, 'sentenceParts') ? prior.sentenceParts : undefined,
     source: sentenceParts ? source : prior && own(prior, 'source') ? prior.source : undefined
   }
-  if (next.translation === undefined && next.sentenceParts === undefined) return false
+  if (next.translation === undefined && next.sentenceParts === undefined) return invalid()
   const records = [...loaded.snapshot.records.filter(item => keyFor(item.sentence) !== keyFor(sentence)), next]
-  if (records.length > MAX_RECORDS) return false
-  try { (storage ?? globalThis.localStorage).setItem(STORAGE_KEYS.sentenceReading, JSON.stringify({ version: 1, records })); return true }
-  catch { return false }
+  if (records.length > MAX_RECORDS) return { ok: false, code: 'limit', message: '句子阅读记录已达 300 条上限。' }
+  try { (storage ?? globalThis.localStorage).setItem(STORAGE_KEYS.sentenceReading, JSON.stringify({ version: 1, records })); return { ok: true } }
+  catch (error) {
+    const problem = error as { name?: unknown; message?: unknown } | null
+    return /quota/i.test(String(problem?.name ?? '') + ' ' + String(problem?.message ?? ''))
+      ? { ok: false, code: 'quota', message: '本地存储空间已满，请先备份并释放空间。' }
+      : { ok: false, code: 'unavailable', message: '浏览器未能写入句子阅读记录，请检查存储权限。' }
+  }
 }

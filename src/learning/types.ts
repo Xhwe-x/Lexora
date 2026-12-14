@@ -18,7 +18,7 @@ export type SessionItem = {
   exerciseType: ExerciseType
   source: SessionSource
   reviewReason?: SessionReviewReason
-  /** The task being measured. Typing remains recall rather than inferred spelling. */
+  /** The task being measured. Free input measures spelling; guided typing measures recall. */
   skill?: SkillDimension
   /** Optional reliable context for contextual review tasks. */
   context?: ContextExercisePayload
