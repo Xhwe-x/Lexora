@@ -4,6 +4,8 @@
 
 <h1 align="center">Lexora</h1>
 
+<p align="center">项目维护：<a href="https://github.com/Xhwe-x">Xhwe-x</a></p>
+
 <p align="center"><strong>从中文提示出发，把想得起来的英文亲手打出来。</strong></p>
 
 <p align="center">
