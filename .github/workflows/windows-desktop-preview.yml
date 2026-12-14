@@ -1,0 +1,113 @@
+name: Windows Tauri desktop preview
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      VITEST_MIN_FORKS: '1'
+      VITEST_MAX_FORKS: '2'
+    steps:
+      - name: Check out the requested commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install pinned Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.3'
+          cache: npm
+
+      - name: Verify the application
+        run: |
+          npm.cmd ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm.cmd run verify
+
+      - name: Verify the preinstalled Rust MSVC toolchain
+        run: |
+          rustup show active-toolchain
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rust = rustc --version --verbose
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rust
+          if ($rust -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Expected x64 MSVC Rust.' }
+          cargo --version
+
+      - name: Build the locked NSIS installer
+        run: |
+          npm.cmd run desktop:build -- -- --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --exit-code -- package-lock.json src-tauri/Cargo.lock
+
+      - name: Smoke-test install, startup and uninstall on the Windows runner
+        timeout-minutes: 5
+        run: |
+          $installers = @(Get-ChildItem -LiteralPath 'src-tauri/target/release/bundle/nsis' -File -Filter '*-setup.exe')
+          if ($installers.Count -ne 1) { throw "Expected one NSIS installer, found $($installers.Count)." }
+          $installDir = Join-Path $env:RUNNER_TEMP 'lexora-preview-smoke'
+          $appExe = Join-Path $installDir 'lexora.exe'
+          $uninstaller = Join-Path $installDir 'uninstall.exe'
+          if (Test-Path -LiteralPath $installDir) { throw 'Smoke directory must be fresh.' }
+          $env:WEBVIEW2_USER_DATA_FOLDER = Join-Path $env:RUNNER_TEMP 'lexora-preview-webview'
+          $app = $null
+          try {
+            $setup = Start-Process -FilePath $installers[0].FullName -ArgumentList "/S /D=$installDir" -WindowStyle Hidden -PassThru -Wait
+            if ($setup.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $appExe -PathType Leaf)) {
+              throw "Silent NSIS install failed (exit $($setup.ExitCode))."
+            }
+            $app = Start-Process -FilePath $appExe -PassThru
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              $app.Refresh()
+              if ($app.HasExited) { throw "Lexora exited before opening a window (exit $($app.ExitCode))." }
+              if ($app.MainWindowHandle -ne 0 -and $app.MainWindowTitle -eq 'Lexora') { break }
+              Start-Sleep -Seconds 1
+            } while ((Get-Date) -lt $deadline)
+            if ($app.MainWindowHandle -eq 0 -or $app.MainWindowTitle -ne 'Lexora') {
+              throw 'The Lexora window did not become ready in 45 seconds.'
+            }
+          } finally {
+            if ($null -ne $app -and -not $app.HasExited) {
+              $null = $app.CloseMainWindow()
+              if (-not $app.WaitForExit(5000)) {
+                Stop-Process -InputObject $app -Force
+                $app.WaitForExit()
+              }
+            }
+            if (Test-Path -LiteralPath $uninstaller -PathType Leaf) {
+              # NSIS _?= runs the uninstaller in place so its exit code is observable.
+              $result = Start-Process -FilePath $uninstaller -ArgumentList "/S _?=$installDir" -WindowStyle Hidden -PassThru -Wait
+              if ($result.ExitCode -ne 0 -or (Test-Path -LiteralPath $appExe)) {
+                throw "Silent NSIS uninstall failed (exit $($result.ExitCode))."
+              }
+            } elseif (Test-Path -LiteralPath $appExe) {
+              throw 'Installer did not create the expected uninstaller.'
+            }
+          }
+          Write-Host 'CI smoke passed: silent NSIS install, native window startup and app removal.'
+          Write-Host 'Human desktop sign-off (including IME and offline TTS) is still separate.'
+
+      - name: Prepare the installer and its SHA-256
+        run: |
+          $bundle = Get-ChildItem -LiteralPath 'src-tauri/target/release/bundle/nsis' -File -Filter '*-setup.exe' | Select-Object -First 1
+          if ($null -eq $bundle) { throw 'NSIS installer missing.' }
+          $out = Join-Path $env:RUNNER_TEMP 'lexora-windows-preview'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          Copy-Item -LiteralPath $bundle.FullName -Destination $out
+          $hash = (Get-FileHash -LiteralPath (Join-Path $out $bundle.Name) -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($bundle.Name)" | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
+
+      - name: Upload preview artifact (not a GitHub Release)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lexora-Windows-x64-preview
+          path: ${{ runner.temp }}/lexora-windows-preview/*
+          if-no-files-found: error
